@@ -1,1 +1,1 @@
-{"required": true, "minVersion": "0.8", "package": "mp.mixin", "compatibilityLevel": "JAVA_21", "mixins": ["OfflineLan"], "client": ["NoMouseCaptureMixin", "HiddenWindowMixin", "SoundLevels", "SoundObserver", "AnimationObserver"]}
+{"required": true, "minVersion": "0.8", "package": "mp.mixin", "compatibilityLevel": "JAVA_21", "mixins": ["OfflineLan"], "client": ["NoMouseCaptureMixin", "HiddenWindowMixin", "SoundLevels", "SoundObserver", "AnimationObserver", "OutfitObserver", "NameTagObserver", "RigColorObserver"]}

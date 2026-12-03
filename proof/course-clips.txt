@@ -4,8 +4,8 @@ afterimage_drive
 afterimage_dive
 afterimage_skim
 afterimage_skim_entry
-sonic_break
 afterimage_skim_trail
+sonic_break
 afterimage_skim_carve_right
 sonic_double_break
 afterimage_skim_carve_left
@@ -47,9 +47,9 @@ afterimage_boost_mirror
 afterimage_mach_mirror
 anime_rush_mirror
 anime_hover_mirror
+afterimage_drive_mirror
 afterimage_skim_mirror
 afterimage_skim_fast_mirror
-afterimage_drive_mirror
 afterimage_low_pass_mirror
 afterimage_climb_mirror
 afterimage_dive_mirror
@@ -57,4 +57,5 @@ afterimage_drift_mirror
 touchdown_run
 launch_stride
 touchdown_step
+landing_crater
 landing_skid

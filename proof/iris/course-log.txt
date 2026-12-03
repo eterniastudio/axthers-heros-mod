@@ -1,0 +1,137 @@
+COURSE_LEG takeoff
+COURSE_OK [takeoff] H takes off into hero flight
+COURSE_OK [takeoff] the flight wind (the elytra loop) starts with the takeoff
+COURSE_OK [takeoff] the boost key shares R with Iris's shader reload, and the player is told once
+COURSE_LEG skim-cruise
+COURSE_OK [skim-cruise] skim-cruise at 30.0 deg stays above the water, lowest gap 0.155, top speed 0.550
+COURSE_OK [skim-cruise] skim-cruise ends in a skim
+COURSE_LEG skim-surge
+COURSE_OK [skim-surge] skim-surge at 20.0 deg stays above the water, lowest gap 0.156, top speed 1.804
+COURSE_OK [skim-surge] skim-surge ends in a skim
+COURSE_LEG skim-boost
+COURSE_OK [skim-boost] boost over water reaches 4.800 b/t
+COURSE_OK [skim-boost] boosted skim stays above the water, lowest gap 0.156
+COURSE_OK [skim-boost] the skim never costs the boost: slowest 4.800 b/t after it caught
+COURSE_OK [skim-boost] the boost fires the Warden's sonic boom
+COURSE_LEG brake-to-reverse
+COURSE_OK [brake-to-reverse] holding S brakes through zero into backward flight, vz=-0.246
+COURSE_OK [brake-to-reverse] looking down while flying backward (S) never dives
+COURSE_LEG near-threshold
+COURSE_OK [near-threshold] an 84-degree approach (1 short of the dive gate) stays on the surface, gap 0.154
+COURSE_LEG dive
+COURSE_OK [dive] a held near-vertical look and forward flight go into the water
+COURSE_OK [dive] under water, flight hands over to swimming
+COURSE_OK [dive] a dive splashes on entry
+COURSE_LEG breach
+COURSE_OK [breach] surfacing with jump held after a dive takes off again
+COURSE_LEG bridge
+COURSE_OK [bridge] the skim carries under a low bridge, z=34.545
+COURSE_OK [bridge] and never drops into the water doing it
+COURSE_LEG loop-and-tricks
+COURSE_OK [loop-and-tricks] the trick modifier with a direction tap plays front_tuck
+COURSE_OK [loop-and-tricks] the trick modifier with a direction tap plays roll_left
+COURSE_OK [loop-and-tricks] the trick modifier with a direction tap plays back_layout
+COURSE_OK [loop-and-tricks] the trick modifier with a direction tap plays roll_right
+COURSE_OK [loop-and-tricks] chase camera never jumps through loops and tricks, biggest step 3.976 deg over 13336 frames
+COURSE_LEG vertical-boom
+COURSE_LEG tunnel
+COURSE_OK [tunnel] the compact box flies through the 1x1 tunnel, z=11.963
+COURSE_OK [tunnel] the bore plays the squeeze silhouette
+COURSE_LEG hover-moves
+COURSE_OK [hover-moves] rising, sinking and sliding on the spot play afterimage_hover_rise
+COURSE_OK [hover-moves] rising, sinking and sliding on the spot play afterimage_hover_sink
+COURSE_OK [hover-moves] rising, sinking and sliding on the spot play afterimage_strafe_left
+COURSE_OK [hover-moves] rising, sinking and sliding on the spot play afterimage_strafe_right
+COURSE_LEG backward-moves
+COURSE_OK [backward-moves] looking down in backward flight climbs backward in its own pose
+COURSE_OK [backward-moves] sinking in backward flight has its own pose
+COURSE_LEG land-moves
+COURSE_OK [land-moves] low passes, vertical climbs and dives and hard carves play afterimage_low_pass
+COURSE_OK [land-moves] low passes, vertical climbs and dives and hard carves play afterimage_climb_steep
+COURSE_OK [land-moves] low passes, vertical climbs and dives and hard carves play afterimage_dive_steep
+COURSE_OK [land-moves] low passes, vertical climbs and dives and hard carves play afterimage_carve_hard_right
+COURSE_OK [land-moves] low passes, vertical climbs and dives and hard carves play afterimage_carve_hard_left
+COURSE_LEG air-boost
+COURSE_OK [air-boost] a held boost plays its own silhouette
+COURSE_OK [air-boost] a left-handed hero boosts in the mirrored silhouette
+COURSE_LEG left-handed
+COURSE_OK [left-handed] the left-handed skim stays on the water, lowest gap 0.155
+COURSE_OK [left-handed] a left-handed hero flies the mirrored afterimage_skim_mirror
+COURSE_OK [left-handed] a left-handed hero flies the mirrored afterimage_skim_fast_mirror
+COURSE_OK [left-handed] a left-handed hero flies the mirrored afterimage_low_pass_mirror
+COURSE_OK [left-handed] a left-handed hero flies the mirrored afterimage_climb_mirror
+COURSE_OK [left-handed] a left-handed hero flies the mirrored afterimage_dive_mirror
+COURSE_LEG run-out
+COURSE_OK [run-out] a shallow approach at cruise touches down
+COURSE_OK [run-out] a fast, soft touchdown runs itself out
+COURSE_OK [run-out] taking off with forward held strides into the launch
+COURSE_LEG soft-landing
+COURSE_OK [soft-landing] sinking straight down sets the hero on the ground
+COURSE_OK [soft-landing] a slow touchdown steps down
+COURSE_LEG outfit-armor
+COURSE_OK [outfit-armor] the rig draws the worn head armor in flight
+COURSE_OK [outfit-armor] the rig draws the worn chest armor in flight
+COURSE_OK [outfit-armor] the rig draws the worn legs armor in flight
+COURSE_OK [outfit-armor] the rig draws the worn feet armor in flight
+COURSE_OK [outfit-armor] the rig draws the sword in the main hand
+COURSE_OK [outfit-armor] the rig draws the shield in the off hand
+COURSE_OK [outfit-armor] a wide skin flies with wide arms
+COURSE_OK [outfit-armor] the outfit legs fly in hero flight
+COURSE_LEG outfit-slim
+COURSE_OK [outfit-slim] a slim skin flies with slim arms (3 pixels wide)
+COURSE_OK [outfit-slim] the player's cape drapes from the rig
+COURSE_OK [outfit-slim] the rig draws the bow and the torch in their hands
+COURSE_OK [outfit-slim] no armor is drawn once it is taken off
+COURSE_LEG outfit-elytra
+COURSE_OK [outfit-elytra] a worn elytra is drawn folded on the rig's back
+COURSE_OK [outfit-elytra] the cape gives way to the elytra, as on the regular model
+COURSE_LEG landing-stone
+COURSE_OK [landing-stone] a dive onto stone lands
+COURSE_OK [landing-stone] the stone pad is untouched after the impact
+COURSE_LEG landing-sand
+COURSE_OK [landing-sand] a dive onto sand lands
+COURSE_OK [landing-sand] the sand pad is untouched after the impact
+COURSE_LEG landing-dirt
+COURSE_OK [landing-dirt] a dive onto dirt lands
+COURSE_OK [landing-dirt] the dirt pad is untouched after the impact
+COURSE_LEG landing-oak_planks
+COURSE_OK [landing-oak_planks] a dive onto oak_planks lands
+COURSE_OK [landing-oak_planks] the oak_planks pad is untouched after the impact
+COURSE_LEG landing-snow_block
+COURSE_OK [landing-snow_block] a dive onto snow_block lands
+COURSE_OK [landing-snow_block] the snow_block pad is untouched after the impact
+COURSE_LEG cleanup
+COURSE_OK [cleanup] the trailing hand's IK keeps the palm at the water: median |height| 0.019, p90 0.684 blocks over 79 ticks
+COURSE_OK [cleanup] afterimage_skim_entry plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim_fast plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim_carve_right plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim_pullup plays in real flight (never requested)
+COURSE_OK [cleanup] water_dive plays in real flight
+COURSE_OK [cleanup] water_breach plays in real flight
+COURSE_OK [cleanup] afterimage_hover_rise plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_hover_sink plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_strafe_left plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_strafe_right plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_boost plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_boost_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_backflight_climb plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_backflight_sink plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_squeeze plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_low_pass plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_low_pass_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_dive_steep plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_climb_steep plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_carve_hard_left plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_carve_hard_right plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_dive_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_climb_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim_fast_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] reverse_turn plays in real flight (never requested)
+COURSE_OK [cleanup] touchdown_run plays in real flight
+COURSE_OK [cleanup] takeoff_vertical plays in real flight
+COURSE_OK [cleanup] touchdown_step plays in real flight
+COURSE_OK [cleanup] launch_stride plays in real flight
+COURSE_OK [cleanup] every landing fragment is gone, 0 left
+COURSE_RESULT PASS

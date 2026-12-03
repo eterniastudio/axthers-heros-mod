@@ -17,16 +17,25 @@ repositories {
     }
 }
 
+configurations { shaderMods { transitive = false } }
+
 dependencies {
     compileOnly files(modJar)
     implementation "maven.modrinth:veil:${veil_modrinth_id}"
     implementation "maven.modrinth:geckolib:${geckolib_modrinth_id}"
+    // -Piris: the same course under Iris 1.8.14-beta.1 and Sodium 0.8.13 (Iris requires Sodium; Veil 4.5.2 refuses Sodium
+    // below 0.8.12), installed in the game's mods folder like a player's, with the project's own test shaderpack, in its
+    // own game folder. The base mod never needs either.
+    shaderMods "maven.modrinth:iris:KduFYu4t"
+    shaderMods "maven.modrinth:sodium:uMOpc5uV"
 }
+def iris = project.hasProperty('iris')
+def gameDir = file(iris ? 'run-iris' : 'run')
 
 neoForge {
     version = neo_version
     runs {
-        configureEach { gameDirectory = file('run') }
+        configureEach { gameDirectory = gameDir }
         client {
             client()
             programArguments.addAll '--width', '1920', '--height', '1080', '--username', 'CourseFlier'
@@ -52,6 +61,21 @@ tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 // The packaged mod runs from the game's mods folder, exactly as a player installs it.
 tasks.register('stageMod', Sync) {
     from modJar
-    into file('run/mods')
+    if (iris) from configurations.shaderMods
+    into new File(gameDir, 'mods')
 }
 tasks.named('compileJava') { dependsOn 'stageMod' }
+
+// the test shaderpack, switched on from the start (Iris reads config/iris.properties at launch)
+tasks.register('stageShaders', Sync) {
+    from 'shaderpack'
+    into new File(gameDir, 'shaderpacks')
+}
+tasks.register('irisConfig') {
+    doLast {
+        def cfg = new File(gameDir, 'config/iris.properties')
+        cfg.parentFile.mkdirs()
+        cfg.text = ['enableShaders=true', 'shaderPack=AfterimageCheck', 'maxShadowRenderDistance=8', ''].join(System.lineSeparator())
+    }
+}
+if (iris) tasks.named('compileJava') { dependsOn 'stageShaders', 'irisConfig' }

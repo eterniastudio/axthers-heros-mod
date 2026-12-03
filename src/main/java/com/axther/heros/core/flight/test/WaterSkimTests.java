@@ -45,6 +45,7 @@ public final class WaterSkimTests {
         HeroGameTests.register("core/water_dive_gate", 20, WaterSkimTests::diveGate);
         HeroGameTests.register("core/water_dive_enters_cleanly", 20, WaterSkimTests::diveEnters);
         HeroGameTests.register("core/water_server_refuses_accidental_entry", 60, WaterSkimTests::serverRefuses);
+        HeroGameTests.register("core/water_breach_waits_for_the_client", 40, WaterSkimTests::breachWaits);
         HeroGameTests.register("core/landing_impact_follows_the_ground_hit", 20, WaterSkimTests::landingImpact);
     }
 
@@ -202,6 +203,42 @@ public final class WaterSkimTests {
         FlightManager.Track st = m.track(skimmer);
         h.assertTrue(st != null && st.waterPutBacks() == 1 && skimmer.getY() > surface,
                 "sinking into the water while looking ahead is put back to dry air, y=" + (skimmer.getY() - surface));
+        h.succeed();
+    }
+
+    /**
+     * A breach: flight switched on by the server while the hero is still in the water. Until the switch can have reached
+     * the client and come back, the client is still swimming and may bob under the surface; that is not refused. Once
+     * the grace has run, sinking back in without a dive is put back as usual.
+     */
+    private static void breachWaits(GameTestHelper h) {
+        double surface = pool(h);
+        FlightManager m = FlightManager.INSTANCE;
+        ServerPlayer p = player(h, new Vec3(6, POOL_Y, 6));
+        Vec3 at = p.position();
+        p.setPos(at.x, surface - 0.5, at.z);
+        p.setXRot(-70);
+        m.grant(p, FlightService.HERO, 2000);
+        m.takeOff(p);
+        int grace = FlightManager.breachGrace(p);
+        // the still-swimming client bobs: out, back under, out again, all inside the grace
+        for (int i = 0; i < grace - 1; i++) {
+            p.setPos(at.x, i % 2 == 0 ? surface + 0.2 : surface - 0.5, at.z);
+            p.setOnGround(false);
+            m.tick(p);
+        }
+        FlightManager.Track t = m.track(p);
+        h.assertTrue(t != null && t.waterPutBacks() == 0, "bobbing at the surface while the breach reaches the client is not put back (grace " + grace
+                + ", put-backs " + (t == null ? -1 : t.waterPutBacks()) + ", flying " + p.getAbilities().flying + ")");
+        // the grace is over and the hero is flying: dry air, then down into the water looking up, is refused
+        for (int i = 0; i < 3; i++) {
+            p.setPos(at.x, surface + 0.3, at.z);
+            m.tick(p);
+        }
+        p.setPos(at.x, surface - 0.6, at.z);
+        m.tick(p);
+        h.assertTrue(t.waterPutBacks() == 1 && p.getY() > surface, "after the grace, sinking back in without a dive is put back, y="
+                + (p.getY() - surface));
         h.succeed();
     }
 

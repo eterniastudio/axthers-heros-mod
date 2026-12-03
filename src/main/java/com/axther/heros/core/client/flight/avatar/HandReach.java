@@ -19,8 +19,8 @@ import software.bernie.geckolib.cache.object.GeoBone;
  * <p>The solve is analytic. The shoulder's world position comes from the arm bone's tracked matrix (GeckoLib records it
  * in the avatar's oriented frame; the flight attitude is applied here). The palm's goal is the point on the surface,
  * trailing behind the shoulder along the path, that a straight arm just reaches: straight down when the shoulder is
- * too high, swept back as it gets lower. That direction is carried into the torso's frame and turned into the
- * shoulder's two angles (GeckoLib rotates Z, then Y, then X; the rest arm hangs along -Y), and the elbow straightens.
+ * too high, swept back as it gets lower. That direction is carried into the frame of the arm's parent (the
+ * shoulder girdle bone, which the renderer lifts and turns) and turned into the arm's two angles (GeckoLib rotates Z, then Y, then X; the rest arm hangs along -Y), and the elbow straightens.
  * The angles ease toward the solution, so the hand follows the water rather than snapping. Matrices are one frame
  * old, which the easing hides.
  */
@@ -59,7 +59,7 @@ public final class HandReach {
         boolean live = active && height < 3;
         s.reachWeight += ((live ? 1f : 0f) - s.reachWeight) * (float) (1 - Math.exp(-dt / BLEND));
         String side = right ? "right" : "left";
-        GeoBone torso = model.getBone("torso").orElse(null);
+        GeoBone torso = model.getBone(side + "_shoulder").or(() -> model.getBone("torso")).orElse(null);
         GeoBone arm = model.getBone(side + "_arm").orElse(null);
         GeoBone forearm = model.getBone(side + "_forearm").orElse(null);
         GeoBone hand = model.getBone(side + "_item").orElse(null);

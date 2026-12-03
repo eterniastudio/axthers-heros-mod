@@ -32,6 +32,8 @@ neoForge {
             programArguments.addAll '--width', '1920', '--height', '1080', '--username', 'HostWatcher'
             jvmArguments.addAll '-Xms1g', '-Xmx3g'
             systemProperty 'mp.role', 'host'
+            if (project.hasProperty('lag')) systemProperty 'mp.lag', project.property('lag')
+            if (project.hasProperty('jitter')) systemProperty 'mp.jitter', project.property('jitter')
         }
         guest {
             client()
@@ -39,6 +41,8 @@ neoForge {
             programArguments.addAll '--width', '1280', '--height', '720', '--username', 'GuestFlier'
             jvmArguments.addAll '-Xms1g', '-Xmx3g'
             systemProperty 'mp.role', 'guest'
+            if (project.hasProperty('lag')) systemProperty 'mp.lag', project.property('lag')
+            if (project.hasProperty('jitter')) systemProperty 'mp.jitter', project.property('jitter')
         }
     }
     mods {

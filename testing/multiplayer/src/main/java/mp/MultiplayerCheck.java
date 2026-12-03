@@ -63,6 +63,8 @@ public final class MultiplayerCheck {
     private static final String GUEST = "GuestFlier";
 
     private final boolean host = "host".equals(System.getProperty("mp.role"));
+    /** One-way delay and jitter (ms) the guest's connection runs through; 0 connects directly. */
+    private static final int LAG = Integer.getInteger("mp.lag", 0), JITTER = Integer.getInteger("mp.jitter", 0);
     private final List<String> lines = new ArrayList<>();
     private final List<String> failures = new ArrayList<>();
     private int ticks, age, wait;
@@ -99,6 +101,15 @@ public final class MultiplayerCheck {
 
     public static void played(int playerId, String clip) {
         if (playerId == watchedId) SEEN.computeIfAbsent(phase, k -> new LinkedHashSet<>()).add(clip);
+    }
+
+    /** Something the host's renderer drew for the guest (an armor piece, the name tag), by phase. */
+    public static void drew(String what) {
+        SEEN.computeIfAbsent(phase, k -> new LinkedHashSet<>()).add(what);
+    }
+
+    public static boolean watched(int playerId) {
+        return playerId == watchedId;
     }
 
     public static void sound(SoundInstance sound) {
@@ -183,7 +194,14 @@ public final class MultiplayerCheck {
             watchedId = guest.getId();
             expect(true, "the guest joined over the network as entity " + watchedId);
             ServerPlayer sg = srv.getPlayerList().getPlayerByName(GUEST);
-            if (sg != null) srv.execute(() -> sg.addEffect(new MobEffectInstance(MobEffects.SATURATION, 20 * 60 * 10, 0, false, false)));
+            if (sg != null) srv.execute(() -> {
+                sg.addEffect(new MobEffectInstance(MobEffects.SATURATION, 20 * 60 * 10, 0, false, false));
+                // the guest flies dressed: what another player sees includes their armor and what they hold
+                sg.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
+                sg.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_BOOTS));
+                sg.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
+            });
+            if (LAG > 0) lines.add("The guest's connection runs through a relay holding traffic " + LAG + " ms each way, +-" + JITTER + " ms jitter.");
         }
         follow(me, guest);
         watchServer(srv);
@@ -191,6 +209,10 @@ public final class MultiplayerCheck {
         if (now != null && !now.equals(phase)) {
             phase = now;
             age = 0;
+            if (phase.equals("invisible")) {
+                ServerPlayer sg = srv.getPlayerList().getPlayerByName(GUEST);
+                if (sg != null) srv.execute(() -> sg.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 20 * 30, 0, false, false)));
+            }
         }
         age++;
         if (age == 20 || age == 45) shot("mp-" + phase + "-" + age);
@@ -246,6 +268,15 @@ public final class MultiplayerCheck {
         expect(sounds.contains("minecraft:entity.player.splash.high_speed"), "the host hears the guest's dive splash");
         expect(waterPutBacks == 0, "the server never put the guest back out of the water (" + waterPutBacks + " put-backs)");
         expect(violationsSeen == 0, "the server never put the guest back for moving too fast (" + violationsSeen + " put-backs)");
+        Set<String> skim = SEEN.getOrDefault("skim", Set.of());
+        expect(skim.contains("nametag") && skim.stream().anyMatch(c -> c.startsWith("afterimage_skim")),
+                "the guest's name tag shows over them while they fly on the rig");
+        expect(skim.contains("armor:chest") && skim.contains("armor:feet"), "the host sees the guest's chestplate and boots on the rig");
+        Set<String> invisible = SEEN.getOrDefault("invisible", Set.of());
+        expect(invisible.stream().anyMatch(c -> c.startsWith("afterimage") || c.startsWith("anime")) && invisible.contains("armor:chest"),
+                "an invisible guest still flies on the rig for a spectator, armor and all (vanilla shows spectators invisible players)");
+        expect(invisible.contains("body:faint") && skim.contains("body:solid") && !skim.contains("body:faint"),
+                "the rig draws the guest solid, and faint once invisible (as the regular model shows a spectator an invisible player)");
         expect(!HEARD.values().stream().anyMatch(h -> h.contains("axthers_heros:core.flight.fade")),
                 "the guest's flight never faded out under them");
         lines.add("");
@@ -316,6 +347,14 @@ public final class MultiplayerCheck {
             }
             if (t == 359 && !landed) expect(false, "the guest flies back and lands");
         }));
+        // up again with a double jump (the power stays on after a landing), and the host makes the guest invisible
+        legs.add(new Leg("invisible", 90, t -> {
+            if (t == 0) opts().keyJump.setDown(true);
+            if (t == 2) opts().keyJump.setDown(false);
+            if (t == 4) opts().keyJump.setDown(true);
+            if (t == 30) opts().keyJump.setDown(false);
+            if (t == 89) expect(!me().onGround(), "the guest lifts off again and hovers");
+        }));
         // the host closes the world about two seconds after this; the guest reports first
         legs.add(new Leg("done", 30, t -> {
             if (t == 0) write("mp-done", "1");
@@ -334,6 +373,15 @@ public final class MultiplayerCheck {
             if (mc.screen instanceof TitleScreen && !joined && read("mp-ready") != null) {
                 joined = true;
                 String address = "localhost:" + PORT;
+                if (LAG > 0) {
+                    try {
+                        new LagProxy(PORT + 1, PORT, LAG, JITTER).start();
+                        address = "127.0.0.1:" + (PORT + 1);
+                        lines.add("Connected through a relay holding traffic " + LAG + " ms each way, +-" + JITTER + " ms jitter.");
+                    } catch (IOException ex) {
+                        fail("the lag relay could not open: " + ex);
+                    }
+                }
                 ConnectScreen.startConnecting(new TitleScreen(), mc, ServerAddress.parseString(address),
                         new ServerData("Host", address, ServerData.Type.OTHER), false, null);
             }

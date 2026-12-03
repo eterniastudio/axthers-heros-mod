@@ -1,6 +1,7 @@
 COURSE_LEG takeoff
 COURSE_OK [takeoff] H takes off into hero flight
 COURSE_OK [takeoff] the flight wind (the elytra loop) starts with the takeoff
+COURSE_OK [takeoff] no key conflict is reported without Iris
 COURSE_LEG skim-cruise
 COURSE_OK [skim-cruise] skim-cruise at 30.0 deg stays above the water, lowest gap 0.155, top speed 0.550
 COURSE_OK [skim-cruise] skim-cruise ends in a skim
@@ -31,7 +32,7 @@ COURSE_OK [loop-and-tricks] the trick modifier with a direction tap plays front_
 COURSE_OK [loop-and-tricks] the trick modifier with a direction tap plays roll_left
 COURSE_OK [loop-and-tricks] the trick modifier with a direction tap plays back_layout
 COURSE_OK [loop-and-tricks] the trick modifier with a direction tap plays roll_right
-COURSE_OK [loop-and-tricks] chase camera never jumps through loops and tricks, biggest step 4.009 deg over 15103 frames
+COURSE_OK [loop-and-tricks] chase camera never jumps through loops and tricks, biggest step 4.078 deg over 14969 frames
 COURSE_LEG vertical-boom
 COURSE_LEG tunnel
 COURSE_OK [tunnel] the compact box flies through the 1x1 tunnel, z=11.963
@@ -67,6 +68,23 @@ COURSE_OK [run-out] taking off with forward held strides into the launch
 COURSE_LEG soft-landing
 COURSE_OK [soft-landing] sinking straight down sets the hero on the ground
 COURSE_OK [soft-landing] a slow touchdown steps down
+COURSE_LEG outfit-armor
+COURSE_OK [outfit-armor] the rig draws the worn head armor in flight
+COURSE_OK [outfit-armor] the rig draws the worn chest armor in flight
+COURSE_OK [outfit-armor] the rig draws the worn legs armor in flight
+COURSE_OK [outfit-armor] the rig draws the worn feet armor in flight
+COURSE_OK [outfit-armor] the rig draws the sword in the main hand
+COURSE_OK [outfit-armor] the rig draws the shield in the off hand
+COURSE_OK [outfit-armor] a wide skin flies with wide arms
+COURSE_OK [outfit-armor] the outfit legs fly in hero flight
+COURSE_LEG outfit-slim
+COURSE_OK [outfit-slim] a slim skin flies with slim arms (3 pixels wide)
+COURSE_OK [outfit-slim] the player's cape drapes from the rig
+COURSE_OK [outfit-slim] the rig draws the bow and the torch in their hands
+COURSE_OK [outfit-slim] no armor is drawn once it is taken off
+COURSE_LEG outfit-elytra
+COURSE_OK [outfit-elytra] a worn elytra is drawn folded on the rig's back
+COURSE_OK [outfit-elytra] the cape gives way to the elytra, as on the regular model
 COURSE_LEG landing-stone
 COURSE_OK [landing-stone] a dive onto stone lands
 COURSE_OK [landing-stone] the stone pad is untouched after the impact
@@ -83,7 +101,7 @@ COURSE_LEG landing-snow_block
 COURSE_OK [landing-snow_block] a dive onto snow_block lands
 COURSE_OK [landing-snow_block] the snow_block pad is untouched after the impact
 COURSE_LEG cleanup
-COURSE_OK [cleanup] the trailing hand's IK keeps the palm at the water: median |height| 0.029, p90 0.387 blocks over 78 ticks
+COURSE_OK [cleanup] the trailing hand's IK keeps the palm at the water: median |height| 0.019, p90 0.541 blocks over 78 ticks
 COURSE_OK [cleanup] afterimage_skim_entry plays in real flight (never requested)
 COURSE_OK [cleanup] afterimage_skim plays in real flight (never requested)
 COURSE_OK [cleanup] afterimage_skim_fast plays in real flight (never requested)

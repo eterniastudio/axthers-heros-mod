@@ -1,6 +1,5 @@
 package com.axther.heros.core.client.flight.avatar;
 
-import com.axther.heros.core.flight.FlightAvatarEntity;
 import net.minecraft.util.Mth;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.model.GeoModel;
@@ -12,7 +11,10 @@ import software.bernie.geckolib.model.GeoModel;
  * it starts from what was on screen, a change mid-blend never pops.
  */
 final class PoseBlender {
-    /** The jointed bones every clip may move (slim/wide arm variants ride on their parents). */
+    /**
+     * The jointed bones every clip may move (slim/wide arm variants ride on their parents). The neck and shoulders are
+     * driven procedurally after the blend, from smooth inputs, so they are not blended here.
+     */
     static final String[] BONES = {"body", "hips", "chest", "torso", "head", "right_arm", "right_forearm", "left_arm",
             "left_forearm", "right_thigh", "right_shin", "left_thigh", "left_shin", "cape", "cape_mid", "cape_low"};
     private static final int CHANNELS = 6;
@@ -29,7 +31,7 @@ final class PoseBlender {
      * Blends the bones GeckoLib just posed. {@code playing} names what the controllers play this frame; when it
      * changes, the blend restarts with {@code lengthFor}'s length in seconds.
      */
-    void apply(GeoModel<FlightAvatarEntity> model, double time, String playing, BlendLength lengthFor) {
+    void apply(GeoModel<HeroRig> model, double time, String playing, BlendLength lengthFor) {
         boolean fresh = Double.isNaN(lastTime) || time - lastTime > STALE || time < lastTime;
         if (!playing.equals(this.playing)) {
             double length = fresh ? 0 : lengthFor.seconds(this.playing, playing);

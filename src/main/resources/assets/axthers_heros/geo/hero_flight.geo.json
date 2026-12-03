@@ -370,8 +370,35 @@
      ]
     },
     {
-     "name": "head",
+     "name": "left_shoulder",
      "parent": "torso",
+     "pivot": [
+      2,
+      23,
+      0
+     ]
+    },
+    {
+     "name": "right_shoulder",
+     "parent": "torso",
+     "pivot": [
+      -2,
+      23,
+      0
+     ]
+    },
+    {
+     "name": "neck",
+     "parent": "torso",
+     "pivot": [
+      0,
+      23,
+      0
+     ]
+    },
+    {
+     "name": "head",
+     "parent": "neck",
      "pivot": [
       0,
       24,
@@ -1732,7 +1759,7 @@
     },
     {
      "name": "right_arm",
-     "parent": "torso",
+     "parent": "right_shoulder",
      "pivot": [
       -5,
       22,
@@ -3228,7 +3255,7 @@
     },
     {
      "name": "left_arm",
-     "parent": "torso",
+     "parent": "left_shoulder",
      "pivot": [
       5,
       22,

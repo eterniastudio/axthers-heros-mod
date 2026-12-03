@@ -1,21 +1,27 @@
 skim-cruise: anime_hover takeoff_vertical afterimage_drive afterimage_dive afterimage_skim
-skim-surge: afterimage_skim_entry sonic_break afterimage_skim_trail afterimage_skim_carve_right sonic_double_break afterimage_skim_carve_left
+skim-surge: afterimage_skim_entry afterimage_skim_trail sonic_break afterimage_skim_carve_right sonic_double_break afterimage_skim_carve_left
 skim-boost: sonic_crown_break afterimage_skim_fast
 brake-to-reverse: brake afterimage_backflight reverse_turn afterimage_backflight_climb
 near-threshold: afterimage_hover_sink
 dive: water_dive
 breach: water_breach afterimage_hover_rise
-bridge: afterimage_skim_pullup
-loop-and-tricks: anime_rush loop_entry loop_inverted loop_recover afterimage_climb front_tuck roll_left back_layout roll_right
+loop-and-tricks: afterimage_skim_pullup anime_rush loop_entry loop_inverted loop_recover afterimage_climb front_tuck roll_left back_layout roll_right
 vertical-boom: afterimage_drift afterimage_dive_steep
 tunnel: afterimage_carve_left afterimage_squeeze
 hover-moves: afterimage_strafe_left afterimage_strafe_right
 backward-moves: afterimage_backflight_sink
 land-moves: afterimage_low_pass afterimage_climb_steep afterimage_mach afterimage_carve_right afterimage_carve_hard_right afterimage_carve_hard_left
 air-boost: afterimage_boost afterimage_boost_mirror afterimage_mach_mirror anime_rush_mirror
-left-handed: anime_hover_mirror afterimage_skim_mirror afterimage_skim_fast_mirror afterimage_drive_mirror afterimage_low_pass_mirror afterimage_climb_mirror afterimage_dive_mirror afterimage_drift_mirror
+left-handed: anime_hover_mirror afterimage_drive_mirror afterimage_skim_mirror afterimage_skim_fast_mirror afterimage_low_pass_mirror afterimage_climb_mirror afterimage_dive_mirror afterimage_drift_mirror
 run-out: touchdown_run launch_stride
 soft-landing: touchdown_step
-landing-stone: landing_skid
+landing-stone: landing_crater
+landing-sand: landing_skid
 
 requested but never played: []
+
+what the rig drew in each outfit phase:
+none: armor:chest armor:feet armor:head armor:legs arms:wide elytra held:thirdperson_lefthand:shield held:thirdperson_righthand:diamond_sword rig
+armor: armor:chest armor:feet armor:head armor:legs arms:slim arms:wide cape held:thirdperson_lefthand:shield held:thirdperson_lefthand:torch held:thirdperson_righthand:bow held:thirdperson_righthand:diamond_sword rig
+slim: arms:slim cape elytra held:thirdperson_lefthand:torch held:thirdperson_righthand:bow rig
+elytra: arms:slim elytra rig

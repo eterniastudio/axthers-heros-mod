@@ -18,6 +18,8 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Display;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -110,6 +112,25 @@ public final class FlightCourse {
             "afterimage_skim_mirror", "afterimage_skim_fast_mirror",
             "reverse_turn", "touchdown_run", "takeoff_vertical", "touchdown_step", "launch_stride");
 
+    /** Set while the flight rig draws a player (by an observer), so held-item draws can be told from the HUD's. */
+    public static boolean inRig;
+    /** Fly as a slim-armed player with a cape (an observer swaps the skin in). */
+    public static boolean slimCaped;
+    /** What the rig drew in each outfit phase: armor pieces by slot, held items by hand, elytra, cape, arm width. */
+    private static final Map<String, java.util.Set<String>> DRAWN = new LinkedHashMap<>();
+    private static String outfit = "none";
+
+    public static void drew(String what) {
+        DRAWN.computeIfAbsent(outfit, k -> new java.util.TreeSet<>()).add(what);
+    }
+
+    private static boolean drawn(String phase, String what) {
+        return DRAWN.getOrDefault(phase, java.util.Set.of()).contains(what);
+    }
+
+    /** Every chat line shown to the player. */
+    public static final List<String> CHAT = new java.util.concurrent.CopyOnWriteArrayList<>();
+
     public static void played(String clip) {
         if (CLIPS.add(clip)) CLIPS_BY_LEG.computeIfAbsent(currentLeg, k -> new ArrayList<>()).add(clip);
     }
@@ -153,6 +174,11 @@ public final class FlightCourse {
             if (t == 59) {
                 expect(FlightController.powered(), "H takes off into hero flight");
                 expect(heard("takeoff", "minecraft:item.elytra.flying"), "the flight wind (the elytra loop) starts with the takeoff");
+                // Iris binds "Reload Shaders" to R, the boost's key: the player is told once, nothing is rebound
+                boolean iris = net.neoforged.fml.ModList.get().isLoaded("iris");
+                boolean warned = CHAT.stream().anyMatch(l -> l.contains("Sonic boost") && l.contains("Reload Shaders"));
+                expect(warned == iris, iris ? "the boost key shares R with Iris's shader reload, and the player is told once"
+                        : "no key conflict is reported without Iris");
             }
         }));
         legs.add(skimLeg("skim-cruise", false, 30f, 90, "02-skim-cruise"));
@@ -289,6 +315,7 @@ public final class FlightCourse {
             }
         }));
         addVarietyLegs();
+        addOutfitLegs();
         for (int i = 0; i < PADS.length; i++) legs.add(landingLeg(i));
         legs.add(new Leg("cleanup", 60, t -> {
             if (t == 58) {
@@ -438,6 +465,104 @@ public final class FlightCourse {
                 expect(CLIPS.contains("touchdown_step"), "a slow touchdown steps down");
             }
         }));
+    }
+
+    /** Open ground for the outfit legs. */
+    private static final int WARDROBE_X = -190;
+
+    /**
+     * What the player wears and holds stays on the rig in flight: armor in every slot (dyed leather too), a sword and a
+     * shield, the slim arms and a cape on a slim skin, and an elytra on the back. Each phase records what the rig drew.
+     */
+    private void addOutfitLegs() {
+        legs.add(new Leg("outfit-armor", 110, t -> {
+            if (t == 0) {
+                release(); teleport(WARDROBE_X, GROUND + 8, -200, 0, 0); third();
+                ItemStack legs = new ItemStack(Items.LEATHER_LEGGINGS);
+                legs.set(net.minecraft.core.component.DataComponents.DYED_COLOR, new net.minecraft.world.item.component.DyedItemColor(0xB02E26, true));
+                dress(new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.IRON_CHESTPLATE), legs, new ItemStack(Items.GOLDEN_BOOTS),
+                        new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.SHIELD));
+            }
+            // after a landing the power is still on but not flying, and the course's own H tap switched it off: back up
+            if (t == 8 && !FlightController.powered()) click(FlightClient.TOGGLE);
+            // what the rig draws is counted once the server has swapped the outfit
+            if (t == 10) outfit = "armor";
+            if (t == 6) teleport(WARDROBE_X, GROUND + 8, -200, 0, 0);
+            if (t == 16) mc().options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+            if (t == 30) shot("29-outfit-hover-front");
+            if (t == 34) third();
+            if (t == 40) hold(true, false);
+            if (t >= 66 && t < 84) turn(5, 0);
+            if (t == 74) shot("30-outfit-cruise-carve");
+            if (t == 109) {
+                release();
+                for (String slot : List.of("head", "chest", "legs", "feet")) {
+                    expect(drawn("armor", "armor:" + slot), "the rig draws the worn " + slot + " armor in flight");
+                }
+                expect(drawn("armor", "held:thirdperson_righthand:diamond_sword"), "the rig draws the sword in the main hand");
+                expect(drawn("armor", "held:thirdperson_lefthand:shield"), "the rig draws the shield in the off hand");
+                expect(drawn("armor", "arms:wide") && !drawn("armor", "arms:slim"), "a wide skin flies with wide arms");
+                expect(FlightController.powered(), "the outfit legs fly in hero flight");
+            }
+        }));
+        legs.add(new Leg("outfit-slim", 110, t -> {
+            if (t == 0) {
+                release(); teleport(WARDROBE_X, GROUND + 8, -160, 0, 0); third(); slimCaped = true;
+                dress(ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, new ItemStack(Items.BOW), new ItemStack(Items.TORCH));
+            }
+            // what the rig draws is counted once the server has swapped the outfit
+            if (t == 10) outfit = "slim";
+            if (t == 6) teleport(WARDROBE_X, GROUND + 8, -160, 0, 0);
+            if (t == 16) mc().options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+            if (t == 30) shot("31-slim-hover-front");
+            if (t == 34) third();
+            if (t == 40) hold(true, true);
+            if (t == 74) shot("32-slim-cape-cruise");
+            if (t == 109) {
+                release();
+                expect(drawn("slim", "arms:slim") && !drawn("slim", "arms:wide"), "a slim skin flies with slim arms (3 pixels wide)");
+                expect(drawn("slim", "cape"), "the player's cape drapes from the rig");
+                expect(drawn("slim", "held:thirdperson_righthand:bow") && drawn("slim", "held:thirdperson_lefthand:torch"),
+                        "the rig draws the bow and the torch in their hands");
+                expect(DRAWN.getOrDefault("slim", java.util.Set.of()).stream().noneMatch(d -> d.startsWith("armor:")),
+                        "no armor is drawn once it is taken off");
+            }
+        }));
+        legs.add(new Leg("outfit-elytra", 90, t -> {
+            if (t == 0) {
+                release(); teleport(WARDROBE_X, GROUND + 8, -120, 0, 0); third();
+                dress(ItemStack.EMPTY, new ItemStack(Items.ELYTRA), ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
+            }
+            // what the rig draws is counted once the server has swapped the outfit
+            if (t == 10) outfit = "elytra";
+            if (t == 6) teleport(WARDROBE_X, GROUND + 8, -120, 0, 0);
+            if (t == 24) shot("33-elytra-hover-back");
+            if (t == 30) hold(true, false);
+            if (t == 60) shot("34-elytra-cruise");
+            if (t == 89) {
+                release();
+                expect(drawn("elytra", "elytra"), "a worn elytra is drawn folded on the rig's back");
+                expect(!drawn("elytra", "cape"), "the cape gives way to the elytra, as on the regular model");
+                slimCaped = false;
+                outfit = "none";
+                dress(ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
+            }
+        }));
+    }
+
+    /** Puts on (or takes off) armor and the two hands' items, on the server. */
+    private void dress(ItemStack head, ItemStack chest, ItemStack legs, ItemStack feet, ItemStack main, ItemStack off) {
+        var srv = mc().getSingleplayerServer();
+        var id = player().getUUID();
+        srv.execute(() -> {
+            var sp = srv.getPlayerList().getPlayer(id);
+            sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, head);
+            sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, chest);
+            sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, legs);
+            sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, feet);
+            sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, main);
+            sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, off);
+        });
     }
 
     /** A straight approach to the ocean at {@code pitch} degrees down, sampling the gap to the water. */
@@ -720,6 +845,9 @@ public final class FlightCourse {
             CLIPS_BY_LEG.forEach((name, clips) -> byLeg.add(name + ": " + String.join(" ", clips)));
             byLeg.add("");
             byLeg.add("requested but never played: " + REQUESTED.stream().filter(c -> !CLIPS.contains(c)).toList());
+            byLeg.add("");
+            byLeg.add("what the rig drew in each outfit phase:");
+            DRAWN.forEach((phase, what) -> byLeg.add(phase + ": " + String.join(" ", what)));
             Files.write(mc().gameDirectory.toPath().resolve("course-clips-by-leg.txt"), byLeg);
             List<String> sounds = new ArrayList<>();
             sounds.add("# Sounds the game asked to play (leg, tick, id, requested volume, pitch). The run is muted.");

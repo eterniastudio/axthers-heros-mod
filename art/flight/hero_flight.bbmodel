@@ -9624,6 +9624,72 @@
 			"autouv": 0,
 			"shade": true,
 			"locked": false
+		},
+		{
+			"uuid": "7b5e3db0-bd77-5ca9-b396-102d8afb0029",
+			"name": "neck",
+			"origin": [
+				0,
+				23,
+				0
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			],
+			"export": true,
+			"visibility": true,
+			"mirror_uv": false,
+			"reset": false,
+			"color": 0,
+			"autouv": 0,
+			"shade": true,
+			"locked": false
+		},
+		{
+			"uuid": "d8627c3b-cbdd-585e-a75f-0e3dc13633ea",
+			"name": "right_shoulder",
+			"origin": [
+				2,
+				23,
+				0
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			],
+			"export": true,
+			"visibility": true,
+			"mirror_uv": false,
+			"reset": false,
+			"color": 0,
+			"autouv": 0,
+			"shade": true,
+			"locked": false
+		},
+		{
+			"uuid": "55964ef4-630d-548c-b479-d4582e3ffdf6",
+			"name": "left_shoulder",
+			"origin": [
+				-2,
+				23,
+				0
+			],
+			"rotation": [
+				0,
+				0,
+				0
+			],
+			"export": true,
+			"visibility": true,
+			"mirror_uv": false,
+			"reset": false,
+			"color": 0,
+			"autouv": 0,
+			"shade": true,
+			"locked": false
 		}
 	],
 	"outliner": [
@@ -9648,52 +9714,58 @@
 											"isOpen": false,
 											"children": [
 												{
-													"uuid": "36aca14e-8e82-46f8-b5df-4179c25943f9",
-													"isOpen": false,
+													"uuid": "7b5e3db0-bd77-5ca9-b396-102d8afb0029",
+													"isOpen": true,
 													"children": [
-														"ec127a14-5bea-4701-a54f-5bfafb3f2190",
-														"0e05af62-1457-46ef-b742-6365662bb42c",
-														"2ebc1904-a686-4b0c-85f1-61ac182555f2",
 														{
-															"uuid": "a0d10edb-370f-49dc-87dc-f65613ba2e2e",
+															"uuid": "36aca14e-8e82-46f8-b5df-4179c25943f9",
 															"isOpen": false,
 															"children": [
-																"ed3d60bd-c770-4c95-b9bb-c880810d4509"
-															]
-														},
-														{
-															"uuid": "aa724703-bf63-464f-bed1-f18ea45346cf",
-															"isOpen": false,
-															"children": []
-														},
-														{
-															"uuid": "9f2037c1-660f-43e8-9aad-3a390281136c",
-															"isOpen": false,
-															"children": [
-																"116f3edb-3c74-4142-9421-35a96bd25ed5",
-																"6085e939-fd29-4035-93d7-e26d4330fc92",
-																"9bce9703-29ba-41bd-be43-14001cf2a65e",
-																"e97a657d-0117-4c95-a6ec-72e938305679",
-																"8838e03d-5a6d-43c1-94a7-df42ed7a6e84",
-																"07748b5c-fda5-4a7d-9814-466fde81e007",
-																"66200c09-38c8-41c8-8c7e-754be9e8a52b",
-																"70dc516b-031f-451c-b46c-0de76274355c",
-																"c8bf0b82-e829-4bbe-a075-02cfce8626a9",
-																"3f004670-e1f4-46f5-8289-e7a3851fd79d",
-																"889749b2-ea1a-4dea-87d9-c9167d8dc7a6",
-																"2e06e37e-92d4-496c-bc90-4f4a57cc7197",
-																"0c5e0bf3-7fdc-41d5-88f3-83a8cc32385c",
-																"6d63c3ef-fcb4-41b9-9e6e-2cc9112b59aa",
+																"ec127a14-5bea-4701-a54f-5bfafb3f2190",
+																"0e05af62-1457-46ef-b742-6365662bb42c",
+																"2ebc1904-a686-4b0c-85f1-61ac182555f2",
 																{
-																	"uuid": "29496ff7-3683-4944-a0ae-92587ba35e98",
+																	"uuid": "a0d10edb-370f-49dc-87dc-f65613ba2e2e",
 																	"isOpen": false,
 																	"children": [
-																		"b712c628-7d57-4ad8-b69a-cb1a870f94eb",
+																		"ed3d60bd-c770-4c95-b9bb-c880810d4509"
+																	]
+																},
+																{
+																	"uuid": "aa724703-bf63-464f-bed1-f18ea45346cf",
+																	"isOpen": false,
+																	"children": []
+																},
+																{
+																	"uuid": "9f2037c1-660f-43e8-9aad-3a390281136c",
+																	"isOpen": false,
+																	"children": [
+																		"116f3edb-3c74-4142-9421-35a96bd25ed5",
+																		"6085e939-fd29-4035-93d7-e26d4330fc92",
+																		"9bce9703-29ba-41bd-be43-14001cf2a65e",
+																		"e97a657d-0117-4c95-a6ec-72e938305679",
+																		"8838e03d-5a6d-43c1-94a7-df42ed7a6e84",
+																		"07748b5c-fda5-4a7d-9814-466fde81e007",
+																		"66200c09-38c8-41c8-8c7e-754be9e8a52b",
+																		"70dc516b-031f-451c-b46c-0de76274355c",
+																		"c8bf0b82-e829-4bbe-a075-02cfce8626a9",
+																		"3f004670-e1f4-46f5-8289-e7a3851fd79d",
+																		"889749b2-ea1a-4dea-87d9-c9167d8dc7a6",
+																		"2e06e37e-92d4-496c-bc90-4f4a57cc7197",
+																		"0c5e0bf3-7fdc-41d5-88f3-83a8cc32385c",
+																		"6d63c3ef-fcb4-41b9-9e6e-2cc9112b59aa",
 																		{
-																			"uuid": "e4807c76-086a-4d75-8f4a-91cda659f215",
+																			"uuid": "29496ff7-3683-4944-a0ae-92587ba35e98",
 																			"isOpen": false,
 																			"children": [
-																				"2a9b9ad3-73e4-4bf2-9884-d37a7e284c22"
+																				"b712c628-7d57-4ad8-b69a-cb1a870f94eb",
+																				{
+																					"uuid": "e4807c76-086a-4d75-8f4a-91cda659f215",
+																					"isOpen": false,
+																					"children": [
+																						"2a9b9ad3-73e4-4bf2-9884-d37a7e284c22"
+																					]
+																				}
 																			]
 																		}
 																	]
@@ -9711,201 +9783,213 @@
 													]
 												},
 												{
-													"uuid": "cb18508a-2dd6-4c93-aa22-9bc348b3065c",
-													"isOpen": false,
+													"uuid": "d8627c3b-cbdd-585e-a75f-0e3dc13633ea",
+													"isOpen": true,
 													"children": [
 														{
-															"uuid": "af4b84d4-bcc2-4c2f-926a-2cd476651cbb",
+															"uuid": "cb18508a-2dd6-4c93-aa22-9bc348b3065c",
 															"isOpen": false,
 															"children": [
 																{
-																	"uuid": "a6727bbb-6db0-4d3e-804f-ae8ca54c4e67",
+																	"uuid": "af4b84d4-bcc2-4c2f-926a-2cd476651cbb",
 																	"isOpen": false,
 																	"children": [
-																		"6f2627c2-7bbe-4d68-abfa-7a6f1cf838c8",
-																		"2c28af33-f5f1-44c6-9fc9-167681eab486",
-																		"787e9b25-c328-40dd-9e73-4e69cf90c8bd",
 																		{
-																			"uuid": "36f0f65f-5af5-40f0-9168-ef9148dc773e",
+																			"uuid": "a6727bbb-6db0-4d3e-804f-ae8ca54c4e67",
 																			"isOpen": false,
 																			"children": [
-																				"d8a3a720-c2f7-44de-afe3-1f96391614db",
-																				"aba20f25-1b68-4184-ba1e-aa8475556088",
-																				"1cef9ca3-6a6b-4aa3-a96d-6700281a0dae"
+																				"6f2627c2-7bbe-4d68-abfa-7a6f1cf838c8",
+																				"2c28af33-f5f1-44c6-9fc9-167681eab486",
+																				"787e9b25-c328-40dd-9e73-4e69cf90c8bd",
+																				{
+																					"uuid": "36f0f65f-5af5-40f0-9168-ef9148dc773e",
+																					"isOpen": false,
+																					"children": [
+																						"d8a3a720-c2f7-44de-afe3-1f96391614db",
+																						"aba20f25-1b68-4184-ba1e-aa8475556088",
+																						"1cef9ca3-6a6b-4aa3-a96d-6700281a0dae"
+																					]
+																				}
+																			]
+																		},
+																		{
+																			"uuid": "6ecbe1cd-b2c7-4b4b-ae30-e182694cba1a",
+																			"isOpen": false,
+																			"children": [
+																				"0672fac0-5aae-4476-858a-3559eef0df61",
+																				"53cf57aa-09d9-423d-9e69-bb124f5c5703",
+																				"6e38ef57-187d-4e59-8667-9399597fd192",
+																				{
+																					"uuid": "e267a120-ef98-4bc7-8689-acc05be27df8",
+																					"isOpen": false,
+																					"children": [
+																						"3ddd1577-f0fe-4be9-a289-d2519d57a7e6",
+																						"3eb5e565-da99-485b-b0dc-678c5753f31e",
+																						"88cd2416-2d8b-4e39-a8cb-61dc679b1041"
+																					]
+																				}
+																			]
+																		},
+																		{
+																			"uuid": "c314d2a8-35e8-477b-967d-e79ee26d1a11",
+																			"isOpen": false,
+																			"children": []
+																		},
+																		{
+																			"uuid": "69c0bb7f-90af-42cd-ba68-cdf944916a8e",
+																			"isOpen": false,
+																			"children": [
+																				"2f3a1981-51d0-43eb-8277-2850d4f3ba7c"
 																			]
 																		}
 																	]
 																},
 																{
-																	"uuid": "6ecbe1cd-b2c7-4b4b-ae30-e182694cba1a",
+																	"uuid": "1d064e87-20f0-4320-8928-5200bc4fb4be",
 																	"isOpen": false,
 																	"children": [
-																		"0672fac0-5aae-4476-858a-3559eef0df61",
-																		"53cf57aa-09d9-423d-9e69-bb124f5c5703",
-																		"6e38ef57-187d-4e59-8667-9399597fd192",
+																		"c0d9b436-4db8-41fe-adfe-3c7195d29c02",
 																		{
-																			"uuid": "e267a120-ef98-4bc7-8689-acc05be27df8",
+																			"uuid": "bf7aca32-307f-4c86-af75-e18039e0258f",
 																			"isOpen": false,
 																			"children": [
-																				"3ddd1577-f0fe-4be9-a289-d2519d57a7e6",
-																				"3eb5e565-da99-485b-b0dc-678c5753f31e",
-																				"88cd2416-2d8b-4e39-a8cb-61dc679b1041"
+																				"af9a2d41-e6ea-4ed1-9d57-40407124fa16"
 																			]
 																		}
 																	]
 																},
 																{
-																	"uuid": "c314d2a8-35e8-477b-967d-e79ee26d1a11",
+																	"uuid": "b02cea09-be73-4d15-9d57-13ceafd21d72",
+																	"isOpen": false,
+																	"children": [
+																		"c57c6d91-0857-425a-9340-74aabc11c97e",
+																		{
+																			"uuid": "0b08460f-bb23-43c1-a814-69e608499c1a",
+																			"isOpen": false,
+																			"children": [
+																				"d127592c-20a7-4088-8359-06510fb77b1e"
+																			]
+																		}
+																	]
+																},
+																{
+																	"uuid": "2ca32fbf-acf6-4524-a206-727b1f57f507",
 																	"isOpen": false,
 																	"children": []
 																},
 																{
-																	"uuid": "69c0bb7f-90af-42cd-ba68-cdf944916a8e",
+																	"uuid": "c2047305-bd73-4c96-a94f-bff048349e1a",
 																	"isOpen": false,
 																	"children": [
-																		"2f3a1981-51d0-43eb-8277-2850d4f3ba7c"
+																		"e17d1ec6-ce8a-44d0-b558-9cdfe1ccebfb"
 																	]
 																}
-															]
-														},
-														{
-															"uuid": "1d064e87-20f0-4320-8928-5200bc4fb4be",
-															"isOpen": false,
-															"children": [
-																"c0d9b436-4db8-41fe-adfe-3c7195d29c02",
-																{
-																	"uuid": "bf7aca32-307f-4c86-af75-e18039e0258f",
-																	"isOpen": false,
-																	"children": [
-																		"af9a2d41-e6ea-4ed1-9d57-40407124fa16"
-																	]
-																}
-															]
-														},
-														{
-															"uuid": "b02cea09-be73-4d15-9d57-13ceafd21d72",
-															"isOpen": false,
-															"children": [
-																"c57c6d91-0857-425a-9340-74aabc11c97e",
-																{
-																	"uuid": "0b08460f-bb23-43c1-a814-69e608499c1a",
-																	"isOpen": false,
-																	"children": [
-																		"d127592c-20a7-4088-8359-06510fb77b1e"
-																	]
-																}
-															]
-														},
-														{
-															"uuid": "2ca32fbf-acf6-4524-a206-727b1f57f507",
-															"isOpen": false,
-															"children": []
-														},
-														{
-															"uuid": "c2047305-bd73-4c96-a94f-bff048349e1a",
-															"isOpen": false,
-															"children": [
-																"e17d1ec6-ce8a-44d0-b558-9cdfe1ccebfb"
 															]
 														}
 													]
 												},
 												{
-													"uuid": "1cc4fc0a-c2b1-4332-bab6-b9b9afcae97c",
-													"isOpen": false,
+													"uuid": "55964ef4-630d-548c-b479-d4582e3ffdf6",
+													"isOpen": true,
 													"children": [
 														{
-															"uuid": "a1855f10-3e0a-464c-82d8-72687c3de8d4",
+															"uuid": "1cc4fc0a-c2b1-4332-bab6-b9b9afcae97c",
 															"isOpen": false,
 															"children": [
 																{
-																	"uuid": "f5358faf-07c3-46ef-a640-75026d77b191",
+																	"uuid": "a1855f10-3e0a-464c-82d8-72687c3de8d4",
 																	"isOpen": false,
 																	"children": [
-																		"244b8159-f5cc-4058-b896-a1cc92fa72b0",
-																		"b169bc13-5651-4d97-acba-d34e1710df21",
-																		"b7187e0d-e770-42c9-b874-21d73c365345",
 																		{
-																			"uuid": "db286b86-2248-4733-95da-052d7b69ff7f",
+																			"uuid": "f5358faf-07c3-46ef-a640-75026d77b191",
 																			"isOpen": false,
 																			"children": [
-																				"a0c1020c-a446-4357-98fb-af41c96c5135",
-																				"62997234-9035-4016-8abc-a2568ab8e192",
-																				"8f367128-9831-4a1b-9764-f2a1edd1b452"
+																				"244b8159-f5cc-4058-b896-a1cc92fa72b0",
+																				"b169bc13-5651-4d97-acba-d34e1710df21",
+																				"b7187e0d-e770-42c9-b874-21d73c365345",
+																				{
+																					"uuid": "db286b86-2248-4733-95da-052d7b69ff7f",
+																					"isOpen": false,
+																					"children": [
+																						"a0c1020c-a446-4357-98fb-af41c96c5135",
+																						"62997234-9035-4016-8abc-a2568ab8e192",
+																						"8f367128-9831-4a1b-9764-f2a1edd1b452"
+																					]
+																				}
+																			]
+																		},
+																		{
+																			"uuid": "2d94eb98-09d7-407f-be22-c17b7960d478",
+																			"isOpen": false,
+																			"children": [
+																				"3b3ae25f-1a29-4b6d-945b-7148b1a3bfa6",
+																				"fe101af5-c321-4b09-bf3b-ec185c335bdf",
+																				"2054ffcb-992a-4fb7-9256-3d66d3e487b5",
+																				{
+																					"uuid": "cded6b19-f896-46a9-b4bb-143d0462e381",
+																					"isOpen": false,
+																					"children": [
+																						"a5aa5b66-3114-4943-9e82-c288138746df",
+																						"1c4c8cf0-4061-4720-b177-cb1e761379af",
+																						"230279fd-50a2-4687-9344-f0ad735f31ea"
+																					]
+																				}
+																			]
+																		},
+																		{
+																			"uuid": "19a5d6ca-a269-4298-9f3f-f56bad64a178",
+																			"isOpen": false,
+																			"children": []
+																		},
+																		{
+																			"uuid": "554c42aa-5402-4b55-96a4-58ccacf1ed72",
+																			"isOpen": false,
+																			"children": [
+																				"6bbc6686-7cea-4a2e-9fd3-4f10654112a3"
 																			]
 																		}
 																	]
 																},
 																{
-																	"uuid": "2d94eb98-09d7-407f-be22-c17b7960d478",
+																	"uuid": "efa0d974-aada-4955-b2fa-3edcea364931",
 																	"isOpen": false,
 																	"children": [
-																		"3b3ae25f-1a29-4b6d-945b-7148b1a3bfa6",
-																		"fe101af5-c321-4b09-bf3b-ec185c335bdf",
-																		"2054ffcb-992a-4fb7-9256-3d66d3e487b5",
+																		"1f34f1d4-5d06-4fb8-a272-d61cdc82914c",
 																		{
-																			"uuid": "cded6b19-f896-46a9-b4bb-143d0462e381",
+																			"uuid": "e1fa5ccf-fd9a-4852-a2e9-ba06019994f5",
 																			"isOpen": false,
 																			"children": [
-																				"a5aa5b66-3114-4943-9e82-c288138746df",
-																				"1c4c8cf0-4061-4720-b177-cb1e761379af",
-																				"230279fd-50a2-4687-9344-f0ad735f31ea"
+																				"d84c87b9-9f68-4858-b9f0-0d8ed3c1807a"
 																			]
 																		}
 																	]
 																},
 																{
-																	"uuid": "19a5d6ca-a269-4298-9f3f-f56bad64a178",
+																	"uuid": "eea46f3a-64a5-4699-81b0-8d30c88fd593",
+																	"isOpen": false,
+																	"children": [
+																		"2689dd11-3bd8-40f0-aa0d-11586c3e7bdf",
+																		{
+																			"uuid": "532db3c5-1554-4819-a4ec-5361411c8b84",
+																			"isOpen": false,
+																			"children": [
+																				"f2b2123b-0ccd-4485-80ed-ccf54448435f"
+																			]
+																		}
+																	]
+																},
+																{
+																	"uuid": "65febcb5-f790-4970-a896-46ec96bb45ab",
 																	"isOpen": false,
 																	"children": []
 																},
 																{
-																	"uuid": "554c42aa-5402-4b55-96a4-58ccacf1ed72",
+																	"uuid": "059270eb-39d0-4752-a6d4-2e8f3d118b37",
 																	"isOpen": false,
 																	"children": [
-																		"6bbc6686-7cea-4a2e-9fd3-4f10654112a3"
+																		"4b0811ae-df97-44d3-be5f-9fb7f2b5b70d"
 																	]
 																}
-															]
-														},
-														{
-															"uuid": "efa0d974-aada-4955-b2fa-3edcea364931",
-															"isOpen": false,
-															"children": [
-																"1f34f1d4-5d06-4fb8-a272-d61cdc82914c",
-																{
-																	"uuid": "e1fa5ccf-fd9a-4852-a2e9-ba06019994f5",
-																	"isOpen": false,
-																	"children": [
-																		"d84c87b9-9f68-4858-b9f0-0d8ed3c1807a"
-																	]
-																}
-															]
-														},
-														{
-															"uuid": "eea46f3a-64a5-4699-81b0-8d30c88fd593",
-															"isOpen": false,
-															"children": [
-																"2689dd11-3bd8-40f0-aa0d-11586c3e7bdf",
-																{
-																	"uuid": "532db3c5-1554-4819-a4ec-5361411c8b84",
-																	"isOpen": false,
-																	"children": [
-																		"f2b2123b-0ccd-4485-80ed-ccf54448435f"
-																	]
-																}
-															]
-														},
-														{
-															"uuid": "65febcb5-f790-4970-a896-46ec96bb45ab",
-															"isOpen": false,
-															"children": []
-														},
-														{
-															"uuid": "059270eb-39d0-4752-a6d4-2e8f3d118b37",
-															"isOpen": false,
-															"children": [
-																"4b0811ae-df97-44d3-be5f-9fb7f2b5b70d"
 															]
 														}
 													]

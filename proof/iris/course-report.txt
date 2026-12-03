@@ -1,0 +1,141 @@
+COURSE_OK [takeoff] H takes off into hero flight
+COURSE_OK [takeoff] the flight wind (the elytra loop) starts with the takeoff
+COURSE_OK [takeoff] the boost key shares R with Iris's shader reload, and the player is told once
+COURSE_OK [skim-cruise] skim-cruise at 30.0 deg stays above the water, lowest gap 0.155, top speed 0.550
+COURSE_OK [skim-cruise] skim-cruise ends in a skim
+COURSE_OK [skim-surge] skim-surge at 20.0 deg stays above the water, lowest gap 0.156, top speed 1.804
+COURSE_OK [skim-surge] skim-surge ends in a skim
+COURSE_OK [skim-boost] boost over water reaches 4.800 b/t
+COURSE_OK [skim-boost] boosted skim stays above the water, lowest gap 0.156
+COURSE_OK [skim-boost] the skim never costs the boost: slowest 4.800 b/t after it caught
+COURSE_OK [skim-boost] the boost fires the Warden's sonic boom
+COURSE_OK [brake-to-reverse] holding S brakes through zero into backward flight, vz=-0.246
+COURSE_OK [brake-to-reverse] looking down while flying backward (S) never dives
+COURSE_OK [near-threshold] an 84-degree approach (1 short of the dive gate) stays on the surface, gap 0.154
+COURSE_OK [dive] a held near-vertical look and forward flight go into the water
+COURSE_OK [dive] under water, flight hands over to swimming
+COURSE_OK [dive] a dive splashes on entry
+COURSE_OK [breach] surfacing with jump held after a dive takes off again
+COURSE_OK [bridge] the skim carries under a low bridge, z=34.545
+COURSE_OK [bridge] and never drops into the water doing it
+COURSE_OK [loop-and-tricks] the trick modifier with a direction tap plays front_tuck
+COURSE_OK [loop-and-tricks] the trick modifier with a direction tap plays roll_left
+COURSE_OK [loop-and-tricks] the trick modifier with a direction tap plays back_layout
+COURSE_OK [loop-and-tricks] the trick modifier with a direction tap plays roll_right
+COURSE_OK [loop-and-tricks] chase camera never jumps through loops and tricks, biggest step 3.976 deg over 13336 frames
+COURSE_OK [tunnel] the compact box flies through the 1x1 tunnel, z=11.963
+COURSE_OK [tunnel] the bore plays the squeeze silhouette
+COURSE_OK [hover-moves] rising, sinking and sliding on the spot play afterimage_hover_rise
+COURSE_OK [hover-moves] rising, sinking and sliding on the spot play afterimage_hover_sink
+COURSE_OK [hover-moves] rising, sinking and sliding on the spot play afterimage_strafe_left
+COURSE_OK [hover-moves] rising, sinking and sliding on the spot play afterimage_strafe_right
+COURSE_OK [backward-moves] looking down in backward flight climbs backward in its own pose
+COURSE_OK [backward-moves] sinking in backward flight has its own pose
+COURSE_OK [land-moves] low passes, vertical climbs and dives and hard carves play afterimage_low_pass
+COURSE_OK [land-moves] low passes, vertical climbs and dives and hard carves play afterimage_climb_steep
+COURSE_OK [land-moves] low passes, vertical climbs and dives and hard carves play afterimage_dive_steep
+COURSE_OK [land-moves] low passes, vertical climbs and dives and hard carves play afterimage_carve_hard_right
+COURSE_OK [land-moves] low passes, vertical climbs and dives and hard carves play afterimage_carve_hard_left
+COURSE_OK [air-boost] a held boost plays its own silhouette
+COURSE_OK [air-boost] a left-handed hero boosts in the mirrored silhouette
+COURSE_OK [left-handed] the left-handed skim stays on the water, lowest gap 0.155
+COURSE_OK [left-handed] a left-handed hero flies the mirrored afterimage_skim_mirror
+COURSE_OK [left-handed] a left-handed hero flies the mirrored afterimage_skim_fast_mirror
+COURSE_OK [left-handed] a left-handed hero flies the mirrored afterimage_low_pass_mirror
+COURSE_OK [left-handed] a left-handed hero flies the mirrored afterimage_climb_mirror
+COURSE_OK [left-handed] a left-handed hero flies the mirrored afterimage_dive_mirror
+COURSE_OK [run-out] a shallow approach at cruise touches down
+COURSE_OK [run-out] a fast, soft touchdown runs itself out
+COURSE_OK [run-out] taking off with forward held strides into the launch
+COURSE_OK [soft-landing] sinking straight down sets the hero on the ground
+COURSE_OK [soft-landing] a slow touchdown steps down
+COURSE_OK [outfit-armor] the rig draws the worn head armor in flight
+COURSE_OK [outfit-armor] the rig draws the worn chest armor in flight
+COURSE_OK [outfit-armor] the rig draws the worn legs armor in flight
+COURSE_OK [outfit-armor] the rig draws the worn feet armor in flight
+COURSE_OK [outfit-armor] the rig draws the sword in the main hand
+COURSE_OK [outfit-armor] the rig draws the shield in the off hand
+COURSE_OK [outfit-armor] a wide skin flies with wide arms
+COURSE_OK [outfit-armor] the outfit legs fly in hero flight
+COURSE_OK [outfit-slim] a slim skin flies with slim arms (3 pixels wide)
+COURSE_OK [outfit-slim] the player's cape drapes from the rig
+COURSE_OK [outfit-slim] the rig draws the bow and the torch in their hands
+COURSE_OK [outfit-slim] no armor is drawn once it is taken off
+COURSE_OK [outfit-elytra] a worn elytra is drawn folded on the rig's back
+COURSE_OK [outfit-elytra] the cape gives way to the elytra, as on the regular model
+COURSE_OK [landing-stone] a dive onto stone lands
+COURSE_OK [landing-stone] the stone pad is untouched after the impact
+COURSE_OK [landing-sand] a dive onto sand lands
+COURSE_OK [landing-sand] the sand pad is untouched after the impact
+COURSE_OK [landing-dirt] a dive onto dirt lands
+COURSE_OK [landing-dirt] the dirt pad is untouched after the impact
+COURSE_OK [landing-oak_planks] a dive onto oak_planks lands
+COURSE_OK [landing-oak_planks] the oak_planks pad is untouched after the impact
+COURSE_OK [landing-snow_block] a dive onto snow_block lands
+COURSE_OK [landing-snow_block] the snow_block pad is untouched after the impact
+COURSE_OK [cleanup] the trailing hand's IK keeps the palm at the water: median |height| 0.019, p90 0.684 blocks over 79 ticks
+COURSE_OK [cleanup] afterimage_skim_entry plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim_fast plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim_carve_right plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim_pullup plays in real flight (never requested)
+COURSE_OK [cleanup] water_dive plays in real flight
+COURSE_OK [cleanup] water_breach plays in real flight
+COURSE_OK [cleanup] afterimage_hover_rise plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_hover_sink plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_strafe_left plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_strafe_right plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_boost plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_boost_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_backflight_climb plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_backflight_sink plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_squeeze plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_low_pass plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_low_pass_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_dive_steep plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_climb_steep plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_carve_hard_left plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_carve_hard_right plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_dive_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_climb_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim_fast_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] reverse_turn plays in real flight (never requested)
+COURSE_OK [cleanup] touchdown_run plays in real flight
+COURSE_OK [cleanup] takeoff_vertical plays in real flight
+COURSE_OK [cleanup] touchdown_step plays in real flight
+COURSE_OK [cleanup] launch_stride plays in real flight
+COURSE_OK [cleanup] every landing fragment is gone, 0 left
+
+Frame times per leg (ms): frames avg p50 p95 p99 max, fps (the frame after each screenshot is left out)
+takeoff                 1726   1.73   1.34   3.60   5.98   82.25  576.7 fps
+skim-cruise             3166   1.42   1.23   2.50   3.65   15.33  704.6 fps
+skim-surge              3967   1.38   1.31   1.90   2.86   13.85  723.0 fps
+skim-boost              3214   1.44   1.33   2.37   3.26   10.78  692.8 fps
+brake-to-reverse        2895   1.21   1.14   1.68   2.45   11.41  827.2 fps
+near-threshold          3262   1.07   1.02   1.37   2.14   12.60  932.0 fps
+dive                    3568   1.07   0.99   1.48   2.19   10.01  930.9 fps
+breach                  4640   1.08   1.03   1.35   2.17    6.73  929.1 fps
+bridge                  3677   1.22   1.18   1.55   2.35    5.73  819.3 fps
+loop-and-tricks        14034   1.04   0.98   1.29   1.83   11.17  964.2 fps
+vertical-boom           2576   1.16   1.12   1.51   2.15   65.96  862.2 fps
+tunnel                  3526   0.99   0.93   1.25   1.80   14.99  1008.8 fps
+hover-moves             7775   0.96   0.91   1.18   1.72   10.91  1039.0 fps
+backward-moves          5624   0.98   0.95   1.18   1.76    8.25  1024.6 fps
+land-moves              7107   1.23   1.20   1.53   2.12   11.00  814.3 fps
+air-boost               4350   1.26   1.18   1.71   2.33   65.01  792.6 fps
+left-handed             8047   1.24   1.16   1.68   2.39   60.37  805.2 fps
+run-out                 6007   1.00   0.96   1.42   1.98   13.15  1003.6 fps
+soft-landing            5226   0.86   0.78   1.24   1.57    8.88  1161.2 fps
+outfit-armor            3028   1.81   1.69   2.34   3.03   80.38  551.9 fps
+outfit-slim             3867   1.42   1.37   1.81   2.30   13.09  704.5 fps
+outfit-elytra           4134   1.09   1.06   1.34   1.87   10.22  920.9 fps
+landing-stone           5165   1.03   1.01   1.48   1.91    8.38  967.4 fps
+landing-sand            6379   0.86   0.80   1.22   1.60    8.91  1161.0 fps
+landing-dirt            6527   0.84   0.78   1.19   1.56    7.90  1188.0 fps
+landing-oak_planks      6319   0.87   0.81   1.28   1.58    6.15  1150.0 fps
+landing-snow_block      6533   0.84   0.77   1.21   1.53   10.11  1188.9 fps
+cleanup                 3934   0.76   0.72   0.92   1.45    7.57  1311.4 fps
+
+Framebuffer 1920x1080, render distance 12, graphics fancy, framerate limit 260
+COURSE_RESULT PASS

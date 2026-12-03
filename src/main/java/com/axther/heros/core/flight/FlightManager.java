@@ -103,6 +103,8 @@ public final class FlightManager implements FlightService {
     private static final int TOGGLE_COOLDOWN = 4, STYLE_COOLDOWN = 4;
     /** A warning moved later by at most this many ticks keeps its earlier end. */
     private static final int WARN_JITTER = 20;
+    /** The longest the water rule waits for a high-latency client to start flying after a breach (two seconds). */
+    static final int BREACH_GRACE_MAX = 40;
     /** Blocks a flier's hitbox may sit under the water surface before the server calls it in the water. */
     static final double WATER_TOLERANCE = 0.35;
 
@@ -134,6 +136,8 @@ public final class FlightManager implements FlightService {
         long groundedUntil;
         long lastNanos;
         long takeoffAt = Long.MIN_VALUE;
+        /** Last tick the server saw the player in the water: flight starting soon after is a breach, however late it is seen. */
+        long lastWetAt = Long.MIN_VALUE / 2;
         long surgeGraceUntil;
         /** Energy ceiling of a glide (height its speed could reach), or NaN when unknown. */
         double glideCeiling = Double.NaN;
@@ -172,6 +176,11 @@ public final class FlightManager implements FlightService {
         /** Water checks made so far, and the one that recorded {@link #lastDry}: only the previous check's dry spot counts. */
         long waterChecks, lastDryAt = Long.MIN_VALUE;
         int waterPutBacks;
+        /**
+         * Ticks the water rule still waits after flight starts in or over the water (a breach): the client's skim only
+         * takes over once the server's answer reaches it, so until then it may still bob in and out of the surface.
+         */
+        int waterGrace;
 
         /** Moves into the water refused for lack of a dive. */
         public int waterPutBacks() {
@@ -323,6 +332,19 @@ public final class FlightManager implements FlightService {
             player.onUpdateAbilities();
         }
         t.takeoffAt = now;
+    }
+
+    /** Ticks for the server's view of a new flight to reach the client and its first skimmed moves to come back, with margin. */
+    public static int breachGrace(ServerPlayer p) {
+        int rtt = p.connection == null ? 0 : Math.max(0, p.connection.latency());
+        return Math.min(BREACH_GRACE_MAX, (int) Math.ceil(rtt * 1.25 / 50.0) + 3);
+    }
+
+    /** In the water, or with an exposed surface within two blocks under the hitbox. */
+    private static boolean inOrOverWater(ServerPlayer p) {
+        // the downward reach widens the scan below the box; the scan still starts at the box, so a surface above the
+        // feet (the swimmer still under it) is found too
+        return p.isInWater() || !Double.isNaN(WaterSkim.surfaceAlong(p.level(), p.getBoundingBox(), new Vec3(0, -2, 0)));
     }
 
     @Override
@@ -623,6 +645,11 @@ public final class FlightManager implements FlightService {
         Vec3 step = observed.step();
 
         boolean airborne = powered ? p.getAbilities().flying && !busy : glideOpen(p, t, step, busy);
+        // Flight starting in or over the water (a breach): the client's own skim only takes over once the server's
+        // answer reaches it, a round trip later; until then it may still bob through the surface.
+        if (p.isInWater()) t.lastWetAt = now;
+        boolean breach = powered && airborne && !t.wasAirborne && (p.isInWater() || now - t.lastWetAt <= breachGrace(p));
+        if (airborne && !t.wasAirborne && powered && (breach || inOrOverWater(p))) t.waterGrace = breachGrace(p);
         int airTicks = t.airTicks;
         t.airTicks = airborne ? t.airTicks + 1 : 0;
         allowSpinLaunch(p, t);
@@ -652,7 +679,8 @@ public final class FlightManager implements FlightService {
         if (aloft && now % 20 == 0 && !creative) payHunger(p, prof, surging);
         brakeBeat(p, t, prof, airborne, step);
 
-        if (!airborne || !powered || untrusted) {
+        if (t.waterGrace > 0) t.waterGrace--;
+        if (!airborne || !powered || untrusted || t.waterGrace > 0) {
             t.forgetWater();
         } else if (fair && !waterFair(p, t, d, now)) {
             fair = false;
@@ -666,10 +694,11 @@ public final class FlightManager implements FlightService {
             listenForBoom(p, t, prof, observed, locked, now);
             if (!t.wasAirborne && powered && nearGround(p, TAKEOFF_HEIGHT)) {
                 // a breach over a shallow bed keeps the launch allowance but shows as the breach, not a takeoff
-                if (!p.isInWater()) broadcast(p, EventKind.TAKEOFF, 1f, false);
+                if (!breach) broadcast(p, EventKind.TAKEOFF, 1f, false);
                 t.takeoffAt = now;
             }
-            if (!t.wasAirborne && powered && p.isInWater()) broadcast(p, EventKind.WATER_EXIT, 1f, false);
+            // a laggy client may already be clear of the water when its flight reaches the server: still a breach
+            if (breach) broadcast(p, EventKind.WATER_EXIT, 1f, false);
         } else {
             t.sonic.reset();
             if (t.wasAirborne && p.onGround()) land(p, t, powered, airTicks);

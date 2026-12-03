@@ -8,51 +8,93 @@ import com.axther.heros.core.client.flight.FlightController;
 import com.axther.heros.core.client.flight.FlightPoses;
 import com.axther.heros.core.client.flight.avatar.FlightAvatars.AfterimageClips;
 import com.axther.heros.core.client.flight.avatar.FlightAvatars.StandIn;
+import com.axther.heros.core.client.flight.mixin.LivingRendererAccess;
+import com.axther.heros.core.client.flight.mixin.PlayerRendererAccess;
 import com.axther.heros.core.flight.AirAction;
-import com.axther.heros.core.flight.FlightAvatarEntity;
 import com.axther.heros.core.flight.SonicPower;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import it.unimi.dsi.fastutil.ints.IntIntImmutablePair;
+import it.unimi.dsi.fastutil.ints.IntIntPair;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.ElytraModel;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.SkullModelBase;
+import net.minecraft.client.model.geom.EntityModelSet;
+import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.blockentity.SkullBlockRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.PlayerModelPart;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ElytraItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.armortrim.ArmorTrim;
+import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.level.block.AbstractSkullBlock;
+import net.minecraft.world.level.block.SkullBlock;
+import net.neoforged.neoforge.client.ClientHooks;
+import net.neoforged.neoforge.client.event.RenderNameTagEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import software.bernie.geckolib.animatable.client.GeoRenderProvider;
 import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.cache.object.GeoCube;
+import software.bernie.geckolib.cache.object.GeoQuad;
+import software.bernie.geckolib.cache.object.GeoVertex;
+import software.bernie.geckolib.constant.DataTickets;
 import software.bernie.geckolib.model.GeoModel;
+import software.bernie.geckolib.renderer.GeoArmorRenderer;
+import software.bernie.geckolib.renderer.GeoRenderer;
+import software.bernie.geckolib.renderer.GeoReplacedEntityRenderer;
 import software.bernie.geckolib.renderer.layer.BlockAndItemGeoLayer;
-import software.bernie.geckolib.renderer.layer.ItemArmorGeoLayer;
-import software.bernie.geckolib.renderer.specialty.DynamicGeoEntityRenderer;
+import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
 import software.bernie.geckolib.util.Color;
+import software.bernie.geckolib.util.RenderUtil;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Draws the flight avatar: the player's skin on a jointed GeckoLib rig, with their armor, held items and cape. Three
- * controllers play the clips ({@code main}: the sustained pose, {@code action}: takeoff, landings and the brake,
- * {@code gesture}: a swing, a cast, a flinch, a sonic break); {@link PoseBlender} crossfades every change between them,
- * and procedural layers add what clips cannot know: the bank of the turn, the shiver of the wind at Mach, the head
- * following the aim and the cape following the air.
+ * Draws a flier on the flight rig in place of the player model: their skin on a jointed GeckoLib rig, with their armor,
+ * elytra, held items and cape, through GeckoLib's replaced-entity renderer, so it is the player itself that is drawn
+ * (hurt flash, invisibility, glowing and the name tag all follow the real player) and no second body is drawn under
+ * it. Three controllers play the clips ({@code main}: the sustained pose, {@code action}: takeoff, landings and the
+ * brake, {@code gesture}: a swing, a cast, a flinch, a sonic break); {@link PoseBlender} crossfades every change
+ * between them, and procedural layers add what clips cannot know: the bank of the turn, the shoulders following the
+ * arms, the shiver of the wind at Mach, the head and neck following the aim and the cape following the air.
  */
-public final class FlightAvatarRenderer extends DynamicGeoEntityRenderer<FlightAvatarEntity> {
+public final class FlightAvatarRenderer extends GeoReplacedEntityRenderer<AbstractClientPlayer, HeroRig> {
     /** Skin-layer bones and the model part that shows or hides each. */
     private static final String[][] LAYERS = {
             {"head_layer", "HAT"}, {"chest_layer", "JACKET"}, {"hips_layer", "JACKET"},
@@ -70,7 +112,10 @@ public final class FlightAvatarRenderer extends DynamicGeoEntityRenderer<FlightA
     static final String[] SHROUD_PANELS = {"shroud_front", "shroud_back", "shroud_left", "shroud_right"};
     static final ResourceLocation SHROUD = AxthersHeros.id("textures/entity/core/flight_shroud.png");
     private static final ResourceLocation FALLBACK_SKIN = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
+    private static final ResourceLocation ELYTRA = ResourceLocation.withDefaultNamespace("textures/entity/elytra.png");
     private static final Color SPIRIT_TINT = Color.ofRGBA(188, 214, 244, 132);
+    /** The regular model's alpha for an invisible player who is still seen (0x26 of 0xFF). */
+    private static final Color INVISIBLE_SEEN = Color.ofRGBA(255, 255, 255, 0x26);
 
     static final String[] ACTIONS = {"takeoff", "land", "land_hard", "launch_stride", "touchdown_step", "landing_skid", "landing_crater", "brake",
             "water_dive", "water_breach", "reverse_turn", "touchdown_run", "takeoff_vertical"};
@@ -78,126 +123,405 @@ public final class FlightAvatarRenderer extends DynamicGeoEntityRenderer<FlightA
     /** One-shot sustained clips: played once and held on their last frame. */
     private static final Set<String> HELD = Set.of("afterimage_pullout");
 
-    public FlightAvatarRenderer(EntityRendererProvider.Context context) {
-        super(context, new Model());
-        addRenderLayer(new ItemArmorGeoLayer<>(this) {
-            @Override
-            protected @Nullable ItemStack getArmorItemForBone(GeoBone bone, FlightAvatarEntity e) {
-                return switch (bone.getName()) {
-                    case "armor_head" -> e.getItemBySlot(EquipmentSlot.HEAD);
-                    case "armor_body", "armor_right_arm", "armor_left_arm" -> e.getItemBySlot(EquipmentSlot.CHEST);
-                    case "armor_left_leg", "armor_right_leg" -> e.getItemBySlot(EquipmentSlot.LEGS);
-                    case "armor_left_foot", "armor_right_foot" -> e.getItemBySlot(EquipmentSlot.FEET);
-                    default -> null;
-                };
-            }
+    private static @Nullable FlightAvatarRenderer instance;
+    /** The player being drawn (render thread only; the rig is shared, this says whose skin and state it wears). */
+    static @Nullable AbstractClientPlayer drawing;
 
-            @Override
-            protected ModelPart getModelPartForBone(GeoBone bone, EquipmentSlot slot, ItemStack stack, FlightAvatarEntity e, HumanoidModel<?> model) {
-                return switch (bone.getName()) {
-                    case "armor_head" -> model.head;
-                    case "armor_right_arm" -> model.rightArm;
-                    case "armor_left_arm" -> model.leftArm;
-                    case "armor_right_leg", "armor_right_foot" -> model.rightLeg;
-                    case "armor_left_leg", "armor_left_foot" -> model.leftLeg;
-                    default -> model.body;
-                };
-            }
-        });
+    /** The viewer cannot see this player's body (invisible): only what they wear and hold is drawn, as in vanilla. */
+    private boolean skinHidden;
+    private @Nullable ResourceLocation textureOverride;
+    private static final Map<ResourceLocation, IntIntPair> TEXTURE_SIZES = new HashMap<>();
+    private static final IntIntPair NO_SIZE = IntIntImmutablePair.of(0, 0);
+
+    /** Built with the entity renderers (and again on every resource reload), so its baked armor models stay current. */
+    public static void create(EntityRendererProvider.Context context) {
+        instance = new FlightAvatarRenderer(context);
+        TEXTURE_SIZES.clear();
+    }
+
+    public static @Nullable FlightAvatarRenderer instance() {
+        return instance;
+    }
+
+    private FlightAvatarRenderer(EntityRendererProvider.Context context) {
+        super(context, new Model(), HeroRig.INSTANCE);
+        addRenderLayer(new RigArmorLayer(this, context));
         addRenderLayer(new BlockAndItemGeoLayer<>(this) {
             @Override
-            protected @Nullable ItemStack getStackForBone(GeoBone bone, FlightAvatarEntity avatar) {
+            protected @Nullable ItemStack getStackForBone(GeoBone bone, HeroRig rig) {
+                AbstractClientPlayer p = drawing;
+                if (p == null || spirit(p)) return null;
                 HumanoidArm arm = switch (bone.getName()) {
                     case "right_item" -> HumanoidArm.RIGHT;
                     case "left_item" -> HumanoidArm.LEFT;
                     default -> null;
                 };
                 if (arm == null) return null;
-                return arm == avatar.mainArm ? avatar.getMainHandItem() : avatar.getOffhandItem();
+                ItemStack stack = arm == p.getMainArm() ? p.getMainHandItem() : p.getOffhandItem();
+                return stack.isEmpty() ? null : stack;
             }
 
             @Override
-            protected void renderStackForBone(PoseStack stack, GeoBone bone, ItemStack item, FlightAvatarEntity avatar,
+            protected void renderStackForBone(PoseStack stack, GeoBone bone, ItemStack item, HeroRig rig,
                                               MultiBufferSource buffers, float partial, int light, int overlay) {
+                AbstractClientPlayer p = drawing;
+                if (p == null) return;
                 stack.pushPose();
                 // the item bones point down the forearm; turn the stack to the vanilla hand's frame
                 stack.mulPose(Axis.XN.rotationDegrees(90));
                 stack.translate(0, 0.125, -0.0625);
-                super.renderStackForBone(stack, bone, item, avatar, buffers, partial, light, overlay);
+                Minecraft.getInstance().getItemRenderer().renderStatic(p, item, getTransformTypeForStack(bone, item, rig),
+                        bone.getName().equals("left_item"), stack, buffers, p.level(), light, overlay, p.getId());
                 stack.popPose();
             }
 
             @Override
-            protected ItemDisplayContext getTransformTypeForStack(GeoBone bone, ItemStack stack, FlightAvatarEntity avatar) {
+            protected ItemDisplayContext getTransformTypeForStack(GeoBone bone, ItemStack stack, HeroRig rig) {
                 return bone.getName().equals("right_item") ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND : ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
             }
         });
+        addRenderLayer(new ElytraLayer(this, context));
+    }
+
+    static boolean spirit(AbstractClientPlayer p) {
+        StandIn s = FlightAvatars.of(p.getId());
+        return s != null && s.spirit;
+    }
+
+    // ------------------------------------------------------------------ drawing the player
+
+    @Override
+    public void render(AbstractClientPlayer p, float yaw, float pt, PoseStack stack, MultiBufferSource buffers, int light) {
+        Minecraft mc = Minecraft.getInstance();
+        drawing = p;
+        skinHidden = p.isInvisible() && !spirit(p) && (mc.player == null || p.isInvisibleTo(mc.player)) && !mc.shouldEntityAppearGlowing(p);
+        try {
+            super.render(p, yaw, pt, stack, buffers, light);
+        } finally {
+            drawing = null;
+            textureOverride = null;
+            skinHidden = false;
+        }
+    }
+
+    /**
+     * The player's own name tag, drawn by their regular renderer (with its below-name score) after the rig, upright
+     * over where the player is: the same tag, rules and event as when the regular model is drawn.
+     */
+    void nameTag(PlayerRenderer vanilla, AbstractClientPlayer p, float pt, PoseStack stack, MultiBufferSource buffers, int light) {
+        RenderNameTagEvent event = new RenderNameTagEvent(p, p.getDisplayName(), vanilla, stack, buffers, light, pt);
+        NeoForge.EVENT_BUS.post(event);
+        if (event.canRender().isTrue() || event.canRender().isDefault() && ((LivingRendererAccess) vanilla).axh$shouldShowName(p)) {
+            ((PlayerRendererAccess) vanilla).axh$renderNameTag(p, event.getContent(), stack, buffers, light, pt);
+        }
+    }
+
+    /** The name tag is drawn by {@link #nameTag} outside the flight attitude, not here inside it. */
+    @Override
+    public void renderFinal(PoseStack stack, HeroRig rig, BakedGeoModel model, MultiBufferSource buffers, @Nullable VertexConsumer buffer,
+                            float pt, int light, int overlay, int colour) {}
+
+    /** The rig faces the flight heading (which leads the body in a turn), not the player's walking body yaw. */
+    @Override
+    protected void applyRotations(HeroRig rig, PoseStack stack, float age, float rotationYaw, float pt, float nativeScale) {
+        StandIn s = currentEntity == null ? null : FlightAvatars.of(currentEntity.getId());
+        super.applyRotations(rig, stack, age, s == null ? rotationYaw : Mth.rotLerp(pt, s.bodyYawO, s.bodyYaw), pt, nativeScale);
     }
 
     @Override
-    public Color getRenderColor(FlightAvatarEntity avatar, float pt, int light) {
-        return avatar.spirit ? SPIRIT_TINT : Color.WHITE;
+    public Color getRenderColor(HeroRig rig, float pt, int light) {
+        AbstractClientPlayer p = drawing;
+        if (p == null) return Color.WHITE;
+        if (spirit(p)) return SPIRIT_TINT;
+        // as on the regular model: an invisible player someone can still see (a spectator, a teammate) is drawn faint
+        Minecraft mc = Minecraft.getInstance();
+        if (p.isInvisible() && mc.player != null && !p.isInvisibleTo(mc.player)) return INVISIBLE_SEEN;
+        return Color.WHITE;
     }
 
     @Override
-    public RenderType getRenderType(FlightAvatarEntity avatar, ResourceLocation texture, MultiBufferSource buffers, float pt) {
-        return avatar.spirit ? RenderType.entityTranslucent(texture) : super.getRenderType(avatar, texture, buffers, pt);
+    public @Nullable RenderType getRenderType(HeroRig rig, ResourceLocation texture, @Nullable MultiBufferSource buffers, float pt) {
+        if (drawing != null && spirit(drawing)) return RenderType.entityTranslucent(texture);
+        // invisible to the viewer: still hand the layers a buffer (the body's own cubes are skipped)
+        if (skinHidden) return RenderType.entityCutoutNoCull(texture);
+        return super.getRenderType(rig, texture, buffers, pt);
     }
 
     @Override
-    protected @Nullable ResourceLocation getTextureOverrideForBone(GeoBone bone, FlightAvatarEntity e, float partialTick) {
+    public void renderCubesOfBone(PoseStack stack, GeoBone bone, VertexConsumer buffer, int light, int overlay, int colour) {
+        if (!skinHidden) super.renderCubesOfBone(stack, bone, buffer, light, overlay, colour);
+    }
+
+    /** Per-bone textures: the cape wears the player's cape and the lich's shroud its own, on the skin's UV layout. */
+    private @Nullable ResourceLocation textureForBone(GeoBone bone) {
         if (bone.getName().startsWith("shroud")) return SHROUD;
-        AbstractClientPlayer p = player(e);
+        AbstractClientPlayer p = drawing;
         if (bone.getName().startsWith("cape") && p != null) return p.getSkin().capeTexture();
         return null;
     }
 
-    static @Nullable AbstractClientPlayer player(FlightAvatarEntity e) {
-        return e.level().getEntity(e.playerId) instanceof AbstractClientPlayer p ? p : null;
+    @Override
+    public void renderRecursively(PoseStack stack, HeroRig rig, GeoBone bone, RenderType renderType, MultiBufferSource buffers,
+                                  VertexConsumer buffer, boolean isReRender, float pt, int light, int overlay, int colour) {
+        stack.pushPose();
+        if (bone.isTrackingMatrices()) {
+            RenderUtil.translateMatrixToBone(stack, bone);
+            RenderUtil.translateToPivotPoint(stack, bone);
+            RenderUtil.rotateMatrixAroundBone(stack, bone);
+            RenderUtil.scaleMatrixForBone(stack, bone);
+            Matrix4f poseState = new Matrix4f(stack.last().pose());
+            Matrix4f localMatrix = RenderUtil.invertAndMultiplyMatrices(poseState, entityRenderTranslations);
+            bone.setModelSpaceMatrix(RenderUtil.invertAndMultiplyMatrices(poseState, modelRenderTranslations));
+            bone.setLocalSpaceMatrix(RenderUtil.translateMatrix(localMatrix, getRenderOffset(currentEntity, 1f).toVector3f()));
+            bone.setWorldSpaceMatrix(RenderUtil.translateMatrix(new Matrix4f(localMatrix), currentEntity.position().toVector3f()));
+            RenderUtil.translateAwayFromPivotPoint(stack, bone);
+        } else {
+            RenderUtil.prepMatrixForBone(stack, bone);
+        }
+        buffer = checkAndRefreshBuffer(isReRender, buffer, buffers, renderType);
+        textureOverride = textureForBone(bone);
+        RenderType override = textureOverride == null ? null : getRenderType(rig, textureOverride, buffers, pt);
+        if (override != null) buffer = buffers.getBuffer(override);
+        renderCubesOfBone(stack, bone, buffer, light, overlay, colour);
+        if (override != null) buffer = buffers.getBuffer(renderType);
+        textureOverride = null;
+        if (!isReRender) applyRenderLayersForBone(stack, rig, bone, renderType, buffers, buffer, pt, light, overlay);
+        buffer = checkAndRefreshBuffer(isReRender, buffer, buffers, renderType);
+        renderChildBones(stack, rig, bone, renderType, buffers, buffer, isReRender, pt, light, overlay, colour);
+        stack.popPose();
+    }
+
+    /** A bone drawn in another texture keeps the skin's UV layout: scale its UVs by the two textures' sizes. */
+    @Override
+    public void createVerticesOfQuad(GeoQuad quad, Matrix4f pose, Vector3f normal, VertexConsumer buffer, int light, int overlay, int colour) {
+        if (textureOverride == null || currentEntity == null) {
+            super.createVerticesOfQuad(quad, pose, normal, buffer, light, overlay, colour);
+            return;
+        }
+        IntIntPair bone = textureSize(textureOverride), skin = textureSize(getTextureLocation(currentEntity));
+        if (bone == NO_SIZE || skin == NO_SIZE) {
+            super.createVerticesOfQuad(quad, pose, normal, buffer, light, overlay, colour);
+            return;
+        }
+        Vector3f at = new Vector3f();
+        for (GeoVertex vertex : quad.vertices()) {
+            pose.transformPosition(vertex.position(), at);
+            float u = vertex.texU() * skin.firstInt() / bone.firstInt();
+            float v = vertex.texV() * skin.secondInt() / bone.secondInt();
+            buffer.addVertex(at.x(), at.y(), at.z(), colour, u, v, overlay, light, normal.x(), normal.y(), normal.z());
+        }
+    }
+
+    private static IntIntPair textureSize(ResourceLocation texture) {
+        return TEXTURE_SIZES.computeIfAbsent(texture, id -> {
+            IntIntPair size = RenderUtil.getTextureDimensions(id);
+            return size == null ? NO_SIZE : size;
+        });
+    }
+
+    // ------------------------------------------------------------------ what the player wears
+
+    /**
+     * Armor on the rig's armor bones: vanilla armor (dye, trims and glint), armor with its own model (NeoForge's
+     * client item extensions, GeckoLib armor) and heads worn as helmets, each fitted to its bone like GeckoLib's own
+     * armor layer, read from the player being drawn.
+     */
+    private static final class RigArmorLayer extends GeoRenderLayer<HeroRig> {
+        private final HumanoidModel<LivingEntity> inner, outer;
+        private final EntityModelSet models;
+
+        RigArmorLayer(GeoRenderer<HeroRig> renderer, EntityRendererProvider.Context context) {
+            super(renderer);
+            models = context.getModelSet();
+            inner = new HumanoidModel<>(models.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR));
+            outer = new HumanoidModel<>(models.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR));
+        }
+
+        private static @Nullable EquipmentSlot slotFor(GeoBone bone) {
+            return switch (bone.getName()) {
+                case "armor_head" -> EquipmentSlot.HEAD;
+                case "armor_body", "armor_right_arm", "armor_left_arm" -> EquipmentSlot.CHEST;
+                case "armor_left_leg", "armor_right_leg" -> EquipmentSlot.LEGS;
+                case "armor_left_foot", "armor_right_foot" -> EquipmentSlot.FEET;
+                default -> null;
+            };
+        }
+
+        private static ModelPart partFor(GeoBone bone, HumanoidModel<?> model) {
+            return switch (bone.getName()) {
+                case "armor_head" -> model.head;
+                case "armor_right_arm" -> model.rightArm;
+                case "armor_left_arm" -> model.leftArm;
+                case "armor_right_leg", "armor_right_foot" -> model.rightLeg;
+                case "armor_left_leg", "armor_left_foot" -> model.leftLeg;
+                default -> model.body;
+            };
+        }
+
+        @Override
+        public void renderForBone(PoseStack stack, HeroRig rig, GeoBone bone, RenderType renderType, MultiBufferSource buffers,
+                                  VertexConsumer buffer, float pt, int light, int overlay) {
+            AbstractClientPlayer p = drawing;
+            EquipmentSlot slot = slotFor(bone);
+            if (p == null || slot == null || spirit(p)) return;
+            ItemStack armor = p.getItemBySlot(slot);
+            if (armor.isEmpty()) return;
+            if (armor.getItem() instanceof BlockItem block && block.getBlock() instanceof AbstractSkullBlock skull) {
+                if (slot == EquipmentSlot.HEAD) skull(stack, bone, armor, skull, buffers, light);
+                return;
+            }
+            HumanoidModel<?> model = modelFor(p, armor, slot);
+            ModelPart part = partFor(bone, model);
+            if (part.cubes.isEmpty()) return;
+            stack.pushPose();
+            stack.scale(-1f, -1f, 1f);
+            if (model instanceof GeoArmorRenderer<?> geo) {
+                fit(stack, bone, part);
+                geo.prepForRender(p, armor, slot, model, buffers, pt, 0f, 0f, 0f, 0f);
+                geo.applyBoneVisibilityByPart(slot, part, model);
+                geo.renderToBuffer(stack, null, light, overlay, Color.WHITE.argbInt());
+            } else if (armor.getItem() instanceof ArmorItem item) {
+                fit(stack, bone, part);
+                vanillaPiece(stack, p, item, armor, slot, part, buffers, light, overlay);
+            }
+            stack.popPose();
+        }
+
+        private HumanoidModel<?> modelFor(AbstractClientPlayer p, ItemStack armor, EquipmentSlot slot) {
+            HumanoidModel<LivingEntity> base = slot == EquipmentSlot.LEGS ? inner : outer;
+            HumanoidModel<?> model = IClientItemExtensions.of(armor).getHumanoidArmorModel(p, armor, slot, base);
+            if (model == base && GeoRenderProvider.of(armor).getGeoArmorRenderer(p, armor, slot, base) instanceof GeoArmorRenderer<?> geo) {
+                return geo;
+            }
+            return model;
+        }
+
+        private static void vanillaPiece(PoseStack stack, AbstractClientPlayer p, ArmorItem item, ItemStack armor, EquipmentSlot slot,
+                                         ModelPart part, MultiBufferSource buffers, int light, int overlay) {
+            Holder<ArmorMaterial> material = item.getMaterial();
+            boolean legs = slot == EquipmentSlot.LEGS;
+            for (ArmorMaterial.Layer layer : material.value().layers()) {
+                int color = layer.dyeable() ? DyedItemColor.getOrDefault(armor, -6265536) : -1;
+                ResourceLocation texture = ClientHooks.getArmorTexture(p, armor, layer, legs, slot);
+                part.render(stack, buffers.getBuffer(RenderType.armorCutoutNoCull(texture)), light, overlay, color);
+            }
+            ArmorTrim trim = armor.get(DataComponents.TRIM);
+            if (trim != null) {
+                TextureAtlasSprite sprite = Minecraft.getInstance().getModelManager().getAtlas(Sheets.ARMOR_TRIMS_SHEET)
+                        .getSprite(legs ? trim.innerTexture(material) : trim.outerTexture(material));
+                part.render(stack, sprite.wrap(buffers.getBuffer(Sheets.armorTrimsSheet(trim.pattern().value().decal()))), light, overlay);
+            }
+            if (armor.hasFoil()) part.render(stack, buffers.getBuffer(RenderType.armorEntityGlint()), light, overlay);
+        }
+
+        /** Places and scales the armor part on the bone (GeckoLib's own fitting: the bone's first cube sets the size). */
+        private static void fit(PoseStack stack, GeoBone bone, ModelPart part) {
+            GeoCube cube = bone.getCubes().isEmpty() ? null : bone.getCubes().getFirst();
+            ModelPart.Cube reference = part.cubes.getFirst();
+            double sizeX = cube == null ? 1 : cube.size().x(), sizeY = cube == null ? 1 : cube.size().y(), sizeZ = cube == null ? 1 : cube.size().z();
+            double armorX = Math.abs(reference.maxX - reference.minX), armorY = Math.abs(reference.maxY - reference.minY),
+                    armorZ = Math.abs(reference.maxZ - reference.minZ);
+            float scaleX = cube != null && armorX != 0 ? (float) (sizeX / armorX) : 1f;
+            float scaleY = cube != null && armorY != 0 ? (float) (sizeY / armorY) : 1f;
+            float scaleZ = cube != null && armorZ != 0 ? (float) (sizeZ / armorZ) : 1f;
+            part.setPos(-(bone.getPivotX() - (bone.getPivotX() * scaleX - bone.getPivotX()) / scaleX),
+                    -(bone.getPivotY() - (bone.getPivotY() * scaleY - bone.getPivotY()) / scaleY),
+                    bone.getPivotZ() - (bone.getPivotZ() * scaleZ - bone.getPivotZ()) / scaleZ);
+            part.xRot = -bone.getRotX();
+            part.yRot = -bone.getRotY();
+            part.zRot = bone.getRotZ();
+            stack.scale(scaleX, scaleY, scaleZ);
+        }
+
+        private void skull(PoseStack stack, GeoBone bone, ItemStack armor, AbstractSkullBlock block, MultiBufferSource buffers, int light) {
+            SkullBlock.Type type = block.getType();
+            SkullModelBase model = SkullBlockRenderer.createSkullRenderers(models).get(type);
+            RenderType renderType = SkullBlockRenderer.getRenderType(type, armor.get(DataComponents.PROFILE));
+            stack.pushPose();
+            RenderUtil.translateAndRotateMatrixForBone(stack, bone);
+            stack.scale(1.1875f, 1.1875f, 1.1875f);
+            stack.translate(-0.5f, 0f, -0.5f);
+            SkullBlockRenderer.renderSkull(null, 0f, 0f, stack, buffers, light, model, renderType);
+            stack.popPose();
+        }
+    }
+
+    /** A worn elytra, folded on the back (the rig has no elytra glide of its own), in the player's elytra or cape texture. */
+    private static final class ElytraLayer extends GeoRenderLayer<HeroRig> {
+        private final ElytraModel<AbstractClientPlayer> model;
+
+        ElytraLayer(GeoRenderer<HeroRig> renderer, EntityRendererProvider.Context context) {
+            super(renderer);
+            model = new ElytraModel<>(context.bakeLayer(ModelLayers.ELYTRA));
+        }
+
+        @Override
+        public void renderForBone(PoseStack stack, HeroRig rig, GeoBone bone, RenderType renderType, MultiBufferSource buffers,
+                                  VertexConsumer buffer, float pt, int light, int overlay) {
+            AbstractClientPlayer p = drawing;
+            if (p == null || !bone.getName().equals("armor_body") || spirit(p)) return;
+            ItemStack chest = p.getItemBySlot(EquipmentSlot.CHEST);
+            if (!(chest.getItem() instanceof ElytraItem)) return;
+            PlayerSkin skin = p.getSkin();
+            ResourceLocation texture = skin.elytraTexture() != null ? skin.elytraTexture()
+                    : skin.capeTexture() != null && p.isModelPartShown(PlayerModelPart.CAPE) ? skin.capeTexture() : ELYTRA;
+            stack.pushPose();
+            // to the neck pivot, into the vanilla model's frame (y down), then the vanilla layer's offset
+            stack.translate(bone.getPivotX() / 16f, bone.getPivotY() / 16f, bone.getPivotZ() / 16f);
+            stack.scale(-1f, -1f, 1f);
+            stack.translate(0f, 0f, 0.125f);
+            // a model starts out young (the baby layout: half size, dropped); the regular renderer copies this every frame
+            model.young = p.isBaby();
+            model.setupAnim(p, 0f, 0f, p.tickCount + pt, 0f, 0f);
+            model.renderToBuffer(stack, ItemRenderer.getArmorFoilBuffer(buffers, RenderType.armorCutoutNoCull(texture), chest.hasFoil()),
+                    light, OverlayTexture.NO_OVERLAY);
+            stack.popPose();
+        }
     }
 
     // ------------------------------------------------------------------ the model and its procedural layers
 
-    static final class Model extends GeoModel<FlightAvatarEntity> {
+    static final class Model extends GeoModel<HeroRig> {
         @Override
-        public ResourceLocation getModelResource(FlightAvatarEntity e) {
+        public ResourceLocation getModelResource(HeroRig rig) {
             return AxthersHeros.id("geo/hero_flight.geo.json");
         }
 
         @Override
-        public ResourceLocation getAnimationResource(FlightAvatarEntity e) {
+        public ResourceLocation getAnimationResource(HeroRig rig) {
             return AxthersHeros.id("animations/hero_flight.animation.json");
         }
 
         @Override
-        public ResourceLocation getTextureResource(FlightAvatarEntity e) {
-            AbstractClientPlayer p = player(e);
+        public ResourceLocation getTextureResource(HeroRig rig) {
+            AbstractClientPlayer p = drawing;
             return p == null ? FALLBACK_SKIN : p.getSkin().texture();
         }
 
         @Override
-        public void setCustomAnimations(FlightAvatarEntity e, long instance, AnimationState<FlightAvatarEntity> state) {
-            AbstractClientPlayer p = player(e);
-            if (p == null) return;
+        public void setCustomAnimations(HeroRig rig, long instance, AnimationState<HeroRig> state) {
+            if (!(state.getData(DataTickets.ENTITY) instanceof AbstractClientPlayer p)) return;
             float pt = state.getPartialTick();
-            boolean lich = FlightService.LICH.equals(FlightPoses.INSTANCE.source(e.playerId));
-            boolean hero = FlightService.HERO.equals(FlightPoses.INSTANCE.source(e.playerId));
-            showParts(e, p, lich);
-            FlightView.Pose pose = FlightPoses.INSTANCE.pose(e.playerId, pt);
-            StandIn s = FlightAvatars.of(e);
-            double time = (e.tickCount + pt) / 20.0;
-            String playing = playing(e, instance);
+            int id = p.getId();
+            boolean lich = FlightService.LICH.equals(FlightPoses.INSTANCE.source(id));
+            boolean hero = FlightService.HERO.equals(FlightPoses.INSTANCE.source(id));
+            StandIn s = FlightAvatars.of(id);
+            showParts(s, p, lich);
+            FlightView.Pose pose = FlightPoses.INSTANCE.pose(id, pt);
+            double time = (p.tickCount + pt) / 20.0;
+            String playing = playing(instance);
             if (s != null) s.blender.apply(this, time, playing, FlightAvatarRenderer::blendSeconds);
             if (lich && (pose.mode() == FlightView.Mode.TAKEOFF || pose.mode() == FlightView.Mode.LANDING)) flareShroud();
+            girdle(pose, hero);
             if (hero && s != null) {
                 bankLayer(s, pose, time, playing);
-                machShiver(pose, time, e.playerId);
+                machShiver(pose, time, id);
                 String[] parts = playing.split("\\|", -1);
                 boolean beat = parts.length > 1 && !(parts[1].isEmpty() && parts[2].isEmpty());
                 boolean trail = logical(parts[0]).equals("afterimage_skim_trail") && !beat;
-                HandReach.apply(this, s, p, pose, Mth.rotLerp(pt, e.yBodyRotO, e.yBodyRot), pt, time, trail, parts[0].endsWith("_mirror"));
+                HandReach.apply(this, s, p, pose, Mth.rotLerp(pt, s.bodyYawO, s.bodyYaw), pt, time, trail, parts[0].endsWith("_mirror"));
             }
-            head(e, p, pose, pt, hero);
+            head(s, p, pose, pt, hero);
             FlightAvatars.Cape cape = FlightAvatars.cape(p);
             if (cape != null) {
                 addRotX("cape", cape.top);
@@ -206,7 +530,8 @@ public final class FlightAvatarRenderer extends DynamicGeoEntityRenderer<FlightA
             }
         }
 
-        private void showParts(FlightAvatarEntity e, AbstractClientPlayer p, boolean lich) {
+        private void showParts(@Nullable StandIn s, AbstractClientPlayer p, boolean lich) {
+            boolean spirit = s != null && s.spirit;
             boolean slim = p.getSkin().model() == PlayerSkin.Model.SLIM;
             for (String side : new String[]{"left", "right"}) {
                 for (String segment : new String[]{"_arm", "_forearm"}) {
@@ -217,9 +542,41 @@ public final class FlightAvatarRenderer extends DynamicGeoEntityRenderer<FlightA
             for (String[] layer : LAYERS) hide(layer[0], !p.isModelPartShown(PlayerModelPart.valueOf(layer[1])));
             for (String bone : SHROUD_BONES) hide(bone, !lich);
             hide("shroud", !lich);
-            boolean noCape = lich || e.spirit || p.getSkin().capeTexture() == null || !p.isModelPartShown(PlayerModelPart.CAPE)
+            boolean noCape = lich || spirit || p.getSkin().capeTexture() == null || !p.isModelPartShown(PlayerModelPart.CAPE)
                     || !p.getItemBySlot(EquipmentSlot.CHEST).isEmpty();
             hide("cape", noCape);
+        }
+
+        /**
+         * The shoulder girdle. Each shoulder rises with its arm's elevation (about a tenth of it past 50 degrees; the
+         * arm hands the same angle back, so its direction is unchanged and only the joint lifts, the way a raised arm
+         * shrugs the collarbone). In a carve the outside shoulder reaches forward and the inside one draws back, and at
+         * speed the wind presses both back and down. Angles are set, not added: no clip keys these bones.
+         */
+        private void girdle(FlightView.Pose pose, boolean hero) {
+            float lead = hero ? Mth.clamp(pose.bank() / 30f, -1f, 1f) : 0f;
+            float press = hero ? smooth((pose.speed01() - 0.5f) / 0.5f) : 0f;
+            for (int side = -1; side <= 1; side += 2) {
+                // side +1: the right shoulder (render-space +x); its lift and reach are +z and +y
+                String name = side > 0 ? "right" : "left";
+                GeoBone shoulder = getBone(name + "_shoulder").orElse(null);
+                GeoBone arm = getBone(name + "_arm").orElse(null);
+                if (shoulder == null || arm == null) continue;
+                Vector3f hand = new Vector3f(0f, -1f, 0f).rotateX(arm.getRotX()).rotateY(arm.getRotY()).rotateZ(arm.getRotZ());
+                float elevation = (float) Math.acos(Mth.clamp(-hand.y, -1f, 1f)) * Mth.RAD_TO_DEG;
+                float lift = smooth((elevation - 50f) / 130f) * 12f - press * 4f;
+                float reach = -lead * 7f - press * 5f * side;
+                shoulder.setRotX(0f);
+                shoulder.setRotY(reach * Mth.DEG_TO_RAD);
+                shoulder.setRotZ(side * lift * Mth.DEG_TO_RAD);
+                // Z turns compose by adding: hand the lift back so the arm keeps its authored direction
+                arm.setRotZ(arm.getRotZ() - side * lift * Mth.DEG_TO_RAD);
+            }
+        }
+
+        private static float smooth(float t) {
+            t = Mth.clamp(t, 0f, 1f);
+            return t * t * (3f - 2f * t);
         }
 
         /** The lich's skirt flares out as it lifts off and settles. */
@@ -266,13 +623,29 @@ public final class FlightAvatarRenderer extends DynamicGeoEntityRenderer<FlightA
             addRotX("right_shin", (float) Math.sin(t * 1.07 + 3) * 1.1f * amount);
         }
 
-        /** The head looks where the player looks, within what the neck allows from the body's lean and heading. */
-        private void head(FlightAvatarEntity e, AbstractClientPlayer p, FlightView.Pose pose, float pt, boolean hero) {
+        /** The neck's share of a look; the head turns the rest on top of it. */
+        private static final float NECK_SHARE = 0.4f;
+
+        /**
+         * The head looks where the player looks, within what the neck allows from the body's lean and heading. The
+         * look is split between the neck and the head, so a nod bends at the base of the head instead of hinging it
+         * like a lid.
+         */
+        private void head(@Nullable StandIn s, AbstractClientPlayer p, FlightView.Pose pose, float pt, boolean hero) {
             GeoBone head = getBone("head").orElse(null);
+            GeoBone neck = getBone("neck").orElse(null);
             if (head == null) return;
+            float bodyYaw = s == null ? p.yBodyRot : Mth.rotLerp(pt, s.bodyYawO, s.bodyYaw);
+            if (neck == null) {
+                neck = head;
+            } else {
+                neck.setRotX(0f);
+                neck.setRotY(0f);
+            }
             if (!hero) {
-                head.setRotX(head.getRotX() + Mth.clamp(pose.pitch() - p.getXRot(), -35, 70) * Mth.DEG_TO_RAD);
-                head.setRotY(head.getRotY() - Mth.clamp(Mth.wrapDegrees(p.yHeadRot - e.yBodyRot), -55, 55) * Mth.DEG_TO_RAD);
+                float pitch = Mth.clamp(pose.pitch() - p.getXRot(), -35, 70) * Mth.DEG_TO_RAD;
+                float yaw = -Mth.clamp(Mth.wrapDegrees(p.yHeadRot - bodyYaw), -55, 55) * Mth.DEG_TO_RAD;
+                look(neck, head, pitch, yaw, true);
                 return;
             }
             switch (pose.mode()) {
@@ -281,13 +654,23 @@ public final class FlightAvatarRenderer extends DynamicGeoEntityRenderer<FlightA
                     float aimPitch = Mth.lerp(pt, p.xRotO, p.getXRot());
                     float lean = Mth.clamp(pose.pitch() - aimPitch, -24f, 73f);
                     // assigned relative to the parent once: the rig itself already rotates through a loop
-                    head.setRotX(Mth.lerp(aimed, lean, 67f) * Mth.DEG_TO_RAD);
                     float yaw = Mth.rotLerp(pt, p.yRotO, p.getYRot());
-                    float modelYaw = Mth.rotLerp(pt, e.yBodyRotO, e.yBodyRot);
-                    head.setRotY(-Mth.clamp(Mth.wrapDegrees(yaw - modelYaw), -22f, 22f) * (1 - aimed) * Mth.DEG_TO_RAD);
+                    look(neck, head, Mth.lerp(aimed, lean, 67f) * Mth.DEG_TO_RAD,
+                            -Mth.clamp(Mth.wrapDegrees(yaw - bodyYaw), -22f, 22f) * (1 - aimed) * Mth.DEG_TO_RAD, false);
                 }
                 default -> {}
             }
+        }
+
+        /** Shares a look between the neck and the head (added to the clip's head angles, or replacing them). */
+        private static void look(GeoBone neck, GeoBone head, float pitch, float yaw, boolean add) {
+            float share = neck == head ? 0f : NECK_SHARE;
+            if (neck != head) {
+                neck.setRotX(pitch * share);
+                neck.setRotY(yaw * share);
+            }
+            head.setRotX((add ? head.getRotX() : 0f) + pitch * (1 - share));
+            head.setRotY((add ? head.getRotY() : 0f) + yaw * (1 - share));
         }
 
         private void hide(String name, boolean hidden) {
@@ -323,14 +706,17 @@ public final class FlightAvatarRenderer extends DynamicGeoEntityRenderer<FlightA
 
     // ------------------------------------------------------------------ what plays and how it blends
 
-    /** "main|action|gesture": the clips the controllers play this frame (empty when a one-shot controller is idle). */
-    private static String playing(FlightAvatarEntity e, long instance) {
-        AnimatableManager<FlightAvatarEntity> m = e.getAnimatableInstanceCache().getManagerForId(instance);
-        Map<String, AnimationController<FlightAvatarEntity>> controllers = m.getAnimationControllers();
+    /**
+     * "main|action|gesture": the clips a player's controllers play this frame (empty when a one-shot controller is
+     * idle). {@code instance} is the player's entity id.
+     */
+    private static String playing(long instance) {
+        AnimatableManager<HeroRig> m = (AnimatableManager<HeroRig>) HeroRig.INSTANCE.getAnimatableInstanceCache().<HeroRig>getManagerForId(instance);
+        Map<String, AnimationController<HeroRig>> controllers = m.getAnimationControllers();
         return name(controllers.get("main")) + "|" + name(controllers.get("action")) + "|" + name(controllers.get("gesture"));
     }
 
-    private static String name(@Nullable AnimationController<FlightAvatarEntity> c) {
+    private static String name(@Nullable AnimationController<HeroRig> c) {
         if (c == null || c.getCurrentAnimation() == null || c.getAnimationState() == AnimationController.State.STOPPED) return "";
         return c.getCurrentAnimation().animation().name();
     }
@@ -367,11 +753,11 @@ public final class FlightAvatarRenderer extends DynamicGeoEntityRenderer<FlightA
         };
     }
 
-    /** The sustained clip for an avatar (the logical name; {@link AfterimageClips#variant} picks the twin). */
-    static String flyingClip(FlightAvatarEntity e) {
-        FlightView.Pose pose = FlightPoses.INSTANCE.pose(e.playerId, 1);
+    /** The sustained clip for a flier (the logical name; {@link AfterimageClips#variant} picks the twin). */
+    static String flyingClip(AbstractClientPlayer p) {
+        FlightView.Pose pose = FlightPoses.INSTANCE.pose(p.getId(), 1);
         if (pose.mode() == FlightView.Mode.FALL) return "fall_soft";
-        ResourceLocation source = FlightPoses.INSTANCE.source(e.playerId);
+        ResourceLocation source = FlightPoses.INSTANCE.source(p.getId());
         boolean still = switch (pose.mode()) {
             case HOVER, TAKEOFF, LANDING -> true;
             default -> false;
@@ -379,11 +765,8 @@ public final class FlightAvatarRenderer extends DynamicGeoEntityRenderer<FlightA
         if (FlightService.LEVITATION.equals(source)) return still ? "levitate_hover" : "levitate_drift";
         if (FlightService.LICH.equals(source)) return still ? "lich_hover" : "lich_drift";
         if (FlightService.ASTRAL.equals(source)) return still ? "astral_hover" : "astral_drift";
-        AbstractClientPlayer p = player(e);
-        if (p == null) return "hover";
-        if (FlightService.HERO.equals(source)) return heroClip(p, e.playerId);
-        StandIn s = FlightAvatars.of(e);
-        return otherClip(p, pose, e.playerId, s);
+        if (FlightService.HERO.equals(source)) return heroClip(p, p.getId());
+        return otherClip(p, pose, p.getId(), FlightAvatars.of(p.getId()));
     }
 
     private static String heroClip(AbstractClientPlayer p, int id) {
@@ -425,32 +808,36 @@ public final class FlightAvatarRenderer extends DynamicGeoEntityRenderer<FlightA
         };
     }
 
-    public static void installControllers() {
-        FlightAvatarEntity.CONTROLLERS = (avatar, controllers) -> {
-            Map<String, RawAnimation> clips = new HashMap<>();
-            // transitions are 0: PoseBlender crossfades every change, in and out, from what was on screen
-            AnimationController<FlightAvatarEntity> main = new AnimationController<>(avatar, "main", 0, state -> {
-                String clip = AfterimageClips.variant(flyingClip(avatar), FlightAvatars.of(avatar));
-                return state.setAndContinue(clips.computeIfAbsent(clip, name -> HELD.contains(name)
-                        ? RawAnimation.begin().thenPlayAndHold(name) : RawAnimation.begin().thenLoop(name)));
-            });
-            main.setAnimationSpeedHandler(a -> {
-                StandIn s = FlightAvatars.of(a);
-                return s == null ? 1.0 : (double) s.tempo;
-            });
-            controllers.add(main);
+    /**
+     * A player's controllers (GeckoLib builds a set per player the first time the rig is drawn for them). The rig is
+     * shared, so the predicates read which player they are posing from the animation state, and the speed handlers
+     * from the player being drawn.
+     */
+    static void controllers(AnimatableManager.ControllerRegistrar controllers) {
+        Map<String, RawAnimation> clips = new HashMap<>();
+        // transitions are 0: PoseBlender crossfades every change, in and out, from what was on screen
+        AnimationController<HeroRig> main = new AnimationController<>(HeroRig.INSTANCE, "main", 0, state -> {
+            if (!(state.getData(DataTickets.ENTITY) instanceof AbstractClientPlayer p)) return PlayState.STOP;
+            String clip = AfterimageClips.variant(flyingClip(p), FlightAvatars.of(p.getId()));
+            return state.setAndContinue(clips.computeIfAbsent(clip, name -> HELD.contains(name)
+                    ? RawAnimation.begin().thenPlayAndHold(name) : RawAnimation.begin().thenLoop(name)));
+        });
+        main.setAnimationSpeedHandler(rig -> {
+            StandIn s = drawing == null ? null : FlightAvatars.of(drawing.getId());
+            return s == null ? 1.0 : (double) s.tempo;
+        });
+        controllers.add(main);
 
-            AnimationController<FlightAvatarEntity> action = new AnimationController<>(avatar, "action", 0, state -> PlayState.STOP);
-            for (String name : ACTIONS) action.triggerableAnim(name, RawAnimation.begin().thenPlay(name));
-            action.setAnimationSpeedHandler(a -> FlightPoses.INSTANCE.rushing(a.playerId) ? 3.0 : 1.0);
-            controllers.add(action);
+        AnimationController<HeroRig> action = new AnimationController<>(HeroRig.INSTANCE, "action", 0, state -> PlayState.STOP);
+        for (String name : ACTIONS) action.triggerableAnim(name, RawAnimation.begin().thenPlay(name));
+        action.setAnimationSpeedHandler(rig -> drawing != null && FlightPoses.INSTANCE.rushing(drawing.getId()) ? 3.0 : 1.0);
+        controllers.add(action);
 
-            AnimationController<FlightAvatarEntity> gesture = new AnimationController<>(avatar, "gesture", 0, state -> PlayState.STOP);
-            for (String name : GESTURES) gesture.triggerableAnim(name, RawAnimation.begin().thenPlay(name));
-            for (SonicPower power : SonicPower.values()) {
-                if (power.gesture != null) gesture.triggerableAnim(power.gesture, RawAnimation.begin().thenPlay(power.gesture));
-            }
-            controllers.add(gesture);
-        };
+        AnimationController<HeroRig> gesture = new AnimationController<>(HeroRig.INSTANCE, "gesture", 0, state -> PlayState.STOP);
+        for (String name : GESTURES) gesture.triggerableAnim(name, RawAnimation.begin().thenPlay(name));
+        for (SonicPower power : SonicPower.values()) {
+            if (power.gesture != null) gesture.triggerableAnim(power.gesture, RawAnimation.begin().thenPlay(power.gesture));
+        }
+        controllers.add(gesture);
     }
 }

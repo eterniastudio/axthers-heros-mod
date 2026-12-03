@@ -1,46 +1,103 @@
-# Proof: Super Human Era 0.8.0
+# Proof: Super Human Era 0.9.0
 
-Everything here comes from automated runs of the packaged `axthers_heros-0.8.0+1.21.1.jar`, loaded from each game's `mods` folder with GeckoLib 4.9.6 and Veil 4.5.2. Every game window was created hidden and never took focus.
+Everything here comes from automated runs of the packaged `axthers_heros-0.9.0+1.21.1.jar`, loaded from each game's `mods` folder with GeckoLib 4.9.6 and Veil 4.5.2. Every game window was created hidden and never took focus. All runs below used the same final JAR.
+
+## What changed in 0.9.0
+
+- **The rig is drawn as the player.** The client-only stand-in entity is gone. A flying hero is now drawn by GeckoLib's replaced-entity renderer for the player itself. Animation state is kept per player, and no vanilla body is drawn underneath. Hurt flash, invisibility, the glowing outline and the name tag now follow the real player.
+- **Neck and shoulders.** The rig gained a neck and a shoulder bone on each side, in both the Blockbench source and the runtime geometry (`art/flight/restructure_rig.py`).
+  - The neck takes 40% of every head turn.
+  - Each shoulder rises as its arm lifts past 50°. The arm gives that angle back, so its direction is unchanged.
+  - The outside shoulder reaches forward in a carve, and the wind presses both shoulders back at speed.
+  - The hand-trail IK now solves in the shoulder's frame.
+- **What the player wears.** The rig draws:
+  - armor in every slot: dyed leather, trims, glint, modded armor models through NeoForge's client item extensions, GeckoLib armor, and heads worn as helmets;
+  - what each hand holds;
+  - the cape;
+  - a worn elytra, folded on the back.
+- **Fixed on the way:**
+  - The elytra was drawn at half size from the waist, because vanilla models start in their baby layout.
+  - The server put a lagging player back into the water after a breach. Flight started on the server a round trip before the client's skim took over. The server now waits for that round trip, sized from the player's measured latency.
+  - Lagging observers missed the breach beat.
+  - A spectator saw an invisible flier as solid; it is now faint, as on the regular model.
+- **Key conflict notice.** Iris binds Reload Shaders to R, the boost key you chose. The game now says so once per world, and does the same for any other mod's key that shares a flight key. Nothing is rebound.
 
 ## Single-player flight course (`testing/flight-course`)
 
-- `course-log.txt`: every check the run made. Result: **COURSE_RESULT PASS**, 93 of 93 checks.
-- `course-report.txt`: the same checks, plus frame times per leg and the capture conditions.
-- `course-clips.txt`: every clip the avatar's animation controllers were playing on a drawn frame. A clip counts only once GeckoLib is actually running it, not when the picker names it.
-- `course-clips-by-leg.txt`: the leg where each clip was first seen.
-- `course-sounds.txt`: every sound the game asked to play, with its leg, tick, requested volume and pitch.
-- `screenshots/`: 42 real frames at 1920×1080.
-- `video/`: four animated WebP clips built from frame sequences (skim and boost, dive, loop and tricks, landing on stone). Frames were captured every 2 or 3 game ticks at 1920×1080 and play back at that real-time spacing, scaled to 960×540.
+- `course-log.txt`: **COURSE_RESULT PASS**, 108 of 108 checks. That is the 93 from 0.8.0 plus the new ones.
+- `course-report.txt`, `course-clips.txt`, `course-clips-by-leg.txt` and `course-sounds.txt`: as in 0.8.0. The clips-by-leg file now ends with what the rig drew in each outfit phase.
+- `screenshots/`: 48 frames at 1920×1080, including `29`–`34` for the outfits.
+- `video/`: animated WebP clips of skim and boost, dive, loop and tricks, and the stone landing.
 
-What the run checks, beyond 0.7.0:
-- **Every new clip plays.** That covers rise and sink on the spot, both strafes, the boost and its left-handed mirror, backward climb and sink, the squeeze in the 1×1 tunnel, the low pass and its mirror, steep climb and dive, both hard carves, and the dive, climb, skim and fast-skim mirrors. It also covers the reverse turn, the run-out touchdown, the vertical launch, the stepped soft landing and the striding launch.
-- **Hand-trail IK.** On every tick the trail was solving, the trailing palm's height over the water was measured. The median was 0.029 blocks against a target of -0.02, over 78 ticks. The 90th percentile was 0.39, set by the frames where the reach is still easing in.
-- **Tricks on the new keys.** Holding Alt and tapping W, S, A or D plays the front flip, backflip, left roll and right roll.
-- **Sounds.** The takeoff starts the elytra wind loop. A boost requests the Warden's sonic boom at volume 0.22 to 0.42 (vanilla plays it at 3.0) over the mod's own burst. A dive requests the high-speed splash.
+New checks, each read from what the renderer actually drew:
+- **Armor, wide skin:** a diamond helmet, iron chestplate, dyed leather leggings and golden boots are drawn in flight, with a sword in the main hand and a shield in the off hand. Arms are wide.
+- **Slim skin:** a slim skin flies with slim arms, a cape, a bow and a torch, and no armor once it is taken off.
+- **Elytra:** a worn elytra is drawn and the cape gives way to it, as on the regular model.
+- **Hand IK:** median palm height over the water 0.019 blocks, over 78 ticks.
 
-## Two-player test (`testing/multiplayer`)
+## The same course under Iris (`iris/`)
 
-Two hidden clients ran at the same time, each with its own game folder. The host opened a superflat LAN world (an integrated server, port 25599) and watched as a spectator riding behind the guest. The guest joined over the network and flew a route: a takeoff from a tower, a skim, a boost over the water ended with S while W was still held, a deliberate dive, a breach and a flight back to land.
+The course was flown with Iris 1.8.14-beta.1 and Sodium 0.8.13 installed in the mods folder. The shaderpack was written for this project (`testing/flight-course/shaderpack`): a shadow pass, lit entities and terrain, and a final grade.
 
-- `multiplayer/guest-report.txt`: **PASS**, 8 of 8. The guest stayed dry through the skim (lowest gap 0.156) and the 4.8 b/t boost, dove in, breached and landed.
-- `multiplayer/host-report.txt`: **PASS**, 13 of 13. The host drew the guest as the flight avatar, playing their takeoff, skim, boosted skim, dive and breach. It heard their Warden boom and dive splash. The server made **0** water put-backs and **0** speed put-backs, and the guest's flight never faded. Its debug log, which records every put-back, had none. The report also lists every clip and sound the host saw and heard, by leg.
-- `multiplayer/screenshots/`: the host's view at 1920×1080, two frames per leg.
+- `iris/course-log.txt`: **COURSE_RESULT PASS**, 108 of 108. One check is that the player is told once about the R conflict.
+- `iris/screenshots/`: six full frames under the pack, and `compare-*.png` sheets with the plain run above and the Iris run below.
+  - **Draws through the pack:** the rig, armor, held items, the slim skin, the elytra, the wake trail and the boom shell.
+  - **Missing under the pack:** the HDR glow halo around a boosting body.
+  - **Lights:** Veil turns its dynamic buffers off under Iris, so its point lights are off too. That comes from Veil's code; I did not check it on screen.
+- **Not tried:** large packs such as Complementary or BSL.
+- **Iris 1.8.12 / Sodium 0.6.13 does not start:** Veil 4.5.2 refuses Sodium below 0.8.12.
 
-This test found a real bug, fixed in 0.8.0. Holding W while tapping S nets to no input on the client, so the boost carried on. The server ended the boost on S alone and dropped its speed allowance. It then put the guest back every tick until it grounded them and their flight faded. S now ends a boost on the client too, even with W held.
+## Two-player tests (`multiplayer/`)
+
+Two hidden clients ran on a LAN-opened world, as in 0.8.0. The guest now flies in a chestplate and boots with a sword, and finishes with a hover while the host makes them invisible.
+
+Each folder holds that run's `host-report.txt` and `guest-report.txt`:
+
+| Run | Guest's connection | Host | Guest |
+| --- | --- | --- | --- |
+| `direct` | straight to the server | PASS 17/17 | PASS 9/9 |
+| `lag100` | through a relay: 100 ms each way, ±20 ms jitter | PASS 17/17 | PASS 9/9 |
+| `lag250`, `lag250b`, `lag250c` | 250 ms each way, ±50 ms jitter (about half a second round trip) | PASS 17/17, three times | PASS 9/9, three times |
+
+Every run checks:
+- the host draws the guest on the rig with their chestplate and boots, and their name tag shows over them in flight;
+- the invisible guest is drawn faint, armor solid, for the spectating host;
+- the host sees and hears the takeoff, skim, boosted skim, dive and breach;
+- the server makes **0** water put-backs and **0** speed put-backs, and the flight never fades.
+
+The guest's boost reached 4.8 blocks per tick and its skim stayed dry at every latency.
+
+Before the breach fix, one of the 250 ms runs failed with 2 put-backs during the breach. That bug is fixed and covered by a new GameTest, `core/water_breach_waits_for_the_client`.
+
+`multiplayer/screenshots/`: the host's view from the last 250 ms run, two frames per phase.
+
+## GameTests
+
+`gradlew.bat runGameTestServer`: **all 61 required tests passed** (60 from 0.8.0 plus the breach regression). This runs in a dedicated-server environment, so the rig's client classes stay out of the server.
 
 ## Capture conditions
 
-- **Window:** created hidden and undecorated, sized to exactly 1920×1080 for the course host. It was never shown and never took focus.
-- **Settings:** sound muted (master volume 0), render distance 12, Fancy graphics, vsync off, frame limit 260.
-- **World:** superflat. No mobs, daytime and clear weather locked.
-- **PC:** RTX 5070 Ti, shared with other work during the run.
+As in 0.8.0:
+- **Window:** hidden, 1920×1080.
+- **Settings:** sound muted, render distance 12, Fancy graphics, vsync off, frame limit 260.
+- **World:** superflat.
+- **PC:** RTX 5070 Ti, shared with other work.
 
-## What the frame times do and do not show
+## Frame times
 
-Per-leg averages were 0.6 to 1.3 ms per frame. The 99th percentile was 1.4 to 4.6 ms. The worst single frame was 78 ms, on the first takeoff (shader warm-up); every other leg's worst frame was under 23 ms. The frame after each screenshot is left out. These numbers are optimistic: a hidden window may not present to a screen, and the 260 fps limit did not hold. Read them as relative costs between legs.
+**Plain run.** Per-leg averages were 0.59 to 1.32 ms, and per-leg 99th percentiles 1.38 to 4.14 ms. The worst single frames were:
+- 46.7 ms on the first takeoff (warm-up);
+- 45.4 ms when the armor, sword and shield were first drawn;
+- every other leg under 19 ms.
+
+**Under Iris.** Averages were 0.76 to 1.81 ms, and 99th percentiles 1.45 to 5.98 ms. The worst single frames were 82 ms on the first takeoff, 80 ms when the armor was first drawn, and 66 ms on the first vertical boom.
+
+These numbers are optimistic: a hidden window may not present to a screen. Read them as relative costs.
 
 ## Not shown here
 
-- **Audio was not listened to.** The runs are muted. `course-sounds.txt` proves what the game asked to play and at what volume, not how it sounds.
-- **Not a dedicated server.** The two-player test uses a LAN-opened integrated server. A dedicated server needs its EULA accepted, which has not been done on your behalf.
-- **Not tested:** slim skins, armor and held items on the avatar, network latency, and Iris shaderpacks.
+- **Audio was not listened to.** The runs are muted, and `course-sounds.txt` lists what was requested.
+- **Not a dedicated server with real clients.** The two-player tests use a LAN-opened integrated server, because a dedicated server needs its EULA accepted, which has not been done on your behalf.
+- **Untested paths:** armor trims, modded and GeckoLib armor, and heads worn as helmets are implemented but were not flown. Only vanilla armor, a dyed leather piece and a vanilla elytra were.
+- **Other player layers are not on the rig.** Stuck arrows, bee stingers, shoulder parrots and other mods' player render layers are not drawn while flying on the rig.
+- **Rare shutdown hang.** A test client sometimes hung on quit, after its report was written, while saving the world. It hung in vanilla's chunk-unload loop with no mod code on any thread. It happened in 2 of about 12 single-player runs and was cleared by stopping that test process.

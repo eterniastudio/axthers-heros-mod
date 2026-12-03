@@ -61,12 +61,11 @@ public final class FlightClient {
         container.registerConfig(ModConfig.Type.CLIENT, FlightClientConfig.SPEC, "axthers_heros-flight-client.toml");
         container.registerConfig(ModConfig.Type.CLIENT, VisualConfig.SPEC, "axthers_heros-visuals-client.toml");
         FlightView.install(FlightPoses.INSTANCE);
-        FlightAvatarRenderer.installControllers();
 
         modBus.addListener(CoreParticleProviders::register);
         modBus.addListener(FlightClient::keys);
         modBus.addListener(FlightClient::layers);
-        modBus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(FlightRegistry.AVATAR.get(), FlightAvatarRenderer::new));
+        modBus.addListener((EntityRenderersEvent.AddLayers e) -> FlightAvatarRenderer.create(e.getContext()));
 
         IEventBus bus = NeoForge.EVENT_BUS;
         bus.addListener(ClientFx::onCameraAngles);
@@ -85,7 +84,10 @@ public final class FlightClient {
         bus.addListener((RenderPlayerEvent.Pre e) -> FlightAvatars.onRenderPlayer(e));
         bus.addListener(EventPriority.LOWEST, (RenderPlayerEvent.Pre e) -> FlightAvatars.onRenderRider(e));
         bus.addListener(EventPriority.LOWEST, (RenderPlayerEvent.Post e) -> FlightAvatars.onRenderPlayerPost(e));
-        bus.addListener((ClientPlayerNetworkEvent.LoggingIn e) -> FlightLights.prepare());
+        bus.addListener((ClientPlayerNetworkEvent.LoggingIn e) -> {
+            FlightLights.prepare();
+            KeyConflicts.reset();
+        });
         bus.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> reset());
     }
 
@@ -104,6 +106,7 @@ public final class FlightClient {
     private static void onClientTick(ClientTickEvent.Post e) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
+        KeyConflicts.check(mc, TOGGLE, STYLE, BOOM, TRICK);
         while (TOGGLE.consumeClick()) {
             if (mc.screen == null) PacketDistributor.sendToServer(FlightPayloads.ToggleRequest.INSTANCE);
         }

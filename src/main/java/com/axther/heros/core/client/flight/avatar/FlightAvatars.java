@@ -5,19 +5,15 @@ import com.axther.heros.api.service.FlightService;
 import com.axther.heros.core.client.flight.Aerobatics;
 import com.axther.heros.core.client.flight.FlightClientConfig;
 import com.axther.heros.core.client.flight.FlightPoses;
-import com.axther.heros.core.flight.FlightAvatarEntity;
 import com.axther.heros.core.flight.FlightPayloads.EventKind;
-import com.axther.heros.core.flight.FlightRegistry;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import org.jetbrains.annotations.Nullable;
@@ -30,25 +26,30 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Chooses how each flier is drawn and keeps their avatar in step. Hero, levitation, lich and astral fliers fly as the
- * jointed flight avatar (a client-only stand-in that copies the player every tick); a glide, and every humanoid flier
- * when the stylized pose option is off, keeps the regular model and only leans and banks it, so cloaks and other
- * mods' layers stay on. Winged forms draw their own creature.
+ * Chooses how each flier is drawn and keeps their rig's state in step. Hero, levitation, lich and astral fliers are
+ * drawn on the jointed flight rig ({@link HeroRig}, GeckoLib's replacement for the player model, posed per player); a
+ * glide, and every humanoid flier when the stylized pose option is off, keeps the regular model and only leans and
+ * banks it, so cloaks and other mods' layers stay on. Winged forms draw their own creature.
  */
 public final class FlightAvatars {
     private FlightAvatars() {}
 
-    /** Ids of client-only stand-ins: negative, which no server hands out. */
-    private static int nextId = -0x380000;
     private static float clock;
 
     private static final Map<UUID, StandIn> STAND_INS = new HashMap<>();
-    private static final Map<Integer, StandIn> BY_AVATAR = new HashMap<>();
+    private static final Map<Integer, StandIn> BY_PLAYER = new HashMap<>();
     private static final Set<Integer> RIDER_PUSHED = new HashSet<>();
 
-    /** A flier's stand-in, and what it remembers between ticks. */
+    /** What a flier's rig remembers between ticks (the rig itself is drawn for the player; this is its memory). */
     static final class StandIn {
-        final FlightAvatarEntity entity;
+        final int playerId;
+        /** The flight heading the rig faces, this tick and last (degrees). */
+        float bodyYaw, bodyYawO;
+        HumanoidArm mainArm = HumanoidArm.RIGHT;
+        /** Drawn as a pale, see-through spirit carrying nothing (an astral projection seen by its own projector). */
+        boolean spirit;
+        /** Ticks since the rig was set up. */
+        int tick;
         final PoseBlender blender = new PoseBlender();
         final Cape cape = new Cape();
         /** Per-flier tempo, so two fliers side by side never move in lockstep. */
@@ -75,8 +76,8 @@ public final class FlightAvatars {
         float previousSpeed;
         int diveMemory, pullUpTicks;
 
-        StandIn(FlightAvatarEntity entity, RandomSource random) {
-            this.entity = entity;
+        StandIn(int playerId, RandomSource random) {
+            this.playerId = playerId;
             this.tempo = 0.94f + random.nextFloat() * 0.12f;
             this.hoverMirrored = random.nextBoolean();
             this.hoverShiftIn = nextHoverShift(random);
@@ -84,7 +85,7 @@ public final class FlightAvatars {
 
         /** A left-handed player leads with the left side: the mirrored travel clips. */
         boolean leftHanded() {
-            return entity.mainArm == HumanoidArm.LEFT;
+            return mainArm == HumanoidArm.LEFT;
         }
 
         static int nextHoverShift(RandomSource random) {
@@ -137,8 +138,8 @@ public final class FlightAvatars {
         return FlightPoses.INSTANCE.pose(p.getId(), 1f).active();
     }
 
-    static @Nullable StandIn of(FlightAvatarEntity avatar) {
-        return BY_AVATAR.get(avatar.getId());
+    static @Nullable StandIn of(int playerId) {
+        return BY_PLAYER.get(playerId);
     }
 
     static @Nullable Cape cape(Player player) {
@@ -157,81 +158,53 @@ public final class FlightAvatars {
         }
         STAND_INS.entrySet().removeIf(e -> {
             Player p = level.getPlayerByUUID(e.getKey());
-            boolean gone = p == null || !avatarFor(p) || e.getValue().entity.level() != level;
-            if (gone) BY_AVATAR.remove(e.getValue().entity.getId());
+            StandIn s = e.getValue();
+            boolean gone = p == null || !avatarFor(p) || p.getId() != s.playerId;
+            if (gone) forget(s);
             return gone;
         });
         for (Player p : level.players()) {
             if (!avatarFor(p)) continue;
             StandIn s = STAND_INS.get(p.getUUID());
-            if (s == null) {
-                s = create(level, p);
-                if (s == null) continue;
-            }
+            if (s == null) s = create(p);
             follow(s, p);
         }
     }
 
-    private static @Nullable StandIn create(ClientLevel level, Player p) {
-        FlightAvatarEntity e = FlightRegistry.AVATAR.get().create(level);
-        if (e == null) return null;
-        e.setId(nextId--);
-        e.setSilent(true);
-        e.playerId = p.getId();
-        e.moveTo(p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot());
-        e.yBodyRot = e.yBodyRotO = FlightPoses.INSTANCE.heading(p.getId(), 1f, p.yBodyRot);
-        StandIn s = new StandIn(e, p.getRandom());
+    private static StandIn create(Player p) {
+        // a fresh flight starts from fresh controllers, never from where the last one stopped
+        HeroRig.INSTANCE.forget(p.getId());
+        StandIn s = new StandIn(p.getId(), p.getRandom());
+        s.bodyYaw = s.bodyYawO = FlightPoses.INSTANCE.heading(p.getId(), 1f, p.yBodyRot);
+        s.mainArm = p.getMainArm();
         STAND_INS.put(p.getUUID(), s);
-        BY_AVATAR.put(e.getId(), s);
+        BY_PLAYER.put(p.getId(), s);
         return s;
     }
 
-    private static void follow(StandIn s, Player p) {
-        FlightAvatarEntity e = s.entity;
-        Vec3 before = e.position();
-        e.xo = e.xOld = e.getX();
-        e.yo = e.yOld = e.getY();
-        e.zo = e.zOld = e.getZ();
-        e.yRotO = e.getYRot();
-        e.xRotO = e.getXRot();
-        e.yBodyRotO = e.yBodyRot;
-        e.yHeadRotO = e.yHeadRot;
-        e.setPos(p.getX(), p.getY(), p.getZ());
-        e.setYRot(p.getYRot());
-        e.setXRot(p.getXRot());
-        e.yBodyRot = FlightPoses.INSTANCE.heading(p.getId(), 1f, p.yBodyRot);
-        e.yHeadRot = p.yHeadRot;
-        e.mainArm = p.getMainArm();
-        e.setOnGround(p.onGround());
-        e.tickCount++;
-        // hits flash and flinch the avatar like the regular model
-        e.hurtTime = p.hurtTime;
-        e.hurtDuration = p.hurtDuration;
-        // a spirit (an astral projection seen by its own projector) carries nothing
-        e.spirit = p == Minecraft.getInstance().player && FlightService.ASTRAL.equals(FlightPoses.INSTANCE.source(p.getId()));
-        copyEquipment(e, p);
+    private static void forget(StandIn s) {
+        BY_PLAYER.remove(s.playerId);
+        HeroRig.INSTANCE.forget(s.playerId);
+    }
 
-        AnimatableManager<?> m = e.getAnimatableInstanceCache().getManagerForId(e.getId());
-        if (m != null) {
-            triggerBeats(s, p, m);
-            turnIntoReverse(s, p, m);
-        }
+    private static void follow(StandIn s, Player p) {
+        s.bodyYawO = s.bodyYaw;
+        s.bodyYaw = FlightPoses.INSTANCE.heading(p.getId(), 1f, p.yBodyRot);
+        s.mainArm = p.getMainArm();
+        s.tick++;
+        s.spirit = p == Minecraft.getInstance().player && FlightService.ASTRAL.equals(FlightPoses.INSTANCE.source(p.getId()));
+
+        AnimatableManager<?> m = HeroRig.INSTANCE.manager(p);
+        triggerBeats(s, p, m);
+        turnIntoReverse(s, p, m);
         s.swinging = p.swinging;
         s.using = p.isUsingItem();
         s.hurt = p.hurtTime;
 
         FlightView.Pose pose = FlightPoses.INSTANCE.pose(p.getId(), 1f);
-        trackMotion(s, pose, (float) p.position().distanceTo(before));
+        trackMotion(s, pose, (float) p.position().distanceTo(new Vec3(p.xOld, p.yOld, p.zOld)));
         shiftHoverWeight(s, p);
-        s.cape.tick(pose.pitch(), pose.speed01(), pose.climb() * 3f, Mth.wrapDegrees(e.yBodyRot - e.yBodyRotO), clock);
-    }
-
-    private static void copyEquipment(FlightAvatarEntity e, Player p) {
-        for (EquipmentSlot slot : EquipmentSlot.values()) {
-            if (slot.getType() == EquipmentSlot.Type.ANIMAL_ARMOR) continue;
-            ItemStack want = e.spirit ? ItemStack.EMPTY : p.getItemBySlot(slot);
-            if (!ItemStack.matches(want, e.getItemBySlot(slot))) e.setItemSlot(slot, want.copy());
-        }
+        s.cape.tick(pose.pitch(), pose.speed01(), pose.climb() * 3f, Mth.wrapDegrees(s.bodyYaw - s.bodyYawO), clock);
     }
 
     /** One-shot beats (takeoff, landings, the brake flare) and gestures over the pose (a swing, a cast, a flinch). */
@@ -248,7 +221,7 @@ public final class FlightAvatars {
         int brakes = FlightPoses.INSTANCE.brakes(p.getId());
         if (brakes != s.brakes) {
             s.brakes = brakes;
-            s.brakedAt = s.entity.tickCount;
+            s.brakedAt = s.tick;
             if (ev == null) {
                 m.tryTriggerAnimation("action", "brake");
                 s.cape.calm = 12;
@@ -267,7 +240,7 @@ public final class FlightAvatars {
         if (!FlightService.HERO.equals(FlightPoses.INSTANCE.source(p.getId()))) return;
         String travel = FlightPoses.INSTANCE.travelClip(p.getId());
         boolean back = travel.startsWith("afterimage_backflight"), wasBack = s.lastTravel.startsWith("afterimage_backflight");
-        boolean braked = s.entity.tickCount - s.brakedAt < REVERSE_AFTER_BRAKE;
+        boolean braked = s.tick - s.brakedAt < REVERSE_AFTER_BRAKE;
         if (back && !wasBack && braked && FlightPoses.INSTANCE.event(p.getId()) == null) m.tryTriggerAnimation("action", "reverse_turn");
         s.lastTravel = travel;
     }
@@ -340,31 +313,35 @@ public final class FlightAvatars {
         if (RIDER_PUSHED.remove(event.getEntity().getId())) event.getPoseStack().popPose();
     }
 
-    /** Avatar fliers: draw the stand-in turned to its flight attitude instead of the player. */
+    /**
+     * Rig fliers: the player is drawn on the flight rig, turned to its flight attitude, in place of the regular model
+     * (cancelled, so no second body is drawn); the name tag is drawn after, upright over the player.
+     */
     public static void onRenderPlayer(RenderPlayerEvent.Pre event) {
-        Player p = event.getEntity();
+        if (!(event.getEntity() instanceof AbstractClientPlayer p)) return;
         StandIn s = STAND_INS.get(p.getUUID());
-        if (s == null || !avatarFor(p) || FlightPoses.mounted(p)) return;
+        FlightAvatarRenderer renderer = FlightAvatarRenderer.instance();
+        if (s == null || renderer == null || !avatarFor(p) || FlightPoses.mounted(p)) return;
         event.setCanceled(true);
-        if (p.isInvisible() && !s.entity.spirit) return;
         float pt = event.getPartialTick();
         PoseStack stack = event.getPoseStack();
         FlightView.Pose pose = FlightPoses.INSTANCE.pose(p.getId(), pt);
+        float yaw = Mth.rotLerp(pt, s.bodyYawO, s.bodyYaw);
         stack.pushPose();
         try {
-            float yaw = Mth.rotLerp(pt, s.entity.yBodyRotO, s.entity.yBodyRot);
             Aerobatics.orient(stack, p, yaw, pose, pt);
-            EntityRenderer<? super FlightAvatarEntity> renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(s.entity);
-            renderer.render(s.entity, s.entity.yBodyRot, pt, stack, event.getMultiBufferSource(), event.getPackedLight());
+            renderer.render(p, yaw, pt, stack, event.getMultiBufferSource(), event.getPackedLight());
         } finally {
             stack.popPose();
         }
+        renderer.nameTag(event.getRenderer(), p, pt, stack, event.getMultiBufferSource(), event.getPackedLight());
     }
 
     public static void clear() {
         STAND_INS.clear();
-        BY_AVATAR.clear();
+        BY_PLAYER.clear();
         RIDER_PUSHED.clear();
+        HeroRig.INSTANCE.forgetAll();
     }
 
     /** Clip names shared by the picker and the renderer. */

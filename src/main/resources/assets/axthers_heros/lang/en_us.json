@@ -65,7 +65,6 @@
   "axthers_heros.flight.msg.surge_spent": "Too spent to surge",
   "axthers_heros.flight.style.steady": "Steady",
   "axthers_heros.flight.style.sway": "Fluent",
-  "entity.axthers_heros.flight_avatar": "Flier",
   "key.axthers_heros.flight.style": "Switch flight handling (Steady / Fluent)",
   "subtitles.axthers_heros.core.flight.breath_lich": "Cold breath drifts",
   "subtitles.axthers_heros.core.flight.burst": "The air cracks",
@@ -100,5 +99,6 @@
   "axthers_heros.flight.config.dive_angle": "Dive angle",
   "axthers_heros.flight.config.dive_exit_angle": "Dive exit angle",
   "axthers_heros.flight.config.dive_intent_ticks": "Dive intent ticks",
+  "axthers_heros.flight.key_conflict": "%s (%s) is also bound to %s, so one press does both. Rebind one of them in Options > Controls.",
   "axthers_heros.flight.coach.trick_keys": "%s + %s%s%s%s"
 }
