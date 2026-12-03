@@ -665,7 +665,8 @@ public final class FlightManager implements FlightService {
             if (fair && !untrusted) crash(p, t, step);
             listenForBoom(p, t, prof, observed, locked, now);
             if (!t.wasAirborne && powered && nearGround(p, TAKEOFF_HEIGHT)) {
-                broadcast(p, EventKind.TAKEOFF, 1f, false);
+                // a breach over a shallow bed keeps the launch allowance but shows as the breach, not a takeoff
+                if (!p.isInWater()) broadcast(p, EventKind.TAKEOFF, 1f, false);
                 t.takeoffAt = now;
             }
             if (!t.wasAirborne && powered && p.isInWater()) broadcast(p, EventKind.WATER_EXIT, 1f, false);
@@ -827,8 +828,15 @@ public final class FlightManager implements FlightService {
             if (t.violations > 0) t.violations--;
             return true;
         }
+        AxthersHeros.LOGGER.debug("Flight put-back for {}: moved {} > budget {} + impulse {} (per tick {}, earned {}, boosting {}, "
+                        + "surge locked {}, flying {}, food {})", p.getGameProfile().getName(), fmt(moved), fmt(t.budget), fmt(t.impulse),
+                fmt(perTick), fmt(earned), boosting, locked, p.getAbilities().flying, p.getFoodData().getFoodLevel());
         putBack(p, t, now);
         return false;
+    }
+
+    private static String fmt(double v) {
+        return String.format(java.util.Locale.ROOT, "%.3f", v);
     }
 
     private static void putBack(ServerPlayer p, Track t, long now) {

@@ -99,6 +99,15 @@ public final class Aerobatics {
         return boostHeld ? 0.74f + 0.26f * flash : flash * 0.5f;
     }
 
+    /**
+     * A manual boost is carrying this flier: the local pilot's own boost state, or for anyone else, travel clearly past
+     * the ordinary speed cap, which only a boost lifts.
+     */
+    public static boolean boosting(Player p, double speed) {
+        if (p instanceof LocalPlayer) return p == owner && boostHeld;
+        return speed > com.axther.heros.core.flight.FlightConfig.get(com.axther.heros.core.flight.FlightConfig.SPEED_LIMIT) * 1.1;
+    }
+
     /** True during the client tick in which the local pilot's manual boom started. */
     public static boolean boostFired() {
         return boostFiredAt == clientTicks;
@@ -263,7 +272,9 @@ public final class Aerobatics {
     /** After the flight step: tricks bend the path, the boom holds its speed, and its brake bleeds it off. */
     public static void afterPhysics(LocalPlayer p, FlightBody body, double speedBefore) {
         FlightInput input = FlightController.lastInput();
-        if (input.forward() < 0) stopBoost(speedBefore, true);
+        // S brakes a boost even with W still held (they net to zero as input): the server ends it on S alone, and a
+        // client still boosting after that would be put back every tick until it was grounded
+        if (input.forward() < 0 || p.input.down) stopBoost(speedBefore, true);
         if (p.horizontalCollision || p.verticalCollision || p.onGround() || p.isInWater()) {
             stopBoost(speedBefore, false);
             brakeTicks = 0;

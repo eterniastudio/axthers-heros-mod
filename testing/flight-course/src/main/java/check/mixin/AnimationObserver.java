@@ -7,11 +7,16 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Records every sustained clip the avatar renderer actually selects during play. */
+/**
+ * Records every clip the avatar's controllers are actually playing when a frame is drawn ("main|action|gesture"), so a
+ * clip only counts once GeckoLib has started it on screen, not merely when the picker named it.
+ */
 @Mixin(value = FlightAvatarRenderer.class, remap = false)
 abstract class AnimationObserver {
-    @Inject(method = "flyingClip", at = @At("RETURN"))
-    private static void selected(FlightAvatarEntity avatar, CallbackInfoReturnable<String> result) {
-        check.FlightCourse.CLIPS.add(result.getReturnValue());
+    @Inject(method = "playing", at = @At("RETURN"))
+    private static void played(FlightAvatarEntity avatar, long instance, CallbackInfoReturnable<String> result) {
+        for (String clip : result.getReturnValue().split("\\|")) {
+            if (!clip.isEmpty()) check.FlightCourse.played(clip);
+        }
     }
 }

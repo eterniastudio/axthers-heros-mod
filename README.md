@@ -6,16 +6,16 @@ Superhero flight for Minecraft **1.21.1**, NeoForge **21.1.219**, and Java **21*
 
 | Control | Action |
 | --- | --- |
-| **H** | Take off. Press again to release the power and slow-fall in Survival. |
+| **H** | Take off (hold jump as you press it to launch straight up). Press again to release the power and slow-fall in Survival. After a landing the power stays on: double-tap jump to lift off again. |
 | **W / A / S / D** and mouse | Follow your aim or bank sideways. Hold **S** to brake: past a standstill it becomes backward flight. Look down while flying backward to climb backward. |
 | **Space / Sneak** | Rise or descend. Aim down while moving forward for a faster landing. |
 | **Sprint + W** | Hold through three sonic booms as you approach sustained top speed. |
 | **G** | Switch between **Steady**, which follows your aim and settles into a hover, and **Fluent**, which carries momentum through turns and dives. Release **W** in Fluent to look around. Hold **A/D** to carve along your current course, or **Space/Sneak** to bend it vertically. |
-| **B** | Fire a sonic boom in the direction you face and jump to **96 blocks/s** at default settings. A boost never slows you, and its speed holds after you release forward, while you look around and while you skim. Press **S** to brake, or land, to end it. Recharges in 2.5 seconds. |
-| **R** / **back + R** | Front flip / backflip. Keep steering with the mouse through the full rotation. |
-| **left + R** / **right + R** | Barrel roll in that direction. |
+| **R** | Fire a sonic boom in the direction you face and jump to **96 blocks/s** at default settings. A boost never slows you, and its speed holds after you release forward, while you look around and while you skim. Press **S** to brake (even with **W** still held), or land, to end it. Recharges in 2.5 seconds. |
+| **Alt + W** / **Alt + S** | Front flip / backflip: hold **Left Alt** and tap the direction. Keep steering with the mouse through the full rotation. |
+| **Alt + A** / **Alt + D** | Barrel roll in that direction. |
 
-Every key is rebindable in Controls. Powered flight uses a **15/16-block hitbox** and fits through a one-block opening.
+Every key is rebindable in Controls. Boost moved from B to R, and tricks from R + direction to Alt + direction in 0.8.0. A game that already saved its controls keeps the old keys until you rebind them or press Reset in Controls. Powered flight uses a **15/16-block hitbox** and fits through a one-block opening.
 
 ## Water
 
@@ -25,7 +25,11 @@ Powered flight **skims water instead of falling in by accident**. Coming down to
 
 The server applies the same rule to every move it receives and puts a flier back if they sink in without a dive.
 
-Skimming has its own **Afterimage** poses. A relaxed low pass, a committed fast skim and banked carves each have their own silhouette. Very low over the water, one hand trails through the spray, and pulling up hard throws a crescent of spray. A dive and a breach each get their own entry and exit. A boost over water drives a pressure ring and a sheet of spray into the surface.
+Skimming has its own **Afterimage** poses. A relaxed low pass, a committed fast skim and banked carves each have their own silhouette. Very low over the water, one hand trails through the spray: inverse kinematics solve that arm each frame so the palm touches the real surface at whatever height the skim settles. Pulling up hard throws a crescent of spray. A dive and a breach each get their own entry and exit. A boost over water drives a pressure ring and a sheet of spray into the surface.
+
+## Silhouettes
+
+The hero flies on a jointed avatar wearing the player's skin, armor, held items and cape, with **94 clips**. Each sustained pose answers a flight state. Rising or sinking slowly on the spot, sliding sideways, a held boost (both fists forward), a tight 1×1 squeeze, a fast low pass over land, near-vertical rocket climbs and missile dives, and hard carves past 48° of bank each have their own pose. Backward flight tilts into its own climb and sink. One-shot beats cover braking through a standstill into reverse, running out a fast touchdown and a straight-up launch with jump held. A player whose main hand is set to left leads with the left side: the travel, skim, dive, climb, boost and low-pass poses have mirrored twins. `docs/ANIMATIONS.md` lists every clip, its trigger and whether the automated course saw it play.
 
 ## Landings
 
@@ -65,6 +69,7 @@ Iris shaderpacks were not tested. They may require Iris Veil Compat, and some ef
 
 - `gradlew.bat build` produces `build/libs/axthers_heros-<version>.jar`. Earlier release JARs are kept in `releases/`.
 - `gradlew.bat runGameTestServer` runs the server and movement regression suite.
-- `testing/flight-course` contains a hidden-window client. It flies a scripted course: ocean, beach, low bridge, a 1×1 tunnel and landing pads in five materials. It checks the skim, dive, breach, momentum, camera continuity and cleanup, and records which clips play, 1920×1080 screenshots and frame times. Build the mod first, then run `gradlew.bat runClient --offline --no-configuration-cache` in that folder. Add `-Ponly=dive,breach` to fly only some legs.
-- `proof/` holds the evidence from the last course run.
-- `art/flight/hero_flight.bbmodel` is the editable Blockbench rig with all 72 clips. `art/flight/water_clips.py` authors the water clips, and `art/flight/inventory.py` writes `docs/ANIMATIONS.md`.
+- `testing/flight-course` contains a hidden-window client. It flies a scripted course: ocean, beach, low bridge, a 1×1 tunnel, open fields and landing pads in five materials. It checks the skim, dive, breach, momentum, camera continuity, the hand-trail IK, cleanup, that every new clip actually plays on screen, and that the expected sounds are requested. It records 1920×1080 screenshots, frame sequences, frame times and every sound. Build the mod first, then run `gradlew.bat runClient --offline --no-configuration-cache` in that folder. Add `-Ponly=dive,breach` to fly only some legs. `python testing/flight-course/make_video.py` turns the frame sequences into the animated clips in `proof/video/`.
+- `testing/multiplayer` runs two hidden clients. The host opens a LAN world and watches as a spectator, the guest joins over the network and flies a skim, a boost, a dive, a breach and a landing. The host checks what it sees and hears of the guest, plus the server's water put-back and movement-violation counts. Run `gradlew.bat runHost --offline --no-configuration-cache`, then `runGuest` in a second terminal.
+- `proof/` holds the evidence from the last runs.
+- `art/flight/hero_flight.bbmodel` is the editable Blockbench rig with all 94 clips. `art/flight/water_clips.py` and `art/flight/variety_clips.py` author the generated clips, `art/flight/sync_bbmodel.py` copies them into the rig, and `art/flight/inventory.py` writes `docs/ANIMATIONS.md`.

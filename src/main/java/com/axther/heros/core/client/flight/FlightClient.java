@@ -49,8 +49,9 @@ public final class FlightClient {
     public static final KeyMapping TOGGLE = binding("toggle", InputConstants.KEY_H);
     /** Toggle between Steady and Fluent handling. */
     public static final KeyMapping STYLE = binding("style", InputConstants.KEY_G);
-    public static final KeyMapping BOOM = binding("boom", InputConstants.KEY_B);
-    public static final KeyMapping TRICK = binding("trick", InputConstants.KEY_R);
+    public static final KeyMapping BOOM = binding("boom", InputConstants.KEY_R);
+    /** Held, it turns a tap of a movement key into that direction's trick: forward flips, back backflips, sideways rolls. */
+    public static final KeyMapping TRICK = binding("trick", InputConstants.KEY_LALT);
 
     private static KeyMapping binding(String name, int key) {
         return new KeyMapping("key.axthers_heros.flight." + name, KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, key, CATEGORY);
@@ -110,7 +111,11 @@ public final class FlightClient {
             if (mc.screen == null) FlightController.toggleStyle(mc.player);
         }
         while (BOOM.consumeClick()) command(mc, AirAction.BOOM);
-        while (TRICK.consumeClick()) command(mc, trickFor(mc));
+        while (TRICK.consumeClick()) {
+            // the modifier does nothing on its own
+        }
+        AirAction trick = trickTap(mc);
+        if (trick != null) command(mc, trick);
         if (mc.isPaused()) return;
         FlightPoses.INSTANCE.tick();
         Aerobatics.tick(mc.level);
@@ -124,11 +129,22 @@ public final class FlightClient {
     }
 
     /** The trick key flips by default; held strafe rolls that way, held back flips backward. */
-    private static AirAction trickFor(Minecraft mc) {
-        if (mc.options.keyLeft.isDown()) return AirAction.LEFT_ROLL;
-        if (mc.options.keyRight.isDown()) return AirAction.RIGHT_ROLL;
-        if (mc.options.keyDown.isDown()) return AirAction.BACK;
-        return AirAction.FRONT;
+    /**
+     * The trick for a movement key tapped while the trick modifier is held, or null. Taps are counted as presses since
+     * the last tick (a quick tap can be shorter than a tick); presses made without the modifier are dropped. Vanilla
+     * reads the movement keys only as held, never as presses, so draining their press counts changes nothing else.
+     */
+    private static @org.jetbrains.annotations.Nullable AirAction trickTap(Minecraft mc) {
+        var o = mc.options;
+        KeyMapping[] keys = {o.keyUp, o.keyDown, o.keyLeft, o.keyRight};
+        AirAction[] tricks = {AirAction.FRONT, AirAction.BACK, AirAction.LEFT_ROLL, AirAction.RIGHT_ROLL};
+        AirAction picked = null;
+        for (int i = 0; i < keys.length; i++) {
+            boolean pressed = false;
+            while (keys[i].consumeClick()) pressed = true;
+            if (pressed && picked == null && TRICK.isDown()) picked = tricks[i];
+        }
+        return picked;
     }
 
     private static void command(Minecraft mc, AirAction action) {

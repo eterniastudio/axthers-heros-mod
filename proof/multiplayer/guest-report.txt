@@ -1,0 +1,9 @@
+MP_OK [guest] the guest spawns on the host's tower, y=-49.000
+MP_OK [guest] the guest takes off from the tower in hero flight
+MP_OK [guest] the guest settles into a skim and stays dry, lowest gap 0.156
+MP_OK [guest] the guest's boost over the water reaches 4.800 b/t
+MP_OK [guest] and the boosted skim stays on the surface
+MP_OK [guest] the guest's deliberate dive goes under and hands over to swimming
+MP_OK [guest] the guest surfaces with jump held and flies again
+MP_OK [guest] the guest flies back and lands
+MP_RESULT guest PASS

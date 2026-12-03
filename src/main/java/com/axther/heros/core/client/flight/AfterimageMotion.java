@@ -28,6 +28,20 @@ final class AfterimageMotion {
     private static final double TRAIL_HEIGHT = 0.55, TRAIL_SPEED = 0.7;
     private static final int SKIM_ENTRY_TICKS = 12, SKIM_PULLUP_TICKS = 16;
 
+    /** Vertical speed (blocks/tick) that reads as rising or sinking on the spot. */
+    private static final double SPOT_CLIMB = 0.1;
+    /** A sideways slide: lateral speed over this, and at least this share of the horizontal motion. */
+    private static final double STRAFE_SPEED = 0.08, STRAFE_SHARE = 0.75;
+    /** Vertical speed that tilts backward flight into a backward climb or sink. */
+    private static final double BACK_CLIMB = 0.1;
+    /** Bank (degrees) of a hard carve, and the bank that drops back to the normal carve. */
+    private static final float HARD_CARVE_ENTER = 48f, HARD_CARVE_EXIT = 40f;
+    /** Path angle (degrees) past which a dive or climb is near vertical. */
+    private static final float STEEP_PATH = 62f;
+    /** A low pass: faster than this (blocks/tick), flatter than this path, with solid ground this close below. */
+    private static final double LOW_PASS_SPEED = 0.9, LOW_PASS_HEIGHT = 1.8;
+    private static final float LOW_PASS_PATH = 15f;
+
     private double previousSpeed;
     private int driveTicks, pulloutTicks, diveTicks, candidateTicks, skimEntryTicks, skimPullupTicks;
     private boolean wasSkimming;
@@ -74,17 +88,25 @@ final class AfterimageMotion {
     }
 
     private String select(Player pilot, FlightPoses.Track track, double speed, boolean reverse, boolean drifting) {
+        double hs = track.vel.horizontalDistance();
+        // the same test that keeps the body upright: a slow, mostly vertical move on the jump or sneak key
+        boolean onSpot = track.profile != null && Math.abs(track.climb) > Math.max(hs, SPOT_CLIMB)
+                && speed < Math.max(track.profile.climb(), track.profile.sink()) * 1.15 + 0.02;
+        if (onSpot && !reverse) return track.climb > 0 ? "afterimage_hover_rise" : "afterimage_hover_sink";
+        String strafe = strafe(pilot, track, hs);
+        if (strafe != null && !reverse) return strafe;
         if (track.mode == Mode.HOVER) return HOVER;
-        if (reverse) return "afterimage_backflight";
+        if (reverse) {
+            if (track.climb > BACK_CLIMB) return "afterimage_backflight_climb";
+            if (track.climb < -BACK_CLIMB) return "afterimage_backflight_sink";
+            return "afterimage_backflight";
+        }
         if (skimPullupTicks > 0) return "afterimage_skim_pullup";
         if (pulloutTicks > 0) return "afterimage_pullout";
+        if (FlightSpace.tight(pilot)) return "afterimage_squeeze";
         boolean skimming = Math.abs(track.path) < SKIM_PATH && WaterWake.skimming(pilot);
-        boolean carving = clip.contains("carve");
-        float carveAt = carving ? CARVE_EXIT : CARVE_ENTER;
-        if (Math.abs(track.bank) > carveAt) {
-            String side = track.bank > 0 ? "right" : "left";
-            return skimming ? "afterimage_skim_carve_" + side : "afterimage_carve_" + side;
-        }
+        String carve = carve(track, skimming);
+        if (carve != null) return carve;
         if (skimming) {
             if (skimEntryTicks > 0) return "afterimage_skim_entry";
             if (speed > FAST_SKIM) return "afterimage_skim_fast";
@@ -92,12 +114,36 @@ final class AfterimageMotion {
             if (speed > TRAIL_SPEED && height < TRAIL_HEIGHT) return "afterimage_skim_trail";
             return "afterimage_skim";
         }
-        if (track.path > DIVE_PATH) return "afterimage_dive";
-        if (track.path < CLIMB_PATH) return "afterimage_climb";
+        if (Aerobatics.boosting(pilot, speed)) return "afterimage_boost";
+        if (track.path > DIVE_PATH) return track.path > STEEP_PATH ? "afterimage_dive_steep" : "afterimage_dive";
+        if (track.path < CLIMB_PATH) return track.path < -STEEP_PATH ? "afterimage_climb_steep" : "afterimage_climb";
+        if (speed > LOW_PASS_SPEED && Math.abs(track.path) < LOW_PASS_PATH && FlightSpace.groundWithin(pilot, LOW_PASS_HEIGHT)) {
+            return "afterimage_low_pass";
+        }
         if (track.profile != null && track.profile.canSurge() && speed >= SonicPower.SECOND.threshold * track.profile.surge()) {
             return "afterimage_mach";
         }
         if (driveTicks > 0) return "afterimage_drive";
         return drifting ? "afterimage_drift" : "anime_rush";
+    }
+
+    /** A slide to one side at low speed (the body still faces where the player looks), or null. */
+    private static String strafe(Player pilot, FlightPoses.Track track, double hs) {
+        if (hs < STRAFE_SPEED || track.profile == null || hs > track.profile.cruise() * 0.7) return null;
+        double yaw = Math.toRadians(pilot.getYRot());
+        // the player's right, in world space
+        double lateral = track.vel.x * -Math.cos(yaw) + track.vel.z * -Math.sin(yaw);
+        if (Math.abs(lateral) < STRAFE_SPEED || Math.abs(lateral) < hs * STRAFE_SHARE) return null;
+        return lateral > 0 ? "afterimage_strafe_right" : "afterimage_strafe_left";
+    }
+
+    /** The carve for the bank, held through a lower bank once it has started (hard carves only in the air). */
+    private String carve(FlightPoses.Track track, boolean skimming) {
+        float bank = Math.abs(track.bank);
+        String side = track.bank > 0 ? "right" : "left";
+        if (skimming) return bank > (clip.contains("carve") ? CARVE_EXIT : CARVE_ENTER) ? "afterimage_skim_carve_" + side : null;
+        if (bank > (clip.contains("carve_hard") ? HARD_CARVE_EXIT : HARD_CARVE_ENTER)) return "afterimage_carve_hard_" + side;
+        if (bank > (clip.contains("carve") ? CARVE_EXIT : CARVE_ENTER)) return "afterimage_carve_" + side;
+        return null;
     }
 }

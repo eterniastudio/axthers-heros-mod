@@ -1,1 +1,1 @@
-{"required": true, "minVersion": "0.8", "package": "check.mixin", "compatibilityLevel": "JAVA_21", "client": ["NoMouseCaptureMixin", "HiddenWindowMixin", "SonicObserver", "AnimationObserver", "BeatObserver"]}
+{"required": true, "minVersion": "0.8", "package": "check.mixin", "compatibilityLevel": "JAVA_21", "client": ["NoMouseCaptureMixin", "HiddenWindowMixin", "SonicObserver", "AnimationObserver", "BeatObserver", "SoundObserver", "SoundLevels"]}

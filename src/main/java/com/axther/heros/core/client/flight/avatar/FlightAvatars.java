@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -52,16 +53,21 @@ public final class FlightAvatars {
         final Cape cape = new Cape();
         /** Per-flier tempo, so two fliers side by side never move in lockstep. */
         final float tempo;
-        /** This flight leads with the left side (the mirrored travel clips). */
-        final boolean leftHanded;
         /** The hover currently shows its mirrored variant; ticks until it may shift its weight again. */
         boolean hoverMirrored;
         int hoverShiftIn;
+        /** The trailing hand's solved shoulder angles (radians), its blend weight, and which hand it was solved for. */
+        float reachX, reachZ, reachWeight;
+        double reachTime = Double.NaN;
+        boolean reachSide, reachSeen;
         /** Smoothed weight of the procedural bank layer (0 while a clip already carves or a beat plays). */
         float bankLayer;
         double bankLayerTime = Double.NaN;
 
         @Nullable EventKind lastEvent;
+        /** The travel clip last tick, and the avatar tick of the last hard stop, to catch the turn into backward flight. */
+        String lastTravel = "";
+        int brakedAt = Integer.MIN_VALUE / 2;
         boolean swinging, using;
         int hurt, brakes;
         // the non-hero clip picker's memory
@@ -72,9 +78,13 @@ public final class FlightAvatars {
         StandIn(FlightAvatarEntity entity, RandomSource random) {
             this.entity = entity;
             this.tempo = 0.94f + random.nextFloat() * 0.12f;
-            this.leftHanded = random.nextBoolean();
-            this.hoverMirrored = leftHanded;
+            this.hoverMirrored = random.nextBoolean();
             this.hoverShiftIn = nextHoverShift(random);
+        }
+
+        /** A left-handed player leads with the left side: the mirrored travel clips. */
+        boolean leftHanded() {
+            return entity.mainArm == HumanoidArm.LEFT;
         }
 
         static int nextHoverShift(RandomSource random) {
@@ -202,7 +212,10 @@ public final class FlightAvatars {
         copyEquipment(e, p);
 
         AnimatableManager<?> m = e.getAnimatableInstanceCache().getManagerForId(e.getId());
-        if (m != null) triggerBeats(s, p, m);
+        if (m != null) {
+            triggerBeats(s, p, m);
+            turnIntoReverse(s, p, m);
+        }
         s.swinging = p.swinging;
         s.using = p.isUsingItem();
         s.hurt = p.hurtTime;
@@ -235,6 +248,7 @@ public final class FlightAvatars {
         int brakes = FlightPoses.INSTANCE.brakes(p.getId());
         if (brakes != s.brakes) {
             s.brakes = brakes;
+            s.brakedAt = s.entity.tickCount;
             if (ev == null) {
                 m.tryTriggerAnimation("action", "brake");
                 s.cape.calm = 12;
@@ -245,11 +259,32 @@ public final class FlightAvatars {
         if (p.hurtTime > s.hurt) m.tryTriggerAnimation("gesture", "flinch");
     }
 
+    /** Ticks after a hard stop in which starting backward flight counts as braking through into it. */
+    private static final int REVERSE_AFTER_BRAKE = 40;
+
+    /** Braking through a standstill into backward flight swings the body round once (a plain back-off from a hover does not). */
+    private static void turnIntoReverse(StandIn s, Player p, AnimatableManager<?> m) {
+        if (!FlightService.HERO.equals(FlightPoses.INSTANCE.source(p.getId()))) return;
+        String travel = FlightPoses.INSTANCE.travelClip(p.getId());
+        boolean back = travel.startsWith("afterimage_backflight"), wasBack = s.lastTravel.startsWith("afterimage_backflight");
+        boolean braked = s.entity.tickCount - s.brakedAt < REVERSE_AFTER_BRAKE;
+        if (back && !wasBack && braked && FlightPoses.INSTANCE.event(p.getId()) == null) m.tryTriggerAnimation("action", "reverse_turn");
+        s.lastTravel = travel;
+    }
+
+    /** Horizontal speed (blocks/tick) at touchdown past which the hero runs the landing out. */
+    private static final double RUN_OUT = 0.2;
+    /** Climb (blocks/tick) at takeoff that reads as a straight-up launch for an observed flier. */
+    private static final float VERTICAL_LAUNCH = 0.2f;
+
     private static String beatClip(EventKind ev, Player p, boolean hero) {
         Minecraft mc = Minecraft.getInstance();
-        boolean forward = p == mc.player ? mc.options.keyUp.isDown() : p.isSprinting();
+        boolean local = p == mc.player;
+        boolean forward = local ? mc.options.keyUp.isDown() : p.isSprinting();
+        boolean up = local ? mc.options.keyJump.isDown() : FlightPoses.INSTANCE.pose(p.getId(), 1f).climb() > VERTICAL_LAUNCH;
         return switch (ev) {
-            case TAKEOFF -> hero && forward ? "launch_stride" : "takeoff";
+            case TAKEOFF -> !hero ? "takeoff" : forward ? "launch_stride" : up ? "takeoff_vertical" : "takeoff";
+            case LAND -> !hero ? "land" : FlightPoses.INSTANCE.eventSpeed(p.getId()) > RUN_OUT ? "touchdown_run" : "touchdown_step";
             case LAND_HARD -> !hero ? "land_hard" : FlightPoses.INSTANCE.eventStrength(p.getId()) >= FlightPoses.CRATER_STRENGTH ? "landing_crater" : "landing_skid";
             case WATER_ENTRY -> "water_dive";
             case WATER_EXIT -> "water_breach";
@@ -277,7 +312,7 @@ public final class FlightAvatars {
         boolean hovering = AfterimageClips.HOVER.equals(FlightPoses.INSTANCE.travelClip(p.getId()))
                 && FlightPoses.INSTANCE.pose(p.getId(), 1f).mode() == FlightView.Mode.HOVER;
         if (!hovering) {
-            s.hoverMirrored = s.leftHanded;
+            s.hoverMirrored = s.leftHanded();
             return;
         }
         if (--s.hoverShiftIn > 0) return;
@@ -337,13 +372,14 @@ public final class FlightAvatars {
         static final String HOVER = "anime_hover";
         /** Clips with a left-leading twin ({@code name + "_mirror"}). */
         static final Set<String> MIRRORED = Set.of("anime_hover", "anime_rush", "afterimage_drive", "afterimage_drift", "afterimage_mach",
-                "afterimage_skim_trail");
+                "afterimage_skim_trail", "afterimage_skim", "afterimage_skim_fast", "afterimage_dive", "afterimage_climb",
+                "afterimage_boost", "afterimage_low_pass");
 
         private AfterimageClips() {}
 
         static String variant(String clip, @Nullable StandIn s) {
             if (s == null || !MIRRORED.contains(clip)) return clip;
-            boolean mirror = HOVER.equals(clip) ? s.hoverMirrored : s.leftHanded;
+            boolean mirror = HOVER.equals(clip) ? s.hoverMirrored : s.leftHanded();
             return mirror ? clip + "_mirror" : clip;
         }
     }

@@ -62,6 +62,8 @@ public final class FlightPoses implements FlightView {
         @Nullable EventKind event;
         int eventTicks = -1;
         float eventStrength;
+        /** Horizontal speed (blocks/tick) of the motion going into the current beat. */
+        double eventSpeed;
         /** The player walked off during a landing: its recovery is hurried to the standing pose. */
         boolean rush;
         /** Hard stops made so far (the avatar flares on each new one). */
@@ -142,6 +144,17 @@ public final class FlightPoses implements FlightView {
         return t == null ? 0 : t.eventStrength;
     }
 
+    /** How high a skimming flier's hitbox is over the water (blocks), or a large number when not skimming. */
+    public static double heightOverWater(Player p) {
+        return WaterWake.height(p);
+    }
+
+    /** Horizontal speed (blocks/tick) going into the current beat, so a fast touchdown can run itself out. */
+    public double eventSpeed(int entityId) {
+        Track t = tracks.get(entityId);
+        return t == null ? 0 : t.eventSpeed;
+    }
+
     /** Whether an entity's landing recovery is being hurried (it walked off). */
     public boolean rushing(int entityId) {
         Track t = tracks.get(entityId);
@@ -189,6 +202,7 @@ public final class FlightPoses implements FlightView {
         t.event = kind;
         t.eventTicks = 0;
         t.eventStrength = strength;
+        t.eventSpeed = t.vel.horizontalDistance();
         t.rush = false;
         // the takeoff clip opens on a downstroke: start the wing beat with it
         if (kind == EventKind.TAKEOFF) t.flap = t.flapO = 0f;

@@ -340,7 +340,8 @@ public final class FlightHud {
             case SURGE -> key(mc.options.keySprint);
             case STYLE -> key(FlightClient.STYLE);
             case BOOM -> key(FlightClient.BOOM);
-            case TRICK -> key(FlightClient.TRICK);
+            case TRICK -> Component.translatable("axthers_heros.flight.coach.trick_keys", key(FlightClient.TRICK), key(mc.options.keyUp),
+                    key(mc.options.keyLeft), key(mc.options.keyDown), key(mc.options.keyRight));
         };
     }
 

@@ -1,0 +1,58 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.149'
+}
+
+// Two hidden-window clients on one LAN world: the host opens it, the guest joins and flies, the host watches.
+def modJar = file("../../build/libs/axthers_heros-${mod_version}.jar")
+version = '1'
+group = 'mp'
+base.archivesName = 'mp_check'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    compileOnly files(modJar)
+    implementation "maven.modrinth:veil:${veil_modrinth_id}"
+    implementation "maven.modrinth:geckolib:${geckolib_modrinth_id}"
+}
+
+neoForge {
+    version = neo_version
+    runs {
+        host {
+            client()
+            gameDirectory = file('run/host')
+            programArguments.addAll '--width', '1920', '--height', '1080', '--username', 'HostWatcher'
+            jvmArguments.addAll '-Xms1g', '-Xmx3g'
+            systemProperty 'mp.role', 'host'
+        }
+        guest {
+            client()
+            gameDirectory = file('run/guest')
+            programArguments.addAll '--width', '1280', '--height', '720', '--username', 'GuestFlier'
+            jvmArguments.addAll '-Xms1g', '-Xmx3g'
+            systemProperty 'mp.role', 'guest'
+        }
+    }
+    mods {
+        "mp_check" { sourceSet(sourceSets.main) }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+// The packaged mod runs from each game's mods folder, exactly as a player installs it.
+['host', 'guest'].each { role ->
+    def stage = tasks.register("stageMod${role.capitalize()}", Sync) {
+        from modJar
+        into file("run/${role}/mods")
+    }
+    tasks.named('compileJava') { dependsOn stage }
+}

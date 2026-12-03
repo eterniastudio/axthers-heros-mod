@@ -341,7 +341,8 @@ public final class FlightController {
         source = src;
         BODY.reset(p.getDeltaMovement());
         DIVE.reset();
-        if (powered && (p.isInWater() || breaching)) {
+        boolean fromWater = powered && (p.isInWater() || breaching);
+        if (fromWater) {
             breaching = false;
             // flight resumed as the head broke the surface: burst clear of the water
             BODY.vy = Math.max(BODY.vy, 0.55);
@@ -350,7 +351,9 @@ public final class FlightController {
         }
         lastPos = p.position();
         boolean roomAbove = p.level().noCollision(p, p.getBoundingBox().expandTowards(0, 0.5, 0));
-        if (powered && nearGround(p, 1.3) && roomAbove) {
+        // a double-tap of jump engages near the top of the jump, so the takeoff counts up to a jump's height and a bit;
+        // bursting out of the water is its own beat, even over a shallow bed
+        if (!fromWater && powered && nearGround(p, TAKEOFF_HEIGHT) && roomAbove) {
             BODY.takeoff = 0;
             BODY.grounded = p.onGround();
             FlightFx.takeoff(p, src, 1f);
@@ -408,6 +411,9 @@ public final class FlightController {
     private static boolean clearBelow(LocalPlayer p, double depth) {
         return p.level().noCollision(p, p.getBoundingBox().expandTowards(0, -depth, 0));
     }
+
+    /** Ground within this many blocks below makes engaging flight a takeoff, the same height the server uses for the beat it sends others. */
+    private static final double TAKEOFF_HEIGHT = 2.5;
 
     private static boolean nearGround(LocalPlayer p, double within) {
         return p.onGround() || !clearBelow(p, within);

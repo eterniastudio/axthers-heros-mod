@@ -81,8 +81,49 @@ public final class FlightCourse {
     private float lastYaw, lastPitch;
     private double maxCameraStep;
     private static int manualBooms;
-    /** Every clip the avatar played during the run (sustained and one-shot). */
+    /** Every clip the avatar's controllers were playing on a drawn frame (sustained, beats and gestures). */
     public static final java.util.Set<String> CLIPS = new java.util.LinkedHashSet<>();
+    /** Every beat the avatar asked for, whether or not it then played. */
+    public static final java.util.Set<String> REQUESTED = new java.util.LinkedHashSet<>();
+    /** Each sound the game asked to play: leg, tick, id, volume, pitch. */
+    private static final List<String> SOUNDS = new ArrayList<>();
+    private static final Map<String, java.util.Set<String>> SOUNDS_BY_LEG = new LinkedHashMap<>();
+    private static String currentLeg = "setup";
+    /** The trailing palm's height over the water on each tick the hand-reach IK was solving. */
+    private final List<Double> reach = new ArrayList<>();
+    private static int currentAge;
+    /** Clips first seen in each leg, for the report. */
+    private static final Map<String, List<String>> CLIPS_BY_LEG = new LinkedHashMap<>();
+    /** The frame after a screenshot carries its cost; it is left out of the frame times. */
+    private boolean skipFrame;
+    /** A frame sequence being captured: its name, first tick, last tick and spacing in ticks. */
+    private String sequence;
+    private int seqFrom, seqTo, seqEvery, entryAt = -1;
+    /** Sustained and beat clips every run must see played. */
+    private static final List<String> REQUIRED = List.of(
+            "afterimage_skim_entry", "afterimage_skim", "afterimage_skim_fast", "afterimage_skim_carve_right", "afterimage_skim_pullup",
+            "water_dive", "water_breach",
+            "afterimage_hover_rise", "afterimage_hover_sink", "afterimage_strafe_left", "afterimage_strafe_right",
+            "afterimage_boost", "afterimage_boost_mirror", "afterimage_backflight_climb", "afterimage_backflight_sink",
+            "afterimage_squeeze", "afterimage_low_pass", "afterimage_low_pass_mirror", "afterimage_dive_steep", "afterimage_climb_steep",
+            "afterimage_carve_hard_left", "afterimage_carve_hard_right", "afterimage_dive_mirror", "afterimage_climb_mirror",
+            "afterimage_skim_mirror", "afterimage_skim_fast_mirror",
+            "reverse_turn", "touchdown_run", "takeoff_vertical", "touchdown_step", "launch_stride");
+
+    public static void played(String clip) {
+        if (CLIPS.add(clip)) CLIPS_BY_LEG.computeIfAbsent(currentLeg, k -> new ArrayList<>()).add(clip);
+    }
+
+    public static void sound(net.minecraft.client.resources.sounds.SoundInstance sound) {
+        String id = sound.getLocation().toString();
+        String levels = sound instanceof check.mixin.SoundLevels l ? String.format("%.2f %.2f", l.course$volume(), l.course$pitch()) : "? ?";
+        SOUNDS.add(currentLeg + " " + currentAge + " " + id + " " + levels);
+        SOUNDS_BY_LEG.computeIfAbsent(currentLeg, k -> new java.util.TreeSet<>()).add(id);
+    }
+
+    private static boolean heard(String leg, String id) {
+        return SOUNDS_BY_LEG.getOrDefault(leg, java.util.Set.of()).contains(id);
+    }
 
     public FlightCourse() {
         NeoForge.EVENT_BUS.addListener(this::tick);
@@ -104,17 +145,22 @@ public final class FlightCourse {
 
     private void buildLegs() {
         legs.add(new Leg("takeoff", 60, t -> {
-            if (t == 0) click(FlightClient.TOGGLE);
+            // jump already held as H goes down: the straight-up launch
+            if (t == 0) { mc().options.keyJump.setDown(true); click(FlightClient.TOGGLE); }
             if (t >= 4 && t < 28) mc().options.keyJump.setDown(true);
             if (t == 28) mc().options.keyJump.setDown(false);
             if (t == 40) shot("01-takeoff");
-            if (t == 59) expect(FlightController.powered(), "H takes off into hero flight");
+            if (t == 59) {
+                expect(FlightController.powered(), "H takes off into hero flight");
+                expect(heard("takeoff", "minecraft:item.elytra.flying"), "the flight wind (the elytra loop) starts with the takeoff");
+            }
         }));
         legs.add(skimLeg("skim-cruise", false, 30f, 90, "02-skim-cruise"));
         legs.add(skimLeg("skim-surge", true, 20f, 110, "03-skim-surge"));
         legs.add(new Leg("skim-boost", 100, t -> {
             if (t == 0) { teleport(24, SEA + 5, -240, 0, 15); third(); resetSkim(); }
             if (t == 6) { hold(true, true); }
+            if (t == 24) sequence("skim-boost", 26, 86, 2);
             if (t == 30) click(FlightClient.BOOM);
             if (t > 30) sampleSkim();
             if (t == 44) shot("04-skim-boost");
@@ -126,6 +172,7 @@ public final class FlightCourse {
                 expect(manualBooms >= 1 && maxSpeed > 4.5, "boost over water reaches " + fmt(maxSpeed) + " b/t");
                 expect(!everWet && minGap > 0.08, "boosted skim stays above the water, lowest gap " + fmt(minGap));
                 expect(minSpeed > 4.5, "the skim never costs the boost: slowest " + fmt(minSpeed) + " b/t after it caught");
+                expect(heard("skim-boost", "minecraft:entity.warden.sonic_boom"), "the boost fires the Warden's sonic boom");
             }
         }));
         legs.add(new Leg("brake-to-reverse", 70, t -> {
@@ -150,13 +197,17 @@ public final class FlightCourse {
             }
         }));
         legs.add(new Leg("dive", 80, t -> {
-            if (t == 0) { teleport(24, SEA + 6, 60, 0, 89); flag = false; }
+            if (t == 0) { teleport(24, SEA + 6, 60, 0, 89); flag = false; entryAt = -1; sequence("dive", 4, 50, 2); }
             if (t == 6) hold(true, false);
-            if (!flag && player().isInWater()) { flag = true; shot("06-dive-entry"); }
+            if (!flag && player().isInWater()) { flag = true; entryAt = t; shot("06-dive-entry"); }
+            // the splash rises a few ticks after the body breaks the surface
+            if (entryAt >= 0 && t == entryAt + 3) shot("06b-dive-splash");
+            if (entryAt >= 0 && t == entryAt + 7) shot("06c-dive-spray");
             if (t == 79) {
                 release();
                 expect(flag, "a held near-vertical look and forward flight go into the water");
                 expect(!player().getAbilities().flying, "under water, flight hands over to swimming");
+                expect(heard("dive", "minecraft:entity.player.splash.high_speed"), "a dive splashes on entry");
             }
         }));
         legs.add(new Leg("breach", 100, t -> {
@@ -186,23 +237,32 @@ public final class FlightCourse {
                 expect(!everWet, "and never drops into the water doing it");
             }
         }));
-        legs.add(new Leg("loop-and-tricks", 260, t -> {
+        legs.add(new Leg("loop-and-tricks", 300, t -> {
             if (t == 0) { teleport(24, -10, -100, 0, 0); third(); cameraFrames = 0; maxCameraStep = 0; }
             if (t == 6) mc().options.keyUp.setDown(true);
+            if (t == 18) sequence("loop-and-tricks", 20, 230, 3);
             if (t >= 20 && t < 92) {
                 player().turn(0, 5 / 0.15);
                 String clip = Aerobatics.loopClip(player());
                 if (clip != null && t % 12 == 0) shot("09-" + clip);
             }
-            if (t == 110) click(FlightClient.TRICK);
+            // tricks: hold the trick modifier (Alt) and tap a direction
+            if (t == 110) trick(mc().options.keyUp);
             if (t == 130) shot("10-front-flip");
-            if (t == 160) { mc().options.keyLeft.setDown(true); click(FlightClient.TRICK); }
-            if (t == 163) mc().options.keyLeft.setDown(false);
+            if (t == 160) trick(mc().options.keyLeft);
             if (t == 178) shot("11-barrel-roll");
-            if (t == 205) { mc().options.keyDown.setDown(true); click(FlightClient.TRICK); }
-            if (t == 208) mc().options.keyDown.setDown(false);
+            if (t == 205) trick(mc().options.keyDown);
             if (t == 220) shot("12-backflip");
-            if (t == 259) {
+            // the server allows one trick per 38 ticks
+            if (t == 250) trick(mc().options.keyRight);
+            if (t == 266) shot("12a-barrel-roll-right");
+            if (t == 113 || t == 163 || t == 208 || t == 253) FlightClient.TRICK.setDown(false);
+            if (t == 298) {
+                for (String clip : List.of("front_tuck", "roll_left", "back_layout", "roll_right")) {
+                    expect(CLIPS.contains(clip), "the trick modifier with a direction tap plays " + clip);
+                }
+            }
+            if (t == 299) {
                 release();
                 expect(cameraFrames > 100 && maxCameraStep < 18, "chase camera never jumps through loops and tricks, biggest step "
                         + fmt(maxCameraStep) + " deg over " + cameraFrames + " frames");
@@ -225,20 +285,157 @@ public final class FlightCourse {
             if (t == 69) {
                 release();
                 expect(player().getZ() > TUNNEL_Z1 + 1, "the compact box flies through the 1x1 tunnel, z=" + fmt(player().getZ()));
+                expect(CLIPS.contains("afterimage_squeeze"), "the bore plays the squeeze silhouette");
             }
         }));
+        addVarietyLegs();
         for (int i = 0; i < PADS.length; i++) legs.add(landingLeg(i));
         legs.add(new Leg("cleanup", 60, t -> {
             if (t == 58) {
                 System.out.println("COURSE_CLIPS " + CLIPS);
-                for (String clip : java.util.List.of("afterimage_skim_entry", "afterimage_skim", "afterimage_skim_fast",
-                        "afterimage_skim_carve_right", "afterimage_skim_pullup", "water_dive", "water_breach")) {
-                    expect(CLIPS.contains(clip), "the water clip " + clip + " plays in real flight");
+                double[] abs = reach.stream().mapToDouble(Math::abs).sorted().toArray();
+                double median = abs.length == 0 ? Double.NaN : abs[abs.length / 2];
+                double p90 = abs.length == 0 ? Double.NaN : abs[(int) (abs.length * 0.9)];
+                expect(abs.length >= 10 && median < 0.12, "the trailing hand's IK keeps the palm at the water: median |height| "
+                        + fmt(median) + ", p90 " + fmt(p90) + " blocks over " + abs.length + " ticks");
+                for (String clip : REQUIRED) {
+                    expect(CLIPS.contains(clip), clip + " plays in real flight" + (REQUESTED.contains(clip) ? "" : " (never requested)"));
                 }
             }
             if (t == 59) {
                 long shards = mc().level.getEntitiesOfClass(Display.BlockDisplay.class, player().getBoundingBox().inflate(128)).size();
                 expect(shards == 0, "every landing fragment is gone, " + shards + " left");
+            }
+        }));
+    }
+
+    /** Open grassland well away from the ocean, the tunnel and the pads. */
+    private static final int FIELD_X = -140;
+
+    /** Legs for the silhouettes that answer how and where the hero moves, each checked as it plays. */
+    private void addVarietyLegs() {
+        legs.add(new Leg("hover-moves", 150, t -> {
+            if (t == 0) { release(); teleport(FIELD_X, GROUND + 14, -120, 0, 0); third(); }
+            if (t == 6) teleport(FIELD_X, GROUND + 14, -120, 0, 0);
+            if (t >= 12 && t < 40) mc().options.keyJump.setDown(true);
+            if (t == 30) shot("15-hover-rise");
+            if (t == 40) mc().options.keyJump.setDown(false);
+            if (t >= 48 && t < 76) mc().options.keyShift.setDown(true);
+            if (t == 66) shot("16-hover-sink");
+            if (t == 76) mc().options.keyShift.setDown(false);
+            if (t >= 84 && t < 108) mc().options.keyLeft.setDown(true);
+            if (t == 100) shot("17-strafe-left");
+            if (t == 108) mc().options.keyLeft.setDown(false);
+            if (t >= 116 && t < 140) mc().options.keyRight.setDown(true);
+            if (t == 140) mc().options.keyRight.setDown(false);
+            if (t == 149) {
+                for (String clip : List.of("afterimage_hover_rise", "afterimage_hover_sink", "afterimage_strafe_left", "afterimage_strafe_right")) {
+                    expect(CLIPS.contains(clip), "rising, sinking and sliding on the spot play " + clip);
+                }
+            }
+        }));
+        legs.add(new Leg("backward-moves", 110, t -> {
+            if (t == 0) { release(); teleport(FIELD_X, GROUND + 20, -60, 0, 0); third(); }
+            if (t == 6) teleport(FIELD_X, GROUND + 20, -60, 0, 0);
+            if (t == 10) mc().options.keyDown.setDown(true);
+            if (t == 40) setLook(0, 80);
+            if (t == 60) shot("18-backflight-climb");
+            if (t == 72) { setLook(0, 0); mc().options.keyShift.setDown(true); }
+            if (t == 95) shot("19-backflight-sink");
+            if (t == 109) {
+                release();
+                expect(CLIPS.contains("afterimage_backflight_climb"), "looking down in backward flight climbs backward in its own pose");
+                expect(CLIPS.contains("afterimage_backflight_sink"), "sinking in backward flight has its own pose");
+            }
+        }));
+        legs.add(new Leg("land-moves", 175, t -> {
+            if (t == 0) { release(); teleport(FIELD_X - 40, GROUND + 1.1, -260, 0, 0); third(); }
+            if (t == 6) teleport(FIELD_X - 40, GROUND + 1.1, -260, 0, 0);
+            if (t == 10) hold(true, true);
+            if (t == 34) shot("20-low-pass");
+            if (t == 44) setLook(0, -80);
+            if (t == 62) shot("21-climb-steep");
+            if (t == 72) setLook(0, 80);
+            if (t == 80) shot("22-dive-steep");
+            if (t == 84) setLook(0, 0);
+            if (t >= 96 && t < 128) turn(9, 0);
+            if (t == 112) shot("23-carve-hard-right");
+            if (t >= 134 && t < 166) turn(-9, 0);
+            if (t == 174) {
+                release();
+                for (String clip : List.of("afterimage_low_pass", "afterimage_climb_steep", "afterimage_dive_steep",
+                        "afterimage_carve_hard_right", "afterimage_carve_hard_left")) {
+                    expect(CLIPS.contains(clip), "low passes, vertical climbs and dives and hard carves play " + clip);
+                }
+            }
+        }));
+        legs.add(new Leg("air-boost", 110, t -> {
+            if (t == 0) { release(); teleport(FIELD_X - 80, GROUND + 50, -260, 0, 0); third(); }
+            if (t == 6) teleport(FIELD_X - 80, GROUND + 50, -260, 0, 0);
+            if (t == 10) hold(true, false);
+            if (t == 20) click(FlightClient.BOOM);
+            if (t == 34) shot("24-air-boost");
+            // a left-handed player leads with the other side: the same boost, mirrored
+            if (t == 50) leftHanded(true);
+            if (t == 80) shot("25-air-boost-left-handed");
+            if (t == 92) mc().options.keyDown.setDown(true);
+            if (t == 96) mc().options.keyDown.setDown(false);
+            if (t == 109) {
+                release();
+                expect(CLIPS.contains("afterimage_boost"), "a held boost plays its own silhouette");
+                expect(CLIPS.contains("afterimage_boost_mirror"), "a left-handed hero boosts in the mirrored silhouette");
+            }
+        }));
+        legs.add(new Leg("left-handed", 200, t -> {
+            if (t == 0) { release(); leftHanded(true); teleport(24, SEA + 3, -240, 0, 15); third(); resetSkim(); }
+            if (t == 6) { teleport(24, SEA + 3, -240, 0, 15); hold(true, false); }
+            if (t > 6 && t < 88) sampleSkim();
+            if (t == 40) shot("26-skim-left-handed");
+            if (t == 52) click(FlightClient.BOOM);
+            if (t == 84) { mc().options.keyDown.setDown(true); }
+            if (t == 87) { mc().options.keyDown.setDown(false); }
+            if (t == 90) teleport(FIELD_X - 40, GROUND + 1.1, -260, 0, 0);
+            if (t == 96) { teleport(FIELD_X - 40, GROUND + 1.1, -260, 0, 0); hold(true, true); }
+            if (t == 120) setLook(0, -50);
+            if (t == 150) setLook(0, 40);
+            if (t == 178) setLook(0, 0);
+            if (t == 190) release();
+            if (t == 199) {
+                leftHanded(false);
+                expect(!everWet, "the left-handed skim stays on the water, lowest gap " + fmt(minGap));
+                for (String clip : List.of("afterimage_skim_mirror", "afterimage_skim_fast_mirror", "afterimage_low_pass_mirror",
+                        "afterimage_climb_mirror", "afterimage_dive_mirror")) {
+                    expect(CLIPS.contains(clip), "a left-handed hero flies the mirrored " + clip);
+                }
+            }
+        }));
+        legs.add(new Leg("run-out", 120, t -> {
+            if (t == 0) { release(); teleport(FIELD_X, GROUND + 2.5, 40, 0, 10); third(); flag = false; landedAt = -1; }
+            if (t == 6) { teleport(FIELD_X, GROUND + 2.5, 40, 0, 10); hold(true, false); }
+            if (!flag && t > 8 && player().onGround()) { flag = true; landedAt = t; release(); }
+            if (flag && t == landedAt + 4) shot("27-touchdown-run");
+            // and straight back up with forward held: the power is still on, so a double jump lifts off (H would switch it off)
+            if (flag && t == landedAt + 30) mc().options.keyUp.setDown(true);
+            if (flag && t == landedAt + 31) mc().options.keyJump.setDown(true);
+            if (flag && t == landedAt + 32) mc().options.keyJump.setDown(false);
+            if (flag && t == landedAt + 34) mc().options.keyJump.setDown(true);
+            if (flag && t == landedAt + 36) shot("28-launch-stride");
+            if (flag && t == landedAt + 50) release();
+            if (t == 119) {
+                expect(flag, "a shallow approach at cruise touches down");
+                expect(CLIPS.contains("touchdown_run"), "a fast, soft touchdown runs itself out");
+                expect(CLIPS.contains("launch_stride"), "taking off with forward held strides into the launch");
+            }
+        }));
+        legs.add(new Leg("soft-landing", 90, t -> {
+            if (t == 0) { release(); teleport(FIELD_X, GROUND + 3, 80, 0, 0); third(); flag = false; }
+            if (t == 6) teleport(FIELD_X, GROUND + 3, 80, 0, 0);
+            if (t == 10) mc().options.keyShift.setDown(true);
+            if (!flag && t > 10 && player().onGround()) { flag = true; release(); }
+            if (t == 89) {
+                release();
+                expect(flag, "sinking straight down sets the hero on the ground");
+                expect(CLIPS.contains("touchdown_step"), "a slow touchdown steps down");
             }
         }));
     }
@@ -266,6 +463,7 @@ public final class FlightCourse {
         return new Leg("landing-" + block, 110, t -> {
             Minecraft mc = mc();
             if (t == 0) { release(); teleport(PAD_X + 2.5, GROUND + 26, pad * 12 + 2.5, 0, 89); third(); flag = false; landedAt = -1; }
+            if (pad == 0 && t == 14) sequence("landing-stone", 16, 70, 2);
             if ((t == 6 || t == 14) && !player().getAbilities().flying && player().getY() > GROUND + 10) click(FlightClient.TOGGLE);
             if (t == 22) hold(true, true);
             if (!flag && player().onGround()) {
@@ -364,19 +562,30 @@ public final class FlightCourse {
             age = 0;
             wait = 0;
             if (leg >= legs.size()) { finish(null); return; }
+            sequence = null;
             System.out.println("COURSE_LEG " + legs.get(leg).name());
         }
         if (leg > 0 && age == 3 && !legs.get(leg).name().startsWith("breach") && !legs.get(leg).name().startsWith("landing")
                 && !p.getAbilities().flying && !p.isInWater()) {
             click(FlightClient.TOGGLE);
         }
+        currentLeg = legName();
+        currentAge = age;
+        double palm = com.axther.heros.core.client.flight.avatar.HandReach.palmHeight();
+        if (!Double.isNaN(palm)) reach.add(palm);
         legs.get(leg).step().accept(age);
+        if (sequence != null && age >= seqFrom && age <= seqTo && (age - seqFrom) % seqEvery == 0) {
+            shot("seq/" + sequence + "-" + String.format("%03d", (age - seqFrom) / seqEvery));
+        }
+        if (sequence != null && age > seqTo) sequence = null;
         age++;
     }
 
     private void frame(RenderFrameEvent.Post e) {
         long now = System.nanoTime();
-        if (lastFrame != 0 && leg >= 0 && leg < legs.size()) {
+        if (skipFrame) {
+            skipFrame = false;
+        } else if (lastFrame != 0 && leg >= 0 && leg < legs.size()) {
             frames.computeIfAbsent(legName(), k -> new ArrayList<>()).add(now - lastFrame);
         }
         lastFrame = now;
@@ -417,6 +626,28 @@ public final class FlightCourse {
         everWet = false;
     }
 
+    private void sequence(String name, int from, int to, int every) {
+        sequence = name;
+        seqFrom = from;
+        seqTo = to;
+        seqEvery = every;
+    }
+
+    private void leftHanded(boolean left) {
+        mc().options.mainHand().set(left ? net.minecraft.world.entity.HumanoidArm.LEFT : net.minecraft.world.entity.HumanoidArm.RIGHT);
+        mc().options.broadcastOptions();
+    }
+
+    private void turn(float yawDegrees, float pitchDegrees) {
+        player().turn(yawDegrees / 0.15, pitchDegrees / 0.15);
+    }
+
+    /** Holds the trick modifier and taps a direction (the leg releases the modifier a few ticks later). */
+    private void trick(KeyMapping direction) {
+        FlightClient.TRICK.setDown(true);
+        click(direction);
+    }
+
     private void hold(boolean forward, boolean sprint) {
         mc().options.keyUp.setDown(forward);
         mc().options.keySprint.setDown(sprint);
@@ -449,7 +680,12 @@ public final class FlightCourse {
 
     private void shot(String name) {
         Minecraft mc = mc();
+        try {
+            Files.createDirectories(mc.gameDirectory.toPath().resolve("screenshots/seq"));
+        } catch (IOException ignored) {
+        }
         Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), m -> {});
+        skipFrame = true;
     }
 
     private void expect(boolean ok, String note) {
@@ -463,7 +699,7 @@ public final class FlightCourse {
         if (error != null) failures.add(error);
         List<String> report = new ArrayList<>(lines);
         report.add("");
-        report.add("Frame times per leg (ms): frames avg p50 p95 p99 max, fps");
+        report.add("Frame times per leg (ms): frames avg p50 p95 p99 max, fps (the frame after each screenshot is left out)");
         for (var e : frames.entrySet()) {
             long[] ns = e.getValue().stream().mapToLong(Long::longValue).sorted().toArray();
             if (ns.length < 5) continue;
@@ -480,6 +716,15 @@ public final class FlightCourse {
         try {
             Files.write(mc().gameDirectory.toPath().resolve("course-report.txt"), report);
             Files.write(mc().gameDirectory.toPath().resolve("course-clips.txt"), List.copyOf(CLIPS));
+            List<String> byLeg = new ArrayList<>();
+            CLIPS_BY_LEG.forEach((name, clips) -> byLeg.add(name + ": " + String.join(" ", clips)));
+            byLeg.add("");
+            byLeg.add("requested but never played: " + REQUESTED.stream().filter(c -> !CLIPS.contains(c)).toList());
+            Files.write(mc().gameDirectory.toPath().resolve("course-clips-by-leg.txt"), byLeg);
+            List<String> sounds = new ArrayList<>();
+            sounds.add("# Sounds the game asked to play (leg, tick, id, requested volume, pitch). The run is muted.");
+            sounds.addAll(SOUNDS);
+            Files.write(mc().gameDirectory.toPath().resolve("course-sounds.txt"), sounds);
         } catch (IOException ignored) {
         }
         leg = Integer.MAX_VALUE / 2;

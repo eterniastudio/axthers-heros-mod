@@ -48,3 +48,4 @@ testing/*/run/
 testing/*/build/
 testing/*/.gradle/
 testing/*/*.log
+__pycache__/

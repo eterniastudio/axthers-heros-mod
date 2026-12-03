@@ -72,7 +72,8 @@ public final class FlightAvatarRenderer extends DynamicGeoEntityRenderer<FlightA
     private static final ResourceLocation FALLBACK_SKIN = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
     private static final Color SPIRIT_TINT = Color.ofRGBA(188, 214, 244, 132);
 
-    static final String[] ACTIONS = {"takeoff", "land", "land_hard", "launch_stride", "touchdown_step", "landing_skid", "landing_crater", "brake"};
+    static final String[] ACTIONS = {"takeoff", "land", "land_hard", "launch_stride", "touchdown_step", "landing_skid", "landing_crater", "brake",
+            "water_dive", "water_breach", "reverse_turn", "touchdown_run", "takeoff_vertical"};
     static final String[] GESTURES = {"cast", "swing", "flinch", "release"};
     /** One-shot sustained clips: played once and held on their last frame. */
     private static final Set<String> HELD = Set.of("afterimage_pullout");
@@ -191,6 +192,10 @@ public final class FlightAvatarRenderer extends DynamicGeoEntityRenderer<FlightA
             if (hero && s != null) {
                 bankLayer(s, pose, time, playing);
                 machShiver(pose, time, e.playerId);
+                String[] parts = playing.split("\\|", -1);
+                boolean beat = parts.length > 1 && !(parts[1].isEmpty() && parts[2].isEmpty());
+                boolean trail = logical(parts[0]).equals("afterimage_skim_trail") && !beat;
+                HandReach.apply(this, s, p, pose, Mth.rotLerp(pt, e.yBodyRotO, e.yBodyRot), pt, time, trail, parts[0].endsWith("_mirror"));
             }
             head(e, p, pose, pt, hero);
             FlightAvatars.Cape cape = FlightAvatars.cape(p);
@@ -296,7 +301,8 @@ public final class FlightAvatarRenderer extends DynamicGeoEntityRenderer<FlightA
 
     /** Travel clips the bank layer leans (logical names). */
     private static final Set<String> BANK_LAYER_CLIPS = Set.of("anime_rush", "afterimage_drive", "afterimage_drift",
-            "afterimage_mach", "afterimage_skim", "afterimage_climb", "afterimage_dive");
+            "afterimage_mach", "afterimage_skim", "afterimage_climb", "afterimage_dive", "afterimage_boost", "afterimage_low_pass",
+            "afterimage_skim_fast");
     /** Bank (degrees) at which the layer is fully on, and its share of the carve pose then. */
     private static final float BANK_LAYER_FULL = 30f, BANK_LAYER_SHARE = 0.55f;
     /**

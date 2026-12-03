@@ -8,11 +8,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Records every one-shot beat clip (takeoff, landings, water entry and exit) the avatar triggers during play. */
+/** Records every one-shot beat the avatar asked for (takeoff, landings, water entry and exit), played or not. */
 @Mixin(value = FlightAvatars.class, remap = false)
 abstract class BeatObserver {
     @Inject(method = "beatClip", at = @At("RETURN"))
     private static void beat(FlightPayloads.EventKind ev, Player p, boolean hero, CallbackInfoReturnable<String> result) {
-        check.FlightCourse.CLIPS.add(result.getReturnValue());
+        check.FlightCourse.REQUESTED.add(result.getReturnValue());
     }
 }

@@ -1,8 +1,8 @@
 {
   "axthers_heros.flight.coach.boom": "Sonic boost",
-  "axthers_heros.flight.coach.trick": "Flip, or hold sideways to roll",
+  "axthers_heros.flight.coach.trick": "Flip forward or back, roll left or right",
   "key.axthers_heros.flight.boom": "Sonic boost",
-  "key.axthers_heros.flight.trick": "Air trick (direction + press)",
+  "key.axthers_heros.flight.trick": "Air trick (hold, then tap a direction)",
   "axthers_heros.flight.coach.forward": "Fly where you look",
   "axthers_heros.flight.coach.look": "Look to steer",
   "axthers_heros.flight.coach.mouse": "Mouse",
@@ -99,5 +99,6 @@
   "axthers_heros.flight.config.skim_clearance": "Skim clearance",
   "axthers_heros.flight.config.dive_angle": "Dive angle",
   "axthers_heros.flight.config.dive_exit_angle": "Dive exit angle",
-  "axthers_heros.flight.config.dive_intent_ticks": "Dive intent ticks"
+  "axthers_heros.flight.config.dive_intent_ticks": "Dive intent ticks",
+  "axthers_heros.flight.coach.trick_keys": "%s + %s%s%s%s"
 }
