@@ -169,6 +169,8 @@ public final class FlightManager implements FlightService {
         /** Last tick the flier was clear of the water (or over none): only a move in from dry air is checked. */
         boolean wasDry = true;
         @Nullable Vec3 lastDry;
+        /** Game time {@link #lastDry} was recorded: only last tick's dry position is ever returned to. */
+        long lastDryAt = Long.MIN_VALUE;
         int waterPutBacks;
 
         /** Moves into the water refused for lack of a dive. */
@@ -204,6 +206,7 @@ public final class FlightManager implements FlightService {
         void forgetWater() {
             wasDry = true;
             lastDry = null;
+            lastDryAt = Long.MIN_VALUE;
         }
     }
 
@@ -553,6 +556,7 @@ public final class FlightManager implements FlightService {
         double elapsed = elapsedTicks(t);
 
         if (NONE.equals(t.source)) {
+            t.forgetWater();
             publish(p, NONE, false, data(p).style, false, 0, t.fading);
             t.wasAirborne = false;
             t.fairPos = p.position();
@@ -877,12 +881,14 @@ public final class FlightManager implements FlightService {
         double surface = WaterSkim.surfaceAlong(p.level(), box, Vec3.ZERO);
         double depth = Double.isNaN(surface) ? -1 : surface - box.minY;
         boolean dry = depth < WATER_TOLERANCE;
-        // lastDry is never stale: every teleport, server move, landing or unchecked tick clears it (forgetWater), and
-        // this runs only after the speed check accepted the move, so the put-back is at most that accepted move away
-        boolean fair = dry || open || !t.wasDry || t.lastDry == null;
+        // Only the dry position from the previous tick is ever returned to, so a put-back undoes exactly the one move
+        // the speed check just accepted. Teleports, server moves, landings and unchecked ticks clear it (forgetWater).
+        boolean fresh = t.lastDry != null && t.lastDryAt == now - 1;
+        boolean fair = dry || open || !t.wasDry || !fresh;
         if (fair) {
             t.wasDry = dry;
             t.lastDry = dry ? p.position() : null;
+            t.lastDryAt = dry ? now : Long.MIN_VALUE;
             return true;
         }
         t.waterPutBacks++;
