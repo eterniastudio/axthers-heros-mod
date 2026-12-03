@@ -1,0 +1,359 @@
+{
+  "core.flight.wind": {
+    "subtitle": "subtitles.axthers_heros.core.flight.wind",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/wind_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/wind_2",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.dive": {
+    "subtitle": "subtitles.axthers_heros.core.flight.dive",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/dive_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/dive_2",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.hum_sorcery": {
+    "subtitle": "subtitles.axthers_heros.core.flight.hum_sorcery",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/hum_sorcery_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/hum_sorcery_2",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.hum_levitation": {
+    "subtitle": "subtitles.axthers_heros.core.flight.hum_levitation",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/hum_levitation_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/hum_levitation_2",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.breath_lich": {
+    "subtitle": "subtitles.axthers_heros.core.flight.breath_lich",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/breath_lich_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/breath_lich_2",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.takeoff": {
+    "subtitle": "subtitles.axthers_heros.core.flight.takeoff",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/takeoff_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/takeoff_2",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/takeoff_3",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.land": {
+    "subtitle": "subtitles.axthers_heros.core.flight.land",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/land_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/land_2",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/land_3",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.land_hard": {
+    "subtitle": "subtitles.axthers_heros.core.flight.land_hard",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/land_hard_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/land_hard_2",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/land_hard_3",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.surge": {
+    "subtitle": "subtitles.axthers_heros.core.flight.surge",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/surge_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/surge_2",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/surge_3",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.burst": {
+    "subtitle": "subtitles.axthers_heros.core.flight.burst",
+    "sounds": [
+      {"name": "minecraft:entity.warden.sonic_boom", "type": "event"}
+    ]
+  },
+  "core.flight.crash": {
+    "subtitle": "subtitles.axthers_heros.core.flight.crash",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/crash_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/crash_2",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/crash_3",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.flap": {
+    "subtitle": "subtitles.axthers_heros.core.flight.flap",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/flap_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/flap_2",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/flap_3",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/flap_4",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.feather": {
+    "subtitle": "subtitles.axthers_heros.core.flight.feather",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/feather_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/feather_2",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/feather_3",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/feather_4",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.style": {
+    "subtitle": "subtitles.axthers_heros.core.flight.style",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/style_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/style_2",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.fade": {
+    "subtitle": "subtitles.axthers_heros.core.flight.fade",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/fade_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/fade_2",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/fade_3",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.squeak": {
+    "subtitle": "subtitles.axthers_heros.core.flight.squeak",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/squeak_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/squeak_2",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/squeak_3",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.settle": {
+    "subtitle": "subtitles.axthers_heros.core.flight.settle",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/settle_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/settle_2",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/settle_3",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.release": {
+    "subtitle": "subtitles.axthers_heros.core.flight.release",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/release_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/release_2",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/release_3",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.warn": {
+    "subtitle": "subtitles.axthers_heros.core.flight.warn",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/warn_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/warn_2",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.pass_by": {
+    "subtitle": "subtitles.axthers_heros.core.flight.pass_by",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/pass_by_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/pass_by_2",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.hero_launch": {
+    "subtitle": "subtitles.axthers_heros.core.flight.hero_launch",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/hero/launch_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/hero/launch_2",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.hero_touch": {
+    "subtitle": "subtitles.axthers_heros.core.flight.hero_touch",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/hero/touch_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/hero/touch_2",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.hero_brace": {
+    "subtitle": "subtitles.axthers_heros.core.flight.hero_brace",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/hero/brace_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/hero/brace_2",
+        "stream": false
+      }
+    ]
+  },
+  "core.flight.hero_nova": {
+    "subtitle": "subtitles.axthers_heros.core.flight.hero_nova",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/flight/hero/nova_1",
+        "stream": false
+      },
+      {
+        "name": "axthers_heros:core/flight/hero/nova_2",
+        "stream": false
+      }
+    ]
+  }
+}

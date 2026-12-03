@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.axther.heros.core.client.flight.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "TakeoffMixin", "FlightLookMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

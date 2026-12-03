@@ -1,0 +1,13 @@
+{
+  "climb": 0.24,
+  "sink": 0.3,
+  "strafe": 0.8,
+  "accel": 0.09,
+  "brake": 0.14,
+  "coast": 0.1,
+  "turn": 9,
+  "bank_max": 18,
+  "bank_gain": 0.45,
+  "weight": 0.2,
+  "lean_max": 22
+}

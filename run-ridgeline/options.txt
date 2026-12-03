@@ -1,0 +1,5 @@
+version:3955
+onboardAccessibility:false
+tutorialStep:none
+renderDistance:10
+simulationDistance:6

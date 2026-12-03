@@ -1,0 +1,109 @@
+[01Dec2026 23:59:09.330] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgeclientdev, --version, 21.1.219, --assetIndex, 17, --assetsDir, C:\\Users\\kevin\\.gradle\\caches\\neoformruntime\\assets, --gameDir, ., --fml.fmlVersion, 4.0.42, --fml.mcVersion, 1.21.1, --fml.neoForgeVersion, 21.1.219, --fml.neoFormVersion, 20240808.144430, --quickPlaySingleplayer, Flight course, --width, 1280, --height, 720]
+[01Dec2026 23:59:09.334] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: JVM identified as Eclipse Adoptium OpenJDK 64-Bit Server VM 21.0.7+6-LTS
+[01Dec2026 23:59:09.335] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: ModLauncher 11.0.5+main.901c6ea8 starting: java version 21.0.7 by Eclipse Adoptium; OS Windows 11 arch amd64 version 10.0
+[01Dec2026 23:59:09.411] [main/INFO] [net.neoforged.fml.loading.ImmediateWindowHandler/]: Loading ImmediateWindowProvider fmlearlywindow
+[01Dec2026 23:59:09.507] [main/INFO] [EARLYDISPLAY/]: Trying GL version 4.6
+[01Dec2026 23:59:09.653] [main/INFO] [EARLYDISPLAY/]: Requested GL version 4.6 got version 4.6
+[01Dec2026 23:59:09.717] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/C:/Users/kevin/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.15.2+mixin.0.8.7/2af2f021d8e02a0220dc27a7a72b4666d66d44ca/sponge-mixin-0.15.2+mixin.0.8.7.jar%23138!/ Service=ModLauncher Env=CLIENT
+[01Dec2026 23:59:09.914] [pool-2-thread-1/INFO] [EARLYDISPLAY/]: GL info: NVIDIA GeForce RTX 4070 SUPER/PCIe/SSE2 GL version 4.6.0 NVIDIA 610.88, NVIDIA Corporation
+[01Dec2026 23:59:10.073] [main/INFO] [net.neoforged.fml.loading.moddiscovery.locators.JarInJarDependencyLocator/]: Found 4 dependencies adding them to mods collection
+[01Dec2026 23:59:10.075] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/]: 
+     Mod List:
+		Name Version (Mod Id)
+
+		Axther's Heros Mod 0.4.2+1.21.1 (axthers_heros)
+		GeckoLib 4 4.9.6 (geckolib)
+		Minecraft 1.21.1 (minecraft)
+		NeoForge 21.1.219 (neoforge)
+		Veil 4.5.2 (veil)
+[01Dec2026 23:59:10.683] [main/INFO] [mixin/]: Compatibility level set to JAVA_21
+[01Dec2026 23:59:10.699] [main/INFO] [cpw.mods.modlauncher.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeclientdev' with arguments [--version, 21.1.219, --gameDir, ., --assetsDir, C:\Users\kevin\.gradle\caches\neoformruntime\assets, --assetIndex, 17, --quickPlaySingleplayer, Flight course, --width, 1280, --height, 720]
+[01Dec2026 23:59:10.814] [main/WARN] [mixin/]: Reference map 'geckolib.refmap.json' for geckolib.mixins.json could not be read. If this is a development environment you can ignore this message
+[01Dec2026 23:59:11.190] [main/WARN] [mixin/]: Error loading class: net/irisshaders/iris/pipeline/PipelineManager (java.lang.ClassNotFoundException: net.irisshaders.iris.pipeline.PipelineManager)
+[01Dec2026 23:59:11.191] [main/WARN] [mixin/]: @Mixin target net.irisshaders.iris.pipeline.PipelineManager was not found veil.neoforge.mixins.json:client.perspective.iris.PipelineManagerMixin from mod veil
+[01Dec2026 23:59:11.266] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.0).
+[01Dec2026 23:59:13.764] [Datafixer Bootstrap/INFO] [com.mojang.datafixers.DataFixerBuilder/]: 229 Datafixer optimizations took 614 milliseconds
+[01Dec2026 23:59:21.372] [main/WARN] [net.minecraft.commands.Commands/]: Ambiguity between arguments [teleport, location] and [teleport, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[01Dec2026 23:59:21.372] [main/WARN] [net.minecraft.commands.Commands/]: Ambiguity between arguments [teleport, location] and [teleport, targets] with inputs: [0.1 -0.5 .9, 0 0 0]
+[01Dec2026 23:59:21.379] [main/WARN] [net.minecraft.commands.Commands/]: Ambiguity between arguments [teleport, destination] and [teleport, targets] with inputs: [Player, 0123, @e, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[01Dec2026 23:59:21.380] [main/WARN] [net.minecraft.commands.Commands/]: Ambiguity between arguments [teleport, targets] and [teleport, destination] with inputs: [Player, 0123, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[01Dec2026 23:59:21.381] [main/WARN] [net.minecraft.commands.Commands/]: Ambiguity between arguments [teleport, targets, location] and [teleport, targets, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[01Dec2026 23:59:21.684] [Render thread/WARN] [net.minecraft.server.packs.VanillaPackResourcesBuilder/]: Assets URL 'union:/D:/Desktop/Axther's%20Heros%20Mod/build/aero-dev/moddev/artifacts/neoforge-21.1.219.jar%23189!/assets/.mcassetsroot' uses unexpected schema
+[01Dec2026 23:59:21.684] [Render thread/WARN] [net.minecraft.server.packs.VanillaPackResourcesBuilder/]: Assets URL 'union:/D:/Desktop/Axther's%20Heros%20Mod/build/aero-dev/moddev/artifacts/neoforge-21.1.219.jar%23189!/data/.mcassetsroot' uses unexpected schema
+[01Dec2026 23:59:21.770] [Render thread/INFO] [com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService/]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[01Dec2026 23:59:21.783] [Render thread/INFO] [net.minecraft.client.Minecraft/]: Setting user: Dev
+[01Dec2026 23:59:21.853] [Render thread/INFO] [net.minecraft.client.Minecraft/]: Backend library: LWJGL version 3.3.3+5
+[01Dec2026 23:59:22.328] [modloading-worker-0/INFO] [Veil/]: Veil is initializing.
+[01Dec2026 23:59:22.435] [modloading-worker-0/INFO] [net.neoforged.neoforge.common.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 21.1.219, for MC 1.21.1
+[01Dec2026 23:59:23.631] [Render thread/INFO] [Veil/]: GL Debug supported
+[01Dec2026 23:59:23.923] [Render thread/INFO] [net.neoforged.neoforge.gametest.GameTestHooks/]: Enabled Gametest Namespaces: []
+[01Dec2026 23:59:24.240] [Render thread/INFO] [net.minecraft.server.packs.resources.ReloadableResourceManager/]: Reloading ResourceManager: vanilla, mod_resources, mod/veil, mod/geckolib, mod/axthers_heros, mod/neoforge
+[01Dec2026 23:59:24.550] [Worker-Main-9/INFO] [net.minecraft.client.gui.font.providers.UnihexProvider/]: Found unifont_all_no_pua-15.1.05.hex, loading
+[01Dec2026 23:59:24.553] [Worker-Main-1/INFO] [net.minecraft.client.gui.font.providers.UnihexProvider/]: Found unifont_jp_patch-15.1.05.hex, loading
+[01Dec2026 23:59:26.247] [Render thread/INFO] [Veil/]: Loaded 0 shader redirects, 0 replacements
+[01Dec2026 23:59:26.603] [Render thread/INFO] [Veil/]: Loaded 24 shaders from: pinwheel/shaders/program
+[01Dec2026 23:59:26.885] [Render thread/WARN] [net.minecraft.client.sounds.SoundEngine/]: Missing sound for event: minecraft:item.goat_horn.play
+[01Dec2026 23:59:26.886] [Render thread/WARN] [net.minecraft.client.sounds.SoundEngine/]: Missing sound for event: minecraft:entity.goat.screaming.horn_break
+[01Dec2026 23:59:26.991] [Render thread/INFO] [com.mojang.blaze3d.audio.Library/]: OpenAL initialized on device OpenAL Soft on MON L/R (Volt 2 Max)
+[01Dec2026 23:59:26.992] [Render thread/INFO] [net.minecraft.client.sounds.SoundEngine/SOUNDS]: Sound engine started
+[01Dec2026 23:59:27.053] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 1024x512x4 minecraft:textures/atlas/blocks.png-atlas
+[01Dec2026 23:59:27.058] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 256x256x4 minecraft:textures/atlas/signs.png-atlas
+[01Dec2026 23:59:27.058] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 512x512x4 minecraft:textures/atlas/shield_patterns.png-atlas
+[01Dec2026 23:59:27.059] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 512x512x4 minecraft:textures/atlas/banner_patterns.png-atlas
+[01Dec2026 23:59:27.059] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 1024x1024x4 minecraft:textures/atlas/armor_trims.png-atlas
+[01Dec2026 23:59:27.061] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 256x256x4 minecraft:textures/atlas/chest.png-atlas
+[01Dec2026 23:59:27.061] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 128x64x4 minecraft:textures/atlas/decorated_pot.png-atlas
+[01Dec2026 23:59:27.061] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 512x256x4 minecraft:textures/atlas/shulker_boxes.png-atlas
+[01Dec2026 23:59:27.062] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 512x256x4 minecraft:textures/atlas/beds.png-atlas
+[01Dec2026 23:59:27.110] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[01Dec2026 23:59:27.111] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[01Dec2026 23:59:27.112] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 256x128x0 minecraft:textures/atlas/mob_effects.png-atlas
+[01Dec2026 23:59:27.112] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 64x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[01Dec2026 23:59:27.112] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 1024x512x0 minecraft:textures/atlas/gui.png-atlas
+[01Dec2026 23:59:27.134] [Render thread/WARN] [net.minecraft.client.renderer.ShaderInstance/]: Shader rendertype_entity_translucent_emissive could not find sampler named Sampler2 in the specified shader program.
+[01Dec2026 23:59:27.217] [Render thread/INFO] [Veil/]: Loaded 3 framebuffers
+[01Dec2026 23:59:27.238] [Render thread/INFO] [Veil/]: Loaded 5 post pipelines
+[01Dec2026 23:59:27.251] [Render thread/INFO] [Veil/]: Loaded 8 render types
+[01Dec2026 23:59:27.251] [Render thread/INFO] [Veil/]: Enabled bloom pipeline
+[01Dec2026 23:59:27.257] [Render thread/INFO] [Veil/]: Loaded 0 quasar particles
+[01Dec2026 23:59:27.258] [Render thread/INFO] [Veil/]: Loaded 0 templates
+[01Dec2026 23:59:27.258] [Render thread/INFO] [Veil/]: Loaded 0 modules
+[01Dec2026 23:59:27.263] [Render thread/INFO] [net.neoforged.neoforge.client.entity.animation.json.AnimationLoader/]: Loaded 0 entity animations
+[01Dec2026 23:59:27.422] [Render thread/WARN] [net.neoforged.neoforge.common.CommonHooks/WP]: The following mods have version differences that were not resolved:
+flight_check (version 1 -> MISSING)
+Things may not work well.
+[01Dec2026 23:59:27.750] [Render thread/INFO] [Veil/]: Compiled 57 vanilla shaders in 570.5 ms
+[01Dec2026 23:59:28.025] [Render thread/INFO] [net.minecraft.world.item.crafting.RecipeManager/]: Loaded 1290 recipes
+[01Dec2026 23:59:28.184] [Render thread/INFO] [net.minecraft.advancements.AdvancementTree/]: Loaded 1399 advancements
+[01Dec2026 23:59:28.186] [Render thread/INFO] [com.axther.heros.AxthersHeros/]: [flight] 8 flight profiles loaded
+[01Dec2026 23:59:28.475] [Server thread/INFO] [net.minecraft.client.server.IntegratedServer/]: Starting integrated minecraft server version 1.21.1
+[01Dec2026 23:59:28.475] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Generating keypair
+[01Dec2026 23:59:29.076] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Preparing start region for dimension minecraft:overworld
+[01Dec2026 23:59:29.248] [progressListener/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 0%
+[01Dec2026 23:59:29.366] [Server thread/INFO] [net.neoforged.neoforge.server.permission.PermissionAPI/]: Successfully initialized permission handler neoforge:default_handler
+[01Dec2026 23:59:29.381] [progressListener/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Time elapsed: 303 ms
+[01Dec2026 23:59:29.429] [Server thread/INFO] [net.minecraft.client.server.IntegratedServer/]: Changing view distance to 16, from 10
+[01Dec2026 23:59:29.429] [Server thread/INFO] [net.minecraft.client.server.IntegratedServer/]: Changing simulation distance to 32, from 0
+[01Dec2026 23:59:29.824] [Render thread/INFO] [Veil/]: Finished uploading vanilla shaders
+[01Dec2026 23:59:30.102] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: Dev[local:E:555f9f00] logged in with entity id 118 at (-383.5, 115.0, -67.5)
+[01Dec2026 23:59:30.161] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Dev joined the game
+[01Dec2026 23:59:31.280] [Render thread/INFO] [net.minecraft.advancements.AdvancementTree/]: Loaded 2 advancements
+[01Dec2026 23:59:31.580] [Render thread/INFO] [Veil/]: Multi-Bind supported, using core
+[02Dec2026 01:34:02.123] [Render thread/WARN] [net.minecraft.client.sounds.SoundEngine/SOUNDS]: Unable to play empty soundEvent: minecraft:entity.cod.ambient
+[02Dec2026 01:34:02.379] [Render thread/INFO] [net.minecraft.advancements.AdvancementTree/]: Loaded 11 advancements
+[02Dec2026 01:34:25.374] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Dev drowned
+[02Dec2026 01:34:25.389] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] Dev drowned
+[02Dec2026 09:05:30.830] [Render thread/INFO] [net.minecraft.client.Minecraft/]: Stopping!
+[02Dec2026 09:05:30.869] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: Dev lost connection: Disconnected
+[02Dec2026 09:05:30.869] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Dev left the game
+[02Dec2026 09:05:30.873] [Server thread/INFO] [net.minecraft.server.network.ServerCommonPacketListenerImpl/]: Stopping singleplayer server as player logged out
+[02Dec2026 09:05:30.919] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Stopping server
+[02Dec2026 09:05:30.920] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving players
+[02Dec2026 09:05:30.920] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving worlds
+[02Dec2026 09:05:30.933] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[Flight course]'/minecraft:overworld
+[02Dec2026 09:05:30.948] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[Flight course]'/minecraft:the_nether
+[02Dec2026 09:05:30.951] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[Flight course]'/minecraft:the_end
+[02Dec2026 09:05:30.956] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (Flight course): All chunks are saved
+[02Dec2026 09:05:30.957] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[02Dec2026 09:05:30.957] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[02Dec2026 09:05:30.957] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage: All dimensions are saved

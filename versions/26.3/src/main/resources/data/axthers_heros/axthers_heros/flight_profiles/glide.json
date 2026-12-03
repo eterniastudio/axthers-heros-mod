@@ -1,0 +1,8 @@
+{
+  "powered": false,
+  "turn": 8,
+  "bank_max": 50,
+  "bank_gain": 1.0,
+  "weight": 0.4,
+  "lean_max": 165
+}
