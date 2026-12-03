@@ -47,3 +47,4 @@ releases/
 testing/*/run/
 testing/*/build/
 testing/*/.gradle/
+testing/*/*.log
