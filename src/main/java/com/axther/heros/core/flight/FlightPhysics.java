@@ -433,6 +433,14 @@ public final class FlightPhysics {
         return (float) Math.min(p.leanMax(), Mth.lerp(f, upright, aligned));
     }
 
+    /**
+     * How hard a touchdown at velocity {@code v} hits, blocks a tick: the speed into the ground, plus a fifth of the
+     * speed along it. A fast skim onto a beach is a skid, a dive into it is an impact.
+     */
+    public static double landingImpact(Vec3 v) {
+        return Math.max(-v.y, 0) + v.horizontalDistance() * 0.2;
+    }
+
     /** Turns unit vector {@code a} toward unit vector {@code b} by at most {@code maxRad}. */
     public static Vec3 rotateToward(Vec3 a, Vec3 b, double maxRad) {
         double dot = Mth.clamp(a.dot(b), -1, 1);

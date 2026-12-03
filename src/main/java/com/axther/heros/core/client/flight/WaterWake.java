@@ -28,6 +28,10 @@ final class WaterWake {
     /** Water surface height per block column, rebuilt every tick (the sea does not move between frames). */
     private static final Map<Long, Double> HEIGHTS = new HashMap<>();
     private static final Map<Integer, Integer> SKIMMING = new HashMap<>();
+    /** Each skimmer's height over the water this tick (blocks, from the hitbox's bottom). */
+    private static final Map<Integer, Double> HEIGHT = new HashMap<>();
+    /** Whether each skimmer was low over the water last tick (1) or not (0), for the pull-up crescent. */
+    private static final Map<Integer, Integer> WAS_LOW = new HashMap<>();
     private static ClientLevel world;
 
     private WaterWake() {}
@@ -37,6 +41,8 @@ final class WaterWake {
         world = level;
         HEIGHTS.clear();
         SKIMMING.values().removeIf(last -> tick - last > 3);
+        WAS_LOW.keySet().removeIf(id -> !SKIMMING.containsKey(id));
+        HEIGHT.keySet().removeIf(id -> !SKIMMING.containsKey(id));
         while (!CRESTS.isEmpty() && tick - CRESTS.peekFirst().born >= LIFE) CRESTS.removeFirst();
     }
 
@@ -49,6 +55,7 @@ final class WaterWake {
         double height = pilot.getY() - y;
         if (!Double.isFinite(y) || height < -0.04 || height >= MAX_HEIGHT) return;
         SKIMMING.put(pilot.getId(), tick);
+        HEIGHT.put(pilot.getId(), height);
         float density = ClientFx.particleDensity();
         if (density <= 0) return;
         float pressure = (float) ((1 - Math.max(0, height) / MAX_HEIGHT) * Math.min(1, speed / 1.35));
@@ -70,6 +77,23 @@ final class WaterWake {
                         side * fz * 0.25, 0.12 + level.random.nextDouble() * 0.15, -side * fx * 0.25);
             }
         }
+        // the low hand: a thin line of spray drawn off the water on the pilot's right, under the trailing arm
+        if (height < 0.7 && speed > 0.6 && level.random.nextFloat() < density) {
+            double hx = pilot.getX() - fz * 0.45 - fx * 0.2, hz = pilot.getZ() + fx * 0.45 - fz * 0.2;
+            level.addParticle(ParticleTypes.SPLASH, hx, y + 0.04, hz, -fx * 0.05, 0.08 + 0.1 * pressure, -fz * 0.05);
+        }
+        // pulling up hard off the water leaves a crescent of spray where the skim broke away
+        Integer was = WAS_LOW.get(pilot.getId());
+        boolean low = height < 0.9;
+        if (was != null && was == 1 && !low && pilot.getY() - pilot.yo > 0.25 && speed > 0.8) {
+            for (int i = 0, n = Math.round(22 * density); i < n; i++) {
+                double a = Math.PI * (i / (double) Math.max(1, n - 1) - 0.5);
+                double cx = Math.cos(a) * -fx - Math.sin(a) * fz, cz = Math.cos(a) * -fz + Math.sin(a) * fx;
+                level.addParticle(ParticleTypes.SPLASH, pilot.getX() + cx * 1.1, y + 0.05, pilot.getZ() + cz * 1.1,
+                        cx * 0.18, 0.3 + level.random.nextDouble() * 0.25, cz * 0.18);
+            }
+        }
+        WAS_LOW.put(pilot.getId(), low ? 1 : 0);
         if (CRESTS.size() >= MAX_CRESTS) CRESTS.removeFirst();
         CRESTS.addLast(new Crest(new Vec3(pilot.getX(), y, pilot.getZ()), new Vec3(fx, 0, fz), pressure, tick, rgb));
     }
@@ -99,6 +123,11 @@ final class WaterWake {
 
     static boolean skimming(Player pilot) {
         return SKIMMING.containsKey(pilot.getId());
+    }
+
+    /** How high the skimmer is over the water, or a large number when not skimming. */
+    static double height(Player pilot) {
+        return HEIGHT.getOrDefault(pilot.getId(), 99.0);
     }
 
     static void render(VertexConsumer out, PoseStack.Pose pose, Vec3 camera, int tick, float partial, float density) {
@@ -145,6 +174,8 @@ final class WaterWake {
         CRESTS.clear();
         HEIGHTS.clear();
         SKIMMING.clear();
+        WAS_LOW.clear();
+        HEIGHT.clear();
         world = null;
     }
 }

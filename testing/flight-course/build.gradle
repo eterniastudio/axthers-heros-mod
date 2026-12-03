@@ -1,0 +1,57 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.149'
+}
+
+// A hidden-window client that flies a scripted course against the packaged mod JAR and writes proof/ evidence.
+def modJar = file("../../build/libs/axthers_heros-${mod_version}.jar")
+version = '1'
+group = 'check'
+base.archivesName = 'flight_course'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    compileOnly files(modJar)
+    implementation "maven.modrinth:veil:${veil_modrinth_id}"
+    implementation "maven.modrinth:geckolib:${geckolib_modrinth_id}"
+}
+
+neoForge {
+    version = neo_version
+    runs {
+        configureEach { gameDirectory = file('run') }
+        client {
+            client()
+            programArguments.addAll '--width', '1920', '--height', '1080', '--username', 'CourseFlier'
+            jvmArguments.addAll '-Xms1g', '-Xmx4g'
+            if (project.hasProperty('only')) systemProperty 'course.only', project.property('only')
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+    mods {
+        "flight_check" { sourceSet(sourceSets.main) }
+    }
+}
+
+tasks.named('processResources') {
+    filesMatching('META-INF/neoforge.mods.toml') { expand([:]) }
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+// The packaged mod runs from the game's mods folder, exactly as a player installs it.
+tasks.register('stageMod', Sync) {
+    from modJar
+    into file('run/mods')
+}
+tasks.named('compileJava') { dependsOn 'stageMod' }

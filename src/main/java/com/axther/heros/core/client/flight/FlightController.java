@@ -60,6 +60,11 @@ public final class FlightController {
     private static boolean skimming;
     /** Flight was handed over to swimming by a dive; breaking the surface with jump held takes off again. */
     private static boolean divedIn;
+    private static int dryTicks;
+    /** Flight was just resumed from the water: the next engage bursts clear of it. */
+    private static boolean breaching;
+    /** Ticks out of the water after which surfacing no longer resumes flight. */
+    private static final int BREACH_GRACE = 12;
 
     private static float savedFlyingSpeed = -1;
     private static byte sentKeys = -1;
@@ -187,11 +192,19 @@ public final class FlightController {
             a.flying = false;
             p.onUpdateAbilities();
             divedIn = true;
-        } else if (divedIn && !a.flying && !p.isUnderWater() && p.isInWater() && keys.jumping && a.mayfly && d.active()) {
+            dryTicks = 0;
+            return;
+        }
+        if (!divedIn) return;
+        // a swimmer kicking up at the surface leaps clear for a moment: that still counts as surfacing
+        dryTicks = p.isInWater() ? 0 : dryTicks + 1;
+        if (!a.flying && !p.isUnderWater() && dryTicks < BREACH_GRACE && keys.jumping && p.mayFly() && d.active()) {
             a.flying = true;
             p.onUpdateAbilities();
             divedIn = false;
-        } else if (divedIn && (p.onGround() || !p.isInWater())) {
+            breaching = true;
+        } else if (dryTicks >= BREACH_GRACE || (p.onGround() && !p.isInWater())) {
+            // out of the water some other way (climbed onto a bank): the breach no longer applies
             divedIn = false;
         }
     }
@@ -204,10 +217,18 @@ public final class FlightController {
             skimming = false;
             return;
         }
+        double before = heightAboveWater(p);
         WaterSkim.Result r = WaterSkim.constrain(p.level(), p.getBoundingBox(), BODY.velocity(), dive, WaterSkim.clearance());
         BODY.setVelocity(r.velocity());
         skimSurface = r.surface();
         skimming = r.skimming();
+        // the dive breaks the surface this tick: the splash belongs to the moment of contact, not the head going under
+        double after = Double.isNaN(skimSurface) ? Double.NaN : p.getBoundingBox().minY + BODY.vy - skimSurface;
+        if (dive && before > 0 && after <= 0) {
+            float speed = (float) BODY.speed();
+            FlightFx.waterEntry(p, speed);
+            FlightPoses.event(p.getId(), FlightPayloads.EventKind.WATER_ENTRY, Math.min(2f, speed));
+        }
     }
 
     /** The local flier is held up by the water this tick. */
@@ -320,7 +341,8 @@ public final class FlightController {
         source = src;
         BODY.reset(p.getDeltaMovement());
         DIVE.reset();
-        if (powered && p.isInWater()) {
+        if (powered && (p.isInWater() || breaching)) {
+            breaching = false;
             // flight resumed as the head broke the surface: burst clear of the water
             BODY.vy = Math.max(BODY.vy, 0.55);
             FlightFx.waterExit(p);
@@ -348,8 +370,6 @@ public final class FlightController {
             Vec3 v = BODY.velocity();
             double speed = v.length();
             p.setDeltaMovement(speed > 1.2 ? v.scale(1.2 / speed) : v);
-            FlightFx.waterEntry(p, (float) speed);
-            FlightPoses.event(p.getId(), FlightPayloads.EventKind.WATER_ENTRY, (float) Math.min(2, speed));
         }
         postMove = null;
         BODY.reset(Vec3.ZERO);
@@ -361,7 +381,7 @@ public final class FlightController {
     /** Touchdown, predicted: the beat plays now instead of a round trip later. */
     private static void land(LocalPlayer p) {
         Vec3 v = lastVelocity;
-        double impact = Math.max(-v.y, 0) + v.horizontalDistance() * 0.5;
+        double impact = FlightPhysics.landingImpact(v);
         boolean hard = impact >= FlightConfig.get(FlightConfig.HARD_LANDING_SPEED);
         float strength = (float) Math.min(2, impact);
         FlightFx.land(p, source, hard, strength);
@@ -417,6 +437,7 @@ public final class FlightController {
         skimSurface = Double.NaN;
         skimming = false;
         divedIn = false;
+        breaching = false;
         lastPos = null;
         postMove = null;
         BODY.reset(Vec3.ZERO);

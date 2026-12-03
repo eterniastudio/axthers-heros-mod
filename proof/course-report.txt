@@ -1,0 +1,59 @@
+COURSE_OK [takeoff] H takes off into hero flight
+COURSE_OK [skim-cruise] skim-cruise at 30.0 deg stays above the water, lowest gap 0.155, top speed 0.550
+COURSE_OK [skim-cruise] skim-cruise ends in a skim
+COURSE_OK [skim-surge] skim-surge at 20.0 deg stays above the water, lowest gap 0.156, top speed 1.804
+COURSE_OK [skim-surge] skim-surge ends in a skim
+COURSE_OK [skim-boost] boost over water reaches 4.800 b/t
+COURSE_OK [skim-boost] boosted skim stays above the water, lowest gap 0.156
+COURSE_OK [skim-boost] the skim never costs the boost: slowest 4.800 b/t after it caught
+COURSE_OK [brake-to-reverse] holding S brakes through zero into backward flight, vz=-0.246
+COURSE_OK [brake-to-reverse] looking down while flying backward (S) never dives
+COURSE_OK [near-threshold] an 84-degree approach (1 short of the dive gate) stays on the surface, gap 0.154
+COURSE_OK [dive] a held near-vertical look and forward flight go into the water
+COURSE_OK [dive] under water, flight hands over to swimming
+COURSE_OK [breach] surfacing with jump held after a dive takes off again
+COURSE_OK [bridge] the skim carries under a low bridge, z=34.545
+COURSE_OK [bridge] and never drops into the water doing it
+COURSE_OK [loop-and-tricks] chase camera never jumps through loops and tricks, biggest step 4.086 deg over 11421 frames
+COURSE_OK [tunnel] the compact box flies through the 1x1 tunnel, z=11.963
+COURSE_OK [landing-stone] a dive onto stone lands
+COURSE_OK [landing-stone] the stone pad is untouched after the impact
+COURSE_OK [landing-sand] a dive onto sand lands
+COURSE_OK [landing-sand] the sand pad is untouched after the impact
+COURSE_OK [landing-dirt] a dive onto dirt lands
+COURSE_OK [landing-dirt] the dirt pad is untouched after the impact
+COURSE_OK [landing-oak_planks] a dive onto oak_planks lands
+COURSE_OK [landing-oak_planks] the oak_planks pad is untouched after the impact
+COURSE_OK [landing-snow_block] a dive onto snow_block lands
+COURSE_OK [landing-snow_block] the snow_block pad is untouched after the impact
+COURSE_OK [cleanup] the water clip afterimage_skim_entry plays in real flight
+COURSE_OK [cleanup] the water clip afterimage_skim plays in real flight
+COURSE_OK [cleanup] the water clip afterimage_skim_fast plays in real flight
+COURSE_OK [cleanup] the water clip afterimage_skim_carve_right plays in real flight
+COURSE_OK [cleanup] the water clip afterimage_skim_pullup plays in real flight
+COURSE_OK [cleanup] the water clip water_dive plays in real flight
+COURSE_OK [cleanup] the water clip water_breach plays in real flight
+COURSE_OK [cleanup] every landing fragment is gone, 0 left
+
+Frame times per leg (ms): frames avg p50 p95 p99 max, fps
+takeoff                 1671   1.79   1.41   3.52   6.58   72.82  557.3 fps
+skim-cruise             2860   1.57   1.35   2.98   4.27   24.21  635.5 fps
+skim-surge              2915   1.89   1.78   3.25   4.53   14.40  530.0 fps
+skim-boost              2544   1.97   1.81   3.48   5.19   15.74  508.7 fps
+brake-to-reverse        2724   1.28   1.10   2.37   3.52    7.83  778.6 fps
+near-threshold          3122   1.12   1.08   1.60   2.66    5.88  891.8 fps
+dive                    3963   1.01   0.89   1.55   2.54   11.76  990.7 fps
+breach                  4809   1.04   0.92   1.65   2.53   10.17  961.8 fps
+bridge                  2637   1.71   1.64   2.92   4.07   12.50  586.1 fps
+loop-and-tricks        12137   1.07   0.94   1.71   2.83   17.85  933.6 fps
+vertical-boom           2325   1.29   1.11   2.26   3.05   14.01  774.9 fps
+tunnel                  2855   1.23   1.19   1.74   2.61   11.31  815.6 fps
+landing-stone           5420   1.01   0.83   1.95   2.80   15.66  985.6 fps
+landing-sand            5373   1.02   0.99   1.84   2.38   11.24  976.8 fps
+landing-dirt            5566   0.99   0.87   1.80   2.34   12.11  1011.9 fps
+landing-oak_planks      5232   1.05   1.04   1.85   2.29   12.18  951.3 fps
+landing-snow_block      5047   1.09   1.08   1.90   2.41   12.66  917.7 fps
+cleanup                 2502   1.20   1.19   1.51   2.21    2.96  834.1 fps
+
+Framebuffer 1920x1080, render distance 12, graphics fancy, framerate limit 260
+COURSE_RESULT PASS

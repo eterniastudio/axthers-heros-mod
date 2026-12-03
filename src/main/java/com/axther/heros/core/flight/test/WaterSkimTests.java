@@ -2,7 +2,9 @@ package com.axther.heros.core.flight.test;
 
 import com.axther.heros.api.service.FlightService;
 import com.axther.heros.common.HeroGameTests;
+import com.axther.heros.core.flight.FlightConfig;
 import com.axther.heros.core.flight.FlightManager;
+import com.axther.heros.core.flight.FlightPhysics;
 import com.axther.heros.core.flight.WaterSkim;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -43,6 +45,7 @@ public final class WaterSkimTests {
         HeroGameTests.register("core/water_dive_gate", 20, WaterSkimTests::diveGate);
         HeroGameTests.register("core/water_dive_enters_cleanly", 20, WaterSkimTests::diveEnters);
         HeroGameTests.register("core/water_server_refuses_accidental_entry", 60, WaterSkimTests::serverRefuses);
+        HeroGameTests.register("core/landing_impact_follows_the_ground_hit", 20, WaterSkimTests::landingImpact);
     }
 
     /** A pool of still water with a floor under it; returns its surface (a source's top sits 8/9 up its block). */
@@ -212,6 +215,16 @@ public final class WaterSkimTests {
         p.setXRot(pitch);
         for (int i = 0; i < 4; i++) m.tick(p);
         return p;
+    }
+
+    /** A landing's strength is the hit into the ground: a fast skid onto a beach is soft, a dive is hard. */
+    private static void landingImpact(GameTestHelper h) {
+        double hardAt = FlightConfig.get(FlightConfig.HARD_LANDING_SPEED);
+        double skid = FlightPhysics.landingImpact(new Vec3(1.8, -0.1, 0));
+        double dive = FlightPhysics.landingImpact(new Vec3(0.2, -1.6, 0));
+        h.assertTrue(skid < hardAt, "a fast, shallow touchdown at sprint speed is not a hard landing: " + skid);
+        h.assertTrue(dive > hardAt, "a dive into the ground is: " + dive);
+        h.succeed();
     }
 
     private static ServerPlayer player(GameTestHelper helper, Vec3 at) {

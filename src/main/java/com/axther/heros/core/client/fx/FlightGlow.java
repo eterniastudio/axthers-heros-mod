@@ -74,7 +74,7 @@ public final class FlightGlow {
                         .setFilter(true, false)
                         .addColorTextureBuffer()
                         .setDepthTextureWrapper(depth)
-                        .setDebugLabel("Axther's Heros Glow")
+                        .setDebugLabel("Super Human Era Glow")
                         .build(true);
                 width = main.width;
                 height = main.height;

@@ -93,5 +93,11 @@
   "subtitles.axthers_heros.core.flight.hero_touch": "Feet touch down",
   "subtitles.axthers_heros.core.flight.hero_brace": "Flier braces on impact",
   "subtitles.axthers_heros.core.flight.hero_nova": "Ground rumbles outward",
-  "key.categories.axthers_heros.flight": "Hero Flight"
+  "key.categories.axthers_heros.flight": "Hero Flight",
+  "axthers_heros.flight.config.water": "Water",
+  "axthers_heros.flight.config.water_skim": "Skim water surfaces",
+  "axthers_heros.flight.config.skim_clearance": "Skim clearance",
+  "axthers_heros.flight.config.dive_angle": "Dive angle",
+  "axthers_heros.flight.config.dive_exit_angle": "Dive exit angle",
+  "axthers_heros.flight.config.dive_intent_ticks": "Dive intent ticks"
 }

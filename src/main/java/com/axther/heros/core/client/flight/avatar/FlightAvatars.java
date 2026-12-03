@@ -251,6 +251,8 @@ public final class FlightAvatars {
         return switch (ev) {
             case TAKEOFF -> hero && forward ? "launch_stride" : "takeoff";
             case LAND_HARD -> !hero ? "land_hard" : FlightPoses.INSTANCE.eventStrength(p.getId()) >= FlightPoses.CRATER_STRENGTH ? "landing_crater" : "landing_skid";
+            case WATER_ENTRY -> "water_dive";
+            case WATER_EXIT -> "water_breach";
             default -> hero ? "touchdown_step" : "land";
         };
     }
@@ -334,7 +336,8 @@ public final class FlightAvatars {
     static final class AfterimageClips {
         static final String HOVER = "anime_hover";
         /** Clips with a left-leading twin ({@code name + "_mirror"}). */
-        static final Set<String> MIRRORED = Set.of("anime_hover", "anime_rush", "afterimage_drive", "afterimage_drift", "afterimage_mach");
+        static final Set<String> MIRRORED = Set.of("anime_hover", "anime_rush", "afterimage_drive", "afterimage_drift", "afterimage_mach",
+                "afterimage_skim_trail");
 
         private AfterimageClips() {}
 

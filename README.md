@@ -1,52 +1,70 @@
-# Axther's Heros Mod
+# Super Human Era
 
-Hero flight from Arcana for Minecraft **1.21.1**, NeoForge **21.1.219**, and Java **21**.
+Superhero flight for Minecraft **1.21.1**, NeoForge **21.1.219**, and Java **21**. Formerly Axther's Heros Mod: the mod id is still `axthers_heros`, so existing configs and worlds keep working.
 
 ## Fly
 
 | Control | Action |
 | --- | --- |
 | **H** | Take off. Press again to release the power and slow-fall in Survival. |
-| **W / A / S / D** and mouse | Follow your aim or bank sideways. Hold **S** to move opposite your aim. Look down to climb backwards. |
+| **W / A / S / D** and mouse | Follow your aim or bank sideways. Hold **S** to brake: past a standstill it becomes backward flight. Look down while flying backward to climb backward. |
 | **Space / Sneak** | Rise or descend. Aim down while moving forward for a faster landing. |
 | **Sprint + W** | Hold through three sonic booms as you approach sustained top speed. |
 | **G** | Switch between **Steady**, which follows your aim and settles into a hover, and **Fluent**, which carries momentum through turns and dives. Release **W** in Fluent to look around. Hold **A/D** to carve along your current course, or **Space/Sneak** to bend it vertically. |
-| **B** | Fire a sonic boom in the direction you face and jump to **96 blocks/s** at default settings. Momentum holds even after you release forward. Press **S** to brake, or land to end the boost. Recharges in 2.5 seconds. |
+| **B** | Fire a sonic boom in the direction you face and jump to **96 blocks/s** at default settings. A boost never slows you, and its speed holds after you release forward, while you look around and while you skim. Press **S** to brake, or land, to end it. Recharges in 2.5 seconds. |
 | **R** / **back + R** | Front flip / backflip. Keep steering with the mouse through the full rotation. |
-| **left + R** / **right + R** | Barrel roll in that direction. First person follows the rotation. The chase camera eases through a shallower bank. |
+| **left + R** / **right + R** | Barrel roll in that direction. |
 
-**Afterimage** keeps the swept-arm silhouette through acceleration, coasting and high-speed flight. The inside knee tucks into a carve. Coming out of a dive opens the arms to catch the air, and skimming one to three blocks above exposed water lowers one arm toward the wake. These poses follow your movement in both handling modes.
+Every key is rebindable in Controls. Powered flight uses a **15/16-block hitbox** and fits through a one-block opening.
 
-Powered flight fits through a one-block opening. Line up with the gap and fly level. Sneak to deliberately descend and land. Keep pitching the mouse past vertical to fly inverted, or complete the loop to return upright. First person follows the mouse directly. The chase camera eases into a turn and pulls farther back under boost.
+## Water
 
-At default Hero settings the booms cross at roughly **28, 33 and 38 blocks per second**. They leave one, two and three pressure rings, reaching radii of **4.2, 8.5 and 13 blocks**. A manual boost sends out four waves, reaching **18 blocks**. Drop below a band and accelerate again to trigger it on the next pass.
+Powered flight **skims water instead of falling in by accident**. Coming down toward exposed water at any ordinary angle, at any speed up to a full boost, eases you onto the surface. The hitbox stays **0.15 blocks** above it, and the downward part of your motion becomes speed along the surface, so a skim never costs momentum or a boost. The skim never pulls you down from higher up, never lifts you while you climb, and lets go when the water ends. Falling water (waterfalls) and lava are never skimmed, and terrain still blocks you as usual.
 
-Press **F5** to see the flight rig and wake. On touchdown, the impact samples nearby surfaces and sends temporary block displays out in rings. Each client has a 72-display budget. The displays clear in at most 28 ticks and leave terrain intact.
+**To dive in**, look nearly straight down (**85°** below the horizon, measured from world down) for a moment and fly downward. A flick of the mouse, flying backward with **S**, or a flip or roll passing through straight down never opens the dive. Below the surface, flight hands over to normal swimming and breath. **Surface with Space held** to burst back into flight.
+
+The server applies the same rule to every move it receives and puts a flier back if they sink in without a dive.
+
+Skimming has its own **Afterimage** poses. A relaxed low pass, a committed fast skim and banked carves each have their own silhouette. Very low over the water, one hand trails through the spray, and pulling up hard throws a crescent of spray. A dive and a breach each get their own entry and exit. A boost over water drives a pressure ring and a sheet of spray into the surface.
+
+## Landings
+
+A landing's strength is how hard you hit the ground, not how fast you were flying along it. A fast, shallow touchdown is a skid, a dive into the ground is a hard landing. On touchdown the impact samples the surface you hit and sends temporary block displays out in rings. They leave the terrain untouched, are capped at 72 per client, and clear within 28 ticks.
 
 ## Visuals
 
 Every screen effect runs through one Veil post pipeline, `axthers_heros:flight`, which is attached only while something is on screen.
 
-- **Shockwaves bend the image.** A sonic boom sends out a refracting air shell. A landing or takeoff sends a ring across the terrain. Walls between you and the shell hide it.
-- **Energy glows in HDR.** At speed and under boost, a hero's wake carries a hot core, and sonic rings and force rings burn a bright rim. These draw into a separate HDR buffer that shares the world's depth, then bloom through a four-level blur.
-- **Booms and landings light the world.** Veil deferred point lights flash on each boom, takeoff, landing and crash. A boosting hero carries a cool light that lights the ground beneath them.
-- **Speed is felt at the edges.** Radial motion blur streams from the point you are flying toward. Wind streaks run in first person. The periphery desaturates and darkens with speed, dives and hard turns. A boost adds chromatic aberration and a cold grade, and a boom flashes the exposure.
+- **Shockwaves bend the image.** A sonic boom sends out a refracting air shell. Landings, takeoffs, dives and booms over water send a ring across the surface. Walls between you and a shell hide it.
+- **Energy glows in HDR.** At speed and under boost, a hero's wake carries a hot core, and sonic rings and force rings burn a bright rim. This glow is drawn into a separate HDR buffer that shares the world's depth, then blooms through a four-level blur.
+- **Booms and landings light the world.** Veil deferred point lights flash on each boom, takeoff, landing and crash, and a boosting hero carries a cool light.
+- **Speed is felt at the edges.** Radial blur streams from the point you are flying toward. Wind streaks run in first person. The edges of the screen darken with speed, dives and hard turns. A boost adds colour fringing and a cold grade.
 
-Each effect can be tuned or turned off in `config/axthers_heros-visuals-client.toml`. With post effects off, the speed lines fall back to the HUD.
+## Sound
 
-Survival flight costs hunger. At three food icons or fewer, you can still fly at cruise speed and finish an active boost. Logging out or respawning clears the power. The flight keys are rebindable in Controls.
+The flight wind is built on Minecraft's elytra flight sound. Booms use the **Warden's sonic boom**, kept well below its vanilla volume and pitched lower for each tier, over the mod's own air crack. A dive splashes harder the faster you enter, and a breach splashes and relaunches.
+
+## Settings
+
+| File | Settings |
+| --- | --- |
+| `axthers_heros-flight-server.toml` (synced to clients) | Speeds and boost cap, survival costs, crash and landing damage, movement validation. `[water]`: `water_skim`, `skim_clearance` (0.15), `dive_angle` (85), `dive_exit_angle` (80), `dive_intent_ticks` (2). |
+| `axthers_heros-flight-client.toml` | Camera roll (0 keeps the horizon level, 1 is full cinematic roll), chase camera, shake, speed and dive FOV, landing hitch, speed lines, wind volume, coach. |
+| `axthers_heros-visuals-client.toml` | Post effects, glow and glow strength, dynamic lights, shockwave distortion, speed blur, chromatic aberration, flash. Every effect can be turned off. |
 
 ## Install
 
-Install the mod JAR and GeckoLib on both client and server. Install Veil on each client. The packaged version was tested with the following releases.
+Install the mod JAR and GeckoLib on both client and server. Install Veil on each client. Tested with:
 
 - [GeckoLib 4.9.6 for NeoForge 1.21.1](https://modrinth.com/mod/geckolib/version/k7D9pAsm)
 - [Veil 4.5.2 for NeoForge 1.21.1](https://modrinth.com/mod/veil/version/IpGnlNgK)
 
-Veil drives the shockwaves, glow, dynamic lights, trails and speed effects. Iris shaderpacks may require Iris Veil Compat, and some of these effects may not show while a shaderpack is active. This setup was not tested with Iris. [Veil developer wiki](https://github.com/FoundryMC/Veil/wiki)
+Iris shaderpacks were not tested. They may require Iris Veil Compat, and some effects may not show while a shaderpack is active.
 
-## Build and run
+## Build, test and edit
 
-Use the included Gradle wrapper with Java 21. Run `gradlew.bat runClient` to play, `gradlew.bat build` to produce the JAR in `build/libs`, or `gradlew.bat runGameTestServer` to run the flight regression suite. The development client uses `run-1.21.1` for worlds and settings.
-
-Open `art/flight/hero_flight.bbmodel` in Blockbench to edit the player rig and its 58 animations.
+- `gradlew.bat build` produces `build/libs/axthers_heros-<version>.jar`. Earlier release JARs are kept in `releases/`.
+- `gradlew.bat runGameTestServer` runs the server and movement regression suite.
+- `testing/flight-course` contains a hidden-window client. It flies a scripted course: ocean, beach, low bridge, a 1×1 tunnel and landing pads in five materials. It checks the skim, dive, breach, momentum, camera continuity and cleanup, and records which clips play, 1920×1080 screenshots and frame times. Build the mod first, then run `gradlew.bat runClient --offline --no-configuration-cache` in that folder. Add `-Ponly=dive,breach` to fly only some legs.
+- `proof/` holds the evidence from the last course run.
+- `art/flight/hero_flight.bbmodel` is the editable Blockbench rig with all 72 clips. `art/flight/water_clips.py` authors the water clips, and `art/flight/inventory.py` writes `docs/ANIMATIONS.md`.

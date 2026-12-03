@@ -180,7 +180,7 @@ public final class FlightPoses implements FlightView {
     /** A beat seen or predicted for an entity: it owns the pose for its clip. */
     public static void event(int entityId, EventKind kind, float strength) {
         switch (kind) {
-            case TAKEOFF, LAND, LAND_HARD, RELEASE -> {}
+            case TAKEOFF, LAND, LAND_HARD, RELEASE, WATER_ENTRY, WATER_EXIT -> {}
             default -> {
                 return;
             }

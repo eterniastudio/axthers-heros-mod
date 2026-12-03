@@ -256,7 +256,27 @@ public final class FlightFx {
         if (manual) FlightPost.shockwave(c.add(dir.scale(2)), FlightPost.WaveKind.AIR_SHELL, radius * 2.4f, 0.55f, 1.6f, 26);
         FlightLights.flash(c, BOOM_LIGHT, 2.0f + 0.8f * waves, 4f, radius * 1.1f, 8 + 2 * waves);
         FlightPost.flash(c, manual ? 0.35f : 0.08f + 0.05f * waves, 48f, manual ? 8 : 5);
-        Ground below = ground(level, c, 7);
+        double sea = waterBelow(level, c, 8);
+        if (!Double.isNaN(sea)) {
+            // over water the shock meets the surface: a pressure ring on the water and a sheet of spray thrown off it
+            float closeness = (float) Mth.clamp(1 - (c.y - sea) / 9.0, 0, 1);
+            Vec3 floor = new Vec3(c.x, sea + 0.03, c.z);
+            FlightPost.shockwave(floor, FlightPost.WaveKind.GROUND_COOL, radius * 1.1f, 0.75f * closeness, 0.9f, 22);
+            FlightTrails.movingRing(floor, Vec3.ZERO, radius * 0.9f, 0xE4F2F6, new Vec3(1, 0, 0), new Vec3(0, 0, -1), 0f, 20, 1, 0.5f * closeness);
+            RandomSource sr = level.random;
+            for (int i = 0, n = count(Math.round(40 * closeness) + 6); i < n; i++) {
+                double a = sr.nextDouble() * Mth.TWO_PI;
+                double ring = radius * (0.15 + 0.25 * sr.nextDouble());
+                level.addParticle(ParticleTypes.SPLASH, c.x + Math.cos(a) * ring, sea + 0.05, c.z + Math.sin(a) * ring,
+                        Math.cos(a) * 0.3, 0.2 + sr.nextDouble() * 0.4 * closeness, Math.sin(a) * 0.3);
+            }
+            for (int i = 0, n = count(Math.round(18 * closeness)); i < n; i++) {
+                double a = sr.nextDouble() * Mth.TWO_PI;
+                level.addParticle(ParticleTypes.CLOUD, c.x + Math.cos(a) * 1.5, sea + 0.3, c.z + Math.sin(a) * 1.5,
+                        Math.cos(a) * 0.18, 0.04, Math.sin(a) * 0.18);
+            }
+        }
+        Ground below = Double.isNaN(sea) ? ground(level, c, 7) : null;
         if (below != null) {
             // close to the ground the shock hits the terrain too
             float closeness = 1f - (float) ((c.y - below.top()) / 8.0);
@@ -328,6 +348,18 @@ public final class FlightFx {
         FlightTrails.movingRing(new Vec3(p.getX(), surface + 0.03, p.getZ()), Vec3.ZERO, 2.6f, 0xD8ECF0,
                 new Vec3(1, 0, 0), new Vec3(0, 0, -1), 0f, 16, 0, 0f);
         FlightAudio.waterExit(p);
+    }
+
+    /** Exposed water within {@code depth} blocks under {@code at}, or NaN (a solid block first means none). */
+    private static double waterBelow(ClientLevel level, Vec3 at, int depth) {
+        BlockPos.MutableBlockPos m = BlockPos.containing(at).mutable();
+        for (int i = 0; i <= depth; i++, m.move(0, -1, 0)) {
+            var state = level.getBlockState(m);
+            var fluid = state.getFluidState();
+            if (fluid.is(FluidTags.WATER) && level.getFluidState(m.above()).isEmpty()) return m.getY() + fluid.getHeight(level, m);
+            if (!state.getCollisionShape(level, m).isEmpty()) return Double.NaN;
+        }
+        return Double.NaN;
     }
 
     /** The water surface at the flier's column (its feet when none is found nearby). */

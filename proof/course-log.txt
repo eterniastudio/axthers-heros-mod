@@ -1,0 +1,66 @@
+COURSE_LEG takeoff
+COURSE_OK [takeoff] H takes off into hero flight
+COURSE_LEG skim-cruise
+COURSE_OK [skim-cruise] skim-cruise at 30.0 deg stays above the water, lowest gap 0.155, top speed 0.550
+COURSE_OK [skim-cruise] skim-cruise ends in a skim
+COURSE_LEG skim-surge
+COURSE_OK [skim-surge] skim-surge at 20.0 deg stays above the water, lowest gap 0.156, top speed 1.804
+COURSE_OK [skim-surge] skim-surge ends in a skim
+COURSE_LEG skim-boost
+COURSE_OK [skim-boost] boost over water reaches 4.800 b/t
+COURSE_OK [skim-boost] boosted skim stays above the water, lowest gap 0.156
+COURSE_OK [skim-boost] the skim never costs the boost: slowest 4.800 b/t after it caught
+COURSE_LEG brake-to-reverse
+COURSE_OK [brake-to-reverse] holding S brakes through zero into backward flight, vz=-0.246
+COURSE_OK [brake-to-reverse] looking down while flying backward (S) never dives
+COURSE_LEG near-threshold
+COURSE_OK [near-threshold] an 84-degree approach (1 short of the dive gate) stays on the surface, gap 0.154
+COURSE_LEG dive
+COURSE_OK [dive] a held near-vertical look and forward flight go into the water
+COURSE_OK [dive] under water, flight hands over to swimming
+COURSE_LEG breach
+COURSE_DEBUG breach t=0 flying=false mayfly=false inWater=true under=true y=-2.889 engaged=false jump=false
+COURSE_DEBUG breach t=10 flying=false mayfly=false inWater=true under=true y=-1.764 engaged=false jump=true
+COURSE_DEBUG breach t=20 flying=true mayfly=false inWater=false under=false y=2.651 engaged=true jump=true
+COURSE_DEBUG breach t=30 flying=true mayfly=false inWater=false under=false y=7.245 engaged=true jump=true
+COURSE_DEBUG breach t=40 flying=true mayfly=false inWater=false under=false y=11.753 engaged=true jump=true
+COURSE_DEBUG breach t=50 flying=true mayfly=false inWater=false under=false y=16.253 engaged=true jump=true
+COURSE_DEBUG breach t=60 flying=true mayfly=false inWater=false under=false y=20.753 engaged=true jump=true
+COURSE_DEBUG breach t=70 flying=true mayfly=false inWater=false under=false y=22.187 engaged=true jump=false
+COURSE_DEBUG breach t=80 flying=true mayfly=false inWater=false under=false y=22.311 engaged=true jump=false
+COURSE_DEBUG breach t=90 flying=true mayfly=false inWater=false under=false y=22.368 engaged=true jump=false
+COURSE_OK [breach] surfacing with jump held after a dive takes off again
+COURSE_LEG bridge
+COURSE_OK [bridge] the skim carries under a low bridge, z=34.545
+COURSE_OK [bridge] and never drops into the water doing it
+COURSE_LEG loop-and-tricks
+COURSE_OK [loop-and-tricks] chase camera never jumps through loops and tricks, biggest step 4.086 deg over 11421 frames
+COURSE_LEG vertical-boom
+COURSE_LEG tunnel
+COURSE_OK [tunnel] the compact box flies through the 1x1 tunnel, z=11.963
+COURSE_LEG landing-stone
+COURSE_OK [landing-stone] a dive onto stone lands
+COURSE_OK [landing-stone] the stone pad is untouched after the impact
+COURSE_LEG landing-sand
+COURSE_OK [landing-sand] a dive onto sand lands
+COURSE_OK [landing-sand] the sand pad is untouched after the impact
+COURSE_LEG landing-dirt
+COURSE_OK [landing-dirt] a dive onto dirt lands
+COURSE_OK [landing-dirt] the dirt pad is untouched after the impact
+COURSE_LEG landing-oak_planks
+COURSE_OK [landing-oak_planks] a dive onto oak_planks lands
+COURSE_OK [landing-oak_planks] the oak_planks pad is untouched after the impact
+COURSE_LEG landing-snow_block
+COURSE_OK [landing-snow_block] a dive onto snow_block lands
+COURSE_OK [landing-snow_block] the snow_block pad is untouched after the impact
+COURSE_LEG cleanup
+COURSE_CLIPS [takeoff, anime_hover, afterimage_drive, afterimage_dive, afterimage_skim, afterimage_skim_entry, afterimage_skim_trail, afterimage_skim_carve_right, afterimage_skim_carve_left, afterimage_skim_fast, afterimage_backflight, water_dive, water_breach, afterimage_climb, afterimage_skim_pullup, anime_rush, loop_entry, loop_inverted, loop_recover, front_tuck, roll_left, back_layout, afterimage_carve_left, landing_crater, landing_skid]
+COURSE_OK [cleanup] the water clip afterimage_skim_entry plays in real flight
+COURSE_OK [cleanup] the water clip afterimage_skim plays in real flight
+COURSE_OK [cleanup] the water clip afterimage_skim_fast plays in real flight
+COURSE_OK [cleanup] the water clip afterimage_skim_carve_right plays in real flight
+COURSE_OK [cleanup] the water clip afterimage_skim_pullup plays in real flight
+COURSE_OK [cleanup] the water clip water_dive plays in real flight
+COURSE_OK [cleanup] the water clip water_breach plays in real flight
+COURSE_OK [cleanup] every landing fragment is gone, 0 left
+COURSE_RESULT PASS

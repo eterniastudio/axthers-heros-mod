@@ -197,6 +197,13 @@ public final class FlightManager implements FlightService {
         void trust(@Nullable Vec3 pos) {
             fairPos = pos;
             budget = 0;
+            forgetWater();
+        }
+
+        /** The water check starts over: no dry position from before a teleport, landing or gap may be returned to. */
+        void forgetWater() {
+            wasDry = true;
+            lastDry = null;
         }
     }
 
@@ -641,7 +648,9 @@ public final class FlightManager implements FlightService {
         if (aloft && now % 20 == 0 && !creative) payHunger(p, prof, surging);
         brakeBeat(p, t, prof, airborne, step);
 
-        if (fair && airborne && powered && !untrusted && !waterFair(p, t, d, now)) {
+        if (!airborne || !powered || untrusted) {
+            t.forgetWater();
+        } else if (fair && !waterFair(p, t, d, now)) {
             fair = false;
             step = Vec3.ZERO;
         }
@@ -868,15 +877,19 @@ public final class FlightManager implements FlightService {
         double surface = WaterSkim.surfaceAlong(p.level(), box, Vec3.ZERO);
         double depth = Double.isNaN(surface) ? -1 : surface - box.minY;
         boolean dry = depth < WATER_TOLERANCE;
-        boolean fair = dry || open || !t.wasDry || t.lastDry == null;
+        // the last dry spot only counts while it is one tick's flight away: never a put-back across a stale gap
+        double reach = ManualBoost.limit(FlightProfile.of(t.source)) * FlightConfig.get(FlightConfig.MOVEMENT_SLACK) + 1;
+        boolean recent = t.lastDry != null && t.lastDry.distanceToSqr(p.position()) <= reach * reach;
+        boolean fair = dry || open || !t.wasDry || !recent;
         if (fair) {
             t.wasDry = dry;
-            if (dry) t.lastDry = p.position();
+            t.lastDry = dry ? p.position() : null;
             return true;
         }
         t.waterPutBacks++;
         t.fairPos = t.lastDry;
         putBack(p, t, now);
+        t.forgetWater();
         return false;
     }
 
@@ -920,7 +933,7 @@ public final class FlightManager implements FlightService {
     }
 
     private static double impact(Vec3 step) {
-        return Math.max(-step.y, 0) + step.horizontalDistance() * 0.5;
+        return FlightPhysics.landingImpact(step);
     }
 
     private static void endBoost(ServerPlayer p, Track t) {

@@ -44,3 +44,6 @@ repo/
 ### Local test worlds and kept release JARs ###
 run-*/
 releases/
+testing/*/run/
+testing/*/build/
+testing/*/.gradle/

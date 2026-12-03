@@ -139,7 +139,8 @@ public final class Aerobatics {
     private static void startBoost(LocalPlayer p) {
         owner = p;
         FlightBody body = FlightController.BODY;
-        boostSpeed = ManualBoost.limit(FlightController.profile());
+        // a boost never slows a flier already past its speed
+        boostSpeed = Math.max(ManualBoost.limit(FlightController.profile()), body.speed());
         boostDirection = body.speed() < 0.05 ? p.getLookAngle() : body.velocity().normalize();
         boostHeld = true;
         brakeTicks = 0;

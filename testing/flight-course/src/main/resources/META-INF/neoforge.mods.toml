@@ -1,0 +1,10 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+[[mods]]
+modId="flight_check"
+version="1"
+displayName="Flight Course Check"
+
+[[mixins]]
+config="check.mixins.json"
