@@ -877,10 +877,9 @@ public final class FlightManager implements FlightService {
         double surface = WaterSkim.surfaceAlong(p.level(), box, Vec3.ZERO);
         double depth = Double.isNaN(surface) ? -1 : surface - box.minY;
         boolean dry = depth < WATER_TOLERANCE;
-        // the last dry spot only counts while it is one tick's flight away: never a put-back across a stale gap
-        double reach = ManualBoost.limit(FlightProfile.of(t.source)) * FlightConfig.get(FlightConfig.MOVEMENT_SLACK) + 1;
-        boolean recent = t.lastDry != null && t.lastDry.distanceToSqr(p.position()) <= reach * reach;
-        boolean fair = dry || open || !t.wasDry || !recent;
+        // lastDry is never stale: every teleport, server move, landing or unchecked tick clears it (forgetWater), and
+        // this runs only after the speed check accepted the move, so the put-back is at most that accepted move away
+        boolean fair = dry || open || !t.wasDry || t.lastDry == null;
         if (fair) {
             t.wasDry = dry;
             t.lastDry = dry ? p.position() : null;
