@@ -1,10 +1,8 @@
 package com.axther.heros.core.flight;
 
-
-
 /**
- * One tick of camera-relative flight input. The client predicts velocity from these values.
- * The server checks the observed displacement and receives jump, forward and back intent on changes.
+ * One tick of camera-relative flight input, as the client predicts with it. The server never sees this record: it
+ * checks the observed displacement and receives only forward, back, jump and sprint intent ({@link FlightPayloads.Keys}).
  *
  * @param forward  +1 forward key, -1 back key
  * @param strafe   +1 right key, -1 left key
@@ -18,5 +16,10 @@ public record FlightInput(float forward, float strafe, float vertical, boolean s
 
     public boolean idle() {
         return forward == 0 && strafe == 0 && vertical == 0;
+    }
+
+    /** This input with the surge released (a locked surge, a stagger). */
+    public FlightInput withoutSurge() {
+        return surge ? new FlightInput(forward, strafe, vertical, false, yaw, pitch, style) : this;
     }
 }

@@ -2,6 +2,7 @@ package com.axther.heros.core.flight.test;
 
 import com.axther.heros.api.service.FlightService;
 import com.axther.heros.common.HeroGameTests;
+import com.axther.heros.core.flight.AirAction;
 import com.axther.heros.core.flight.FlightAim;
 import com.axther.heros.core.flight.ManualBoost;
 import com.axther.heros.core.flight.FlightBody;
@@ -9,6 +10,7 @@ import com.axther.heros.core.flight.FlightConfig;
 import com.axther.heros.core.flight.FlightData;
 import com.axther.heros.core.flight.FlightInput;
 import com.axther.heros.core.flight.FlightManager;
+import com.axther.heros.core.flight.FlightPayloads;
 import com.axther.heros.core.flight.FlightHitbox;
 import com.axther.heros.core.client.flight.CoachLayout;
 import com.axther.heros.core.client.flight.TrailShape;
@@ -20,6 +22,8 @@ import com.axther.heros.core.flight.FlightStyle;
 import com.axther.heros.core.flight.SonicPower;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
+import com.mojang.serialization.JsonOps;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
@@ -40,6 +44,7 @@ import net.minecraft.world.level.block.Blocks;
 
 import net.minecraft.world.phys.Vec3;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -47,6 +52,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
+import java.util.function.LongSupplier;
+import java.util.function.ToIntFunction;
 
 /**
  * GameTests for flight: the movement model (cruise, hover, surge ramp and arcs, sway, glide energy and zoom, bank,
@@ -113,6 +120,7 @@ public final class FlightGameTests {
         HeroGameTests.register("core/flight_set_down_falls_safely_in_sight", 40, FlightGameTests::setDownFalls);
         HeroGameTests.register("core/flight_warning_holds_still", 20, FlightGameTests::warningHolds);
         HeroGameTests.register("core/flight_bat_wake_is_torn_not_a_contrail", 20, FlightGameTests::trailShape);
+        HeroGameTests.register("core/flight_steady_turn_has_no_seam", 20, FlightGameTests::steadyTurnSeamless);
     }
 
     // ------------------------------------------------------------------ physics
@@ -126,13 +134,13 @@ public final class FlightGameTests {
     }
 
     private static void legacyHandling(GameTestHelper h) {
-        var ops = com.mojang.serialization.JsonOps.INSTANCE;
+        var ops = JsonOps.INSTANCE;
         var old = JsonParser.parseString("{\"style\":\"sway\",\"stance\":\"arms_back\"}");
         var restored = FlightData.CODEC.parse(ops, old).getOrThrow();
         h.assertTrue(restored.style == FlightStyle.SWAY && !restored.inverted, "existing saves retain handling");
         var saved = FlightData.CODEC.encodeStart(ops, restored).getOrThrow();
         h.assertTrue(!saved.getAsJsonObject().has("stance"), "obsolete pose choices are dropped");
-        var buf = io.netty.buffer.Unpooled.buffer();
+        var buf = Unpooled.buffer();
         try {
             restored.inverted = true;
             FlightData.STREAM_CODEC.encode(buf, restored);
@@ -173,12 +181,12 @@ public final class FlightGameTests {
         manager.toggleHero(p);
         p.setPos(p.getX(), p.getY() + 65, p.getZ());
         manager.tick(p);
-        manager.command(p, new com.axther.heros.core.flight.FlightPayloads.Command(com.axther.heros.core.flight.AirAction.BOOM));
+        manager.command(p, new FlightPayloads.Command(AirAction.BOOM));
         for (int i = 0; i < 65; i++) {
             p.setPos(p.getX(), p.getY(), p.getZ() + peak);
             manager.tick(p);
         }
-        h.assertTrue(manager.track(p).violations == 0 && p.getAbilities().flying,
+        h.assertTrue(manager.track(p).violations() == 0 && p.getAbilities().flying,
                 "the server accepts maximum boost speed after the old timer expires");
         h.succeed();
     }
@@ -558,7 +566,7 @@ public final class FlightGameTests {
             h.assertTrue(p.position().distanceTo(pos) < 1e-6, "a fair (if lag-bunched) cruise is never put back (tick " + i + ")");
         }
         FlightManager.Track t = FlightManager.INSTANCE.track(p);
-        h.assertTrue(t != null && t.violations == 0, "and counts no violation");
+        h.assertTrue(t != null && t.violations() == 0, "and counts no violation");
         h.succeed();
     }
 
@@ -577,7 +585,7 @@ public final class FlightGameTests {
         }
         h.assertTrue(putBack, "a client flying far faster than its flight allows is put back");
         FlightManager.Track t = FlightManager.INSTANCE.track(p);
-        h.assertTrue(t != null && t.violations > 0, "and the server counts it");
+        h.assertTrue(t != null && t.violations() > 0, "and the server counts it");
         h.succeed();
     }
 
@@ -786,7 +794,7 @@ public final class FlightGameTests {
     /** The coach fits a 320 by 240 GUI with the longest real key names, wrapped, and clear of the action bar. */
     private static void coachFits(GameTestHelper h) {
         // the vanilla font is about 6 pixels a character for these words; measure a little wide to be safe
-        java.util.function.ToIntFunction<String> width = str -> str.length() * 6 + 1;
+        ToIntFunction<String> width = str -> str.length() * 6 + 1;
         CoachLayout.Wrapper wrap = (text, max) -> CoachLayout.greedy(text, max, width);
         List<String[]> lessons = List.of(
                 new String[]{"Mouse", "Look to steer"}, new String[]{"W", "Fly where you look"},
@@ -812,7 +820,7 @@ public final class FlightGameTests {
      * server tick, and the allowance follows real time. At full speed the same moves would be put back.
      */
     private static void lagSurge(GameTestHelper h) {
-        java.util.function.LongSupplier real = FlightManager.clock;
+        LongSupplier real = FlightManager.clock;
         long[] now = {1_000_000_000L};
         try {
             FlightManager.clock = () -> now[0];
@@ -893,7 +901,7 @@ public final class FlightGameTests {
         p.setOnGround(true);
         FlightManager.INSTANCE.tick(p);
         FlightManager.Track t = FlightManager.INSTANCE.track(p);
-        h.assertTrue(t == null || !t.fading, "touching down ends the slow fall's watch");
+        h.assertTrue(t == null || !t.fading(), "touching down ends the slow fall's watch");
         h.succeed();
     }
 
@@ -1102,7 +1110,7 @@ public final class FlightGameTests {
                 }
             }
             h.assertTrue(checked > 20, "the flight sounds were found: " + checked);
-        } catch (java.io.IOException ex) {
+        } catch (IOException ex) {
             h.fail("could not read the sounds index: " + ex);
         }
         h.succeed();
@@ -1125,19 +1133,19 @@ public final class FlightGameTests {
             FlightManager.INSTANCE.tick(p);
         }
         FlightManager.Track t = FlightManager.INSTANCE.track(p);
-        h.assertTrue(t != null && t.brakeBeats == 0, "cruising sends no brake");
+        h.assertTrue(t != null && t.brakeBeats() == 0, "cruising sends no brake");
         // a hitch: the position stalls for a tick (the speed falls to nothing): still no brake
         FlightManager.INSTANCE.tick(p);
-        h.assertTrue(t.brakeBeats == 0, "a stalled tick is not a brake");
+        h.assertTrue(t.brakeBeats() == 0, "a stalled tick is not a brake");
         FlightManager.INSTANCE.keys(p, (byte)2);
         pos = pos.add(prof.cruise(), 0, 0);
         p.setPos(pos);
         FlightManager.INSTANCE.tick(p);
-        h.assertTrue(t.brakeBeats == 1, "the back key going down at speed sends one brake: " + t.brakeBeats);
+        h.assertTrue(t.brakeBeats() == 1, "the back key going down at speed sends one brake: " + t.brakeBeats());
         pos = pos.add(prof.cruise() * 0.8, 0, 0);
         p.setPos(pos);
         FlightManager.INSTANCE.tick(p);
-        h.assertTrue(t.brakeBeats == 1, "holding it sends no more");
+        h.assertTrue(t.brakeBeats() == 1, "holding it sends no more");
         h.succeed();
     }
 
@@ -1188,6 +1196,34 @@ public final class FlightGameTests {
         h.assertTrue(share > 0.18f && share < 0.32f, "about one segment in four is a gap: " + share);
         h.assertTrue(longest <= 4, "a gap is never a long hole: " + longest);
         h.assertTrue(TrailShape.gap(1234) == TrailShape.gap(1234), "a gap travels with its point (deterministic)");
+        h.succeed();
+    }
+
+    /**
+     * Speeding up through a turn hands steering from free movement to momentum without a seam. The turn rate eases off
+     * as the path lines up with the look; it must never kick back up mid-turn (the old hard switch at 0.7x cruise
+     * whipped the path by 4 to 5 degrees a tick extra).
+     */
+    private static void steadyTurnSeamless(GameTestHelper h) {
+        for (ResourceLocation id : List.of(FlightService.HERO, FlightService.BAT, FlightService.LICH)) {
+            FlightProfile p = FlightProfile.of(id);
+            FlightBody b = new FlightBody();
+            b.vz = p.cruise() * 0.4;
+            FlightInput east = in(1, 0, 0, false, -90, 0, FlightStyle.STEADY);
+            float heading = FlightBody.headingOf(b.velocity(), 0), lastTurn = Float.NaN, worstKick = 0;
+            int ticks = 0;
+            while (Math.abs(Mth.wrapDegrees(heading + 90)) > 2 && ticks < 120) {
+                FlightPhysics.step(p, b, east, 0.75);
+                float next = FlightBody.headingOf(b.velocity(), heading);
+                float turn = Math.abs(Mth.wrapDegrees(next - heading));
+                if (!Float.isNaN(lastTurn)) worstKick = Math.max(worstKick, turn - lastTurn);
+                lastTurn = turn;
+                heading = next;
+                ticks++;
+            }
+            h.assertTrue(ticks < 120, id + " comes round onto the look: " + ticks + " ticks");
+            h.assertTrue(worstKick < 1.5f, id + " turn rate kicks up mid-turn by " + worstKick + " degrees a tick");
+        }
         h.succeed();
     }
 }

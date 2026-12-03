@@ -19,6 +19,7 @@
   "axthers_heros.flight.config.bird_speed": "Bird form speed",
   "axthers_heros.flight.config.bird_surge": "Bird form surge",
   "axthers_heros.flight.config.camera_roll": "Camera roll",
+  "axthers_heros.flight.config.chase_camera": "Chase camera easing",
   "axthers_heros.flight.config.client": "Flight feel",
   "axthers_heros.flight.config.coach": "Show flight controls",
   "axthers_heros.flight.config.coach_flights_left": "Flights left with controls shown",

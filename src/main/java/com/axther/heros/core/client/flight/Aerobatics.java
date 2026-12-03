@@ -2,48 +2,154 @@ package com.axther.heros.core.client.flight;
 
 import com.axther.heros.api.client.FlightView;
 import com.axther.heros.api.service.FlightService;
-import com.axther.heros.core.flight.*;
+import com.axther.heros.core.flight.AirAction;
+import com.axther.heros.core.flight.FlightAim;
+import com.axther.heros.core.flight.FlightBody;
+import com.axther.heros.core.flight.FlightHitbox;
+import com.axther.heros.core.flight.FlightInput;
+import com.axther.heros.core.flight.FlightManager;
+import com.axther.heros.core.flight.FlightPayloads;
+import com.axther.heros.core.flight.ManualBoost;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
+import java.util.List;
+import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
-/** Each trick rotates about the pilot's current aim; mouse steering remains live throughout. */
+/**
+ * Hero aerobatics: flips and barrel rolls (R), the manual sonic boom (B) and its brake, and the unfolded aim that lets a
+ * pilot pitch straight through the vertical into inverted flight. Every trick rotates about the pilot's current aim, so
+ * mouse steering stays live throughout. First person turns 1:1 with the mouse; the chase camera's softer framing of the
+ * same motion lives in {@link FlightCamera}.
+ */
 public final class Aerobatics {
     private Aerobatics() {}
+
+    /** Vanilla's mouse-to-degrees factor (Entity#turn). */
+    private static final float MOUSE_DEGREES = 0.15f;
+    /** Chase camera: how much of a flip's pitch and a roll's roll it shows, at the trick's midpoint. */
+    private static final float CHASE_FLIP_ACCENT = 24f, CHASE_ROLL_ACCENT = 31f;
+    /** Sideways swing of a barrel roll's path at its midpoint (share of the speed). */
+    private static final double ROLL_SWING = 0.34;
+
     private record Spin(AirAction kind, int start) {
-        float age(Player p, float pt) { return p.tickCount - start - 1 + pt; }
+        float age(Player p, float pt) {
+            return p.tickCount - start - 1 + pt;
+        }
     }
-    private static final WeakHashMap<Player, Spin> spins = new WeakHashMap<>();
-    private static final WeakHashMap<Player, BodyTurn> bodyTurns = new WeakHashMap<>();
-    private static final class BodyTurn {
-        final Quaternionf previous = new Quaternionf(), current = new Quaternionf();
-        float weight, previousWeight;
-        int recovery;
-        boolean looping;
-        float previousPitch;
-    }
-    private static LocalPlayer owner;
+
+    private static final Map<Player, Spin> SPINS = new WeakHashMap<>();
+
+    // The local pilot's unfolded aim.
+    private static @Nullable LocalPlayer owner;
     private static boolean inverted;
-    private static FlightAim previousAim;
+    private static @Nullable FlightAim previousAim;
+    /** Flip pitch already turned into the player's real rotation (this tick and last). */
     private static float applied, previousApplied;
-    private static float chaseYaw, chaseYawO, chasePitch, chasePitchO;
+
+    // The manual boom.
     private static boolean boostHeld;
     private static int brakeTicks, boostFlash;
     private static double boostSpeed, brakeEntry;
     private static Vec3 boostDirection = Vec3.ZERO;
+    private static int clientTicks, boostFiredAt = Integer.MIN_VALUE / 2;
+    private static final List<Runnable> BOOST_LISTENERS = new CopyOnWriteArrayList<>();
+
+    // ------------------------------------------------------------------ queries
 
     public static boolean inverted(Player p) {
         return p instanceof LocalPlayer ? p == owner && inverted : FlightManager.data(p).inverted;
     }
+
+    /** The trick a flier is running, or null (an expired one is dropped here). */
+    public static @Nullable AirAction trick(Player p) {
+        Spin s = SPINS.get(p);
+        if (s == null) return null;
+        if (s.age(p, 1f) > AirAction.SPIN_TICKS || !FlightManager.data(p).airborne || !p.isAlive()) {
+            SPINS.remove(p);
+            return null;
+        }
+        return s.kind;
+    }
+
+    static float trickAge(Player p, float pt) {
+        Spin s = SPINS.get(p);
+        return s == null ? 0f : s.age(p, pt);
+    }
+
+    /** A barrel roll's roll angle, degrees (0 for a flip or no trick). */
+    static float trickRoll(Player p, float pt) {
+        Spin s = SPINS.get(p);
+        return s == null || s.kind.flip() ? 0f : s.kind.angle(s.age(p, pt));
+    }
+
+    /** 0..1: the HUD and camera share of a manual boom (held, plus the flash as it fires). */
+    static float boostIntensity() {
+        float flash = ManualBoost.strength(boostFlash);
+        return boostHeld ? 0.74f + 0.26f * flash : flash * 0.5f;
+    }
+
+    /** True during the client tick in which the local pilot's manual boom started. */
+    public static boolean boostFired() {
+        return boostFiredAt == clientTicks;
+    }
+
+    /** Ticks (with partial) since the local pilot's last manual boom started, or {@link Float#MAX_VALUE} if none. */
+    public static float ticksSinceBoost(float partialTick) {
+        int age = clientTicks - boostFiredAt;
+        return age < 0 || age > 1_000_000 ? Float.MAX_VALUE : age + partialTick;
+    }
+
+    /** Called once on the client thread whenever the local pilot's manual boom starts. */
+    public static void onBoost(Runnable listener) {
+        BOOST_LISTENERS.add(listener);
+    }
+
+    // ------------------------------------------------------------------ network
+
+    public static void start(FlightPayloads.ActionStarted msg) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !(mc.level.getEntity(msg.entity()) instanceof Player p)) return;
+        if (p instanceof LocalPlayer local && !flying(local)) return;
+        switch (msg.action()) {
+            case BOOM -> {
+                if (p == mc.player && !FlightManager.data(p).surgeLocked) startBoost(mc.player);
+            }
+            case END_BOOST -> {}
+            default -> {
+                SPINS.put(p, new Spin(msg.action(), p.tickCount));
+                if (p == mc.player) {
+                    owner = mc.player;
+                    applied = previousApplied = 0;
+                }
+            }
+        }
+    }
+
+    private static void startBoost(LocalPlayer p) {
+        owner = p;
+        FlightBody body = FlightController.BODY;
+        boostSpeed = ManualBoost.limit(FlightController.profile());
+        boostDirection = body.speed() < 0.05 ? p.getLookAngle() : body.velocity().normalize();
+        boostHeld = true;
+        brakeTicks = 0;
+        boostFlash = ManualBoost.FLASH_TICKS;
+        // packets land before the client tick: the boom belongs to the tick about to run
+        boostFiredAt = clientTicks + 1;
+        BOOST_LISTENERS.forEach(Runnable::run);
+    }
+
+    // ------------------------------------------------------------------ local aim
 
     private static boolean flying(LocalPlayer p) {
         return FlightController.powered() && FlightService.HERO.equals(FlightController.source())
@@ -51,51 +157,23 @@ public final class Aerobatics {
                 && !p.isInWater() && !p.isPassenger() && p.isAlive();
     }
 
-    public static void start(FlightPayloads.ActionStarted msg) {
-        var mc = Minecraft.getInstance();
-        if (mc.level == null || !(mc.level.getEntity(msg.entity()) instanceof Player p)) return;
-        if (p instanceof LocalPlayer local && !flying(local)) return;
-        if (msg.action() == AirAction.BOOM) {
-            if (p == mc.player && !FlightManager.data(p).surgeLocked) {
-                owner = mc.player;
-                var body = FlightController.BODY;
-                boostSpeed = ManualBoost.limit(FlightController.profile());
-                boostDirection = body.speed() < 0.05 ? p.getLookAngle() : body.velocity().normalize();
-                boostHeld = true;
-                brakeTicks = 0;
-                boostFlash = ManualBoost.FLASH_TICKS;
-            }
-        } else if (msg.action() != AirAction.END_BOOST) {
-            spins.put(p, new Spin(msg.action(), p.tickCount));
-            if (p == mc.player) { owner = mc.player; applied = previousApplied = 0; }
-        }
+    static FlightAim aim(Player p) {
+        return FlightAim.unfold(p.getYRot(), p.getXRot(), inverted(p));
     }
 
-    public static AirAction trick(Player p) {
-        var s = spins.get(p);
-        if (s == null) return null;
-        if (s.age(p, 1) > AirAction.SPIN_TICKS || !FlightManager.data(p).airborne || !p.isAlive()) {
-            spins.remove(p);
-            return null;
-        }
-        return s.kind;
-    }
-
-    private static float roll(Player p, float pt) {
-        var s = spins.get(p);
-        return s == null || s.kind.flip() ? 0 : s.kind.angle(s.age(p, pt));
-    }
-
-    static FlightAim cameraAim(LocalPlayer p, float pt, boolean chase) {
+    /**
+     * The local pilot's view this frame: the aim interpolated through either pole, plus the part of a flip the tick
+     * has not yet turned into the player's rotation (the chase camera shows only an accent of it). Null when the
+     * vanilla camera should be left alone.
+     */
+    static @Nullable FlightAim cameraAim(LocalPlayer p, float pt, boolean chase) {
         if (owner != p || previousAim == null || !flying(p)) return null;
         FlightAim view = previousAim.interpolate(aim(p), pt);
-        if (chase) view = view.turn(Mth.lerp(pt, chaseYawO, chaseYaw), Mth.lerp(pt, chasePitchO, chasePitch));
-        var spin = spins.get(p);
+        Spin spin = SPINS.get(p);
         if (spin == null || !spin.kind.flip()) return view;
-        float phase = spin.age(p, pt);
-        float sampled = Mth.lerp(pt, previousApplied, applied);
-        float turn = chase ? chaseAccent(spin, phase, 24f) : spin.kind.angle(phase);
-        return view.turn(0, turn - sampled);
+        float age = spin.age(p, pt);
+        float turn = chase ? accent(spin.kind, age, CHASE_FLIP_ACCENT) : spin.kind.angle(age);
+        return view.turn(0, turn - Mth.lerp(pt, previousApplied, applied));
     }
 
     public static float cameraRoll(LocalPlayer p, float pt) {
@@ -103,21 +181,17 @@ public final class Aerobatics {
     }
 
     static float cameraRoll(LocalPlayer p, float pt, boolean chase) {
-        var spin = spins.get(p);
-        if (spin == null || spin.kind.flip()) return 0;
-        float phase = spin.age(p, pt);
-        return chase ? chaseAccent(spin, phase, 31f) : spin.kind.angle(phase);
+        Spin spin = SPINS.get(p);
+        if (spin == null || spin.kind.flip()) return 0f;
+        float age = spin.age(p, pt);
+        return chase ? accent(spin.kind, age, CHASE_ROLL_ACCENT) : spin.kind.angle(age);
     }
 
-    private static float chaseAccent(Spin spin, float age, float amount) {
-        float t = Mth.clamp(age / AirAction.SPIN_TICKS, 0, 1);
-        float bell = Mth.sin(Mth.PI * t);
-        float sign = spin.kind == AirAction.BACK || spin.kind == AirAction.LEFT_ROLL ? -1 : 1;
+    /** A bell-shaped share of a trick for the chase camera: it suggests the rotation without spinning the world. */
+    private static float accent(AirAction kind, float age, float amount) {
+        float bell = Mth.sin(Mth.PI * Mth.clamp(age / AirAction.SPIN_TICKS, 0f, 1f));
+        float sign = kind == AirAction.BACK || kind == AirAction.LEFT_ROLL ? -1f : 1f;
         return sign * amount * bell * bell;
-    }
-
-    private static FlightAim aim(Player p) {
-        return FlightAim.unfold(p.getYRot(), p.getXRot(), inverted(p));
     }
 
     private static void turn(LocalPlayer p, float yaw, float pitch, boolean mouse) {
@@ -128,82 +202,73 @@ public final class Aerobatics {
         p.setXRot(x);
         p.setYRot(y);
         if (mouse) {
-            // Vanilla applies mouse movement immediately. Shift both render samples with it.
+            // vanilla applies mouse motion at once: shift both render samples with it so the view never lags the mouse
             previousAim = previousAim == null ? next : previousAim.turn(yaw, pitch);
             p.xRotO = Mth.clamp(p.xRotO + (x - wasX), -90, 90);
             p.yRotO += y - wasY;
         } else if (inverted != next.inverted()) {
-            // Only the camera and flight rig interpolate through the pole. Other vanilla consumers
-            // should not sweep through a synthetic 180-degree change in heading.
+            // only the camera and the rig interpolate through the pole; other vanilla readers must not see a 180 sweep
             p.xRotO = x;
             p.yRotO = y;
         }
         inverted = next.inverted();
     }
 
+    /** Mouse look while flying (from {@code Entity#turn}): true when handled here. */
     public static boolean mouseTurn(LocalPlayer p, double dx, double dy) {
         if (!flying(p)) return false;
-        if (owner != p) { clearLocal(); owner = p; }
-        var mc = Minecraft.getInstance();
+        if (owner != p) {
+            clearLocal();
+            owner = p;
+        }
+        Minecraft mc = Minecraft.getInstance();
         boolean chase = !mc.options.getCameraType().isFirstPerson();
-        float partial = mc.getTimer().getGameTimeDeltaPartialTick(true);
-        float a = cameraRoll(p, partial, chase) * Mth.DEG_TO_RAD;
-        float x = (float)dx * 0.15f, y = (float)dy * 0.15f;
-        FlightAim view = cameraAim(p, partial, chase);
-        float yaw = ((view != null ? view.inverted() : inverted) ? -1 : 1) * (x * Mth.cos(a) - y * Mth.sin(a));
+        float pt = mc.getTimer().getGameTimeDeltaPartialTick(true);
+        // mouse axes follow the rolled view, so "up" on the mouse is always "up" on screen
+        float a = cameraRoll(p, pt, chase) * Mth.DEG_TO_RAD;
+        float x = (float) dx * MOUSE_DEGREES, y = (float) dy * MOUSE_DEGREES;
+        FlightAim view = cameraAim(p, pt, chase);
+        boolean upsideDown = view != null ? view.inverted() : inverted;
+        float yaw = (upsideDown ? -1f : 1f) * (x * Mth.cos(a) - y * Mth.sin(a));
         float pitch = y * Mth.cos(a) + x * Mth.sin(a);
         turn(p, yaw, pitch, true);
-        if (chase) {
-            // Most of the mouse motion reaches the lens immediately. Only a bounded remainder settles.
-            float oldYaw = chaseYaw, oldPitch = chasePitch;
-            chaseYaw = Mth.clamp(chaseYaw - yaw * 0.30f, -12f, 12f);
-            chasePitch = Mth.clamp(chasePitch - pitch * 0.24f, -8f, 8f);
-            chaseYawO = Mth.clamp(chaseYawO + chaseYaw - oldYaw, -12f, 12f);
-            chasePitchO = Mth.clamp(chasePitchO + chasePitch - oldPitch, -8f, 8f);
-        }
+        if (chase) FlightCamera.absorbTurn(yaw, pitch);
         return true;
     }
 
+    /** Before the flight step: sample the aim for interpolation and turn the player through a flip. */
     public static void beforeMove(LocalPlayer p) {
-        if (!flying(p)) { clearLocal(); return; }
-        if (owner != p) { clearLocal(); owner = p; }
+        if (!flying(p)) {
+            clearLocal();
+            return;
+        }
+        if (owner != p) {
+            clearLocal();
+            owner = p;
+        }
         previousAim = aim(p);
-        chaseYawO = chaseYaw;
-        chasePitchO = chasePitch;
-        chaseYaw *= 0.68f;
-        chasePitch *= 0.68f;
         previousApplied = applied;
-        var kind = trick(p);
+        AirAction kind = trick(p);
         if (kind != null && kind.flip()) {
-            float angle = kind.angle(spins.get(p).age(p, 1));
+            float angle = kind.angle(trickAge(p, 1f));
             turn(p, 0, angle - applied, false);
             applied = angle;
         }
         if (boostFlash > 0) boostFlash--;
     }
 
-    static float boostIntensity() {
-        float flash = ManualBoost.strength(boostFlash);
-        return boostHeld ? 0.74f + 0.26f * flash : flash * 0.5f;
-    }
+    // ------------------------------------------------------------------ motion
 
-    private static void stopBoost(double speed, boolean brake) {
-        if (!boostHeld) return;
-        boostHeld = false;
-        brakeEntry = speed;
-        brakeTicks = brake ? ManualBoost.BRAKE_TICKS : 0;
-        PacketDistributor.sendToServer(new FlightPayloads.Command(AirAction.END_BOOST));
-    }
-
-    public static void afterPhysics(LocalPlayer p, FlightBody body, double before) {
-        var input = FlightController.lastInput();
-        if (input.forward() < 0) stopBoost(before, true);
+    /** After the flight step: tricks bend the path, the boom holds its speed, and its brake bleeds it off. */
+    public static void afterPhysics(LocalPlayer p, FlightBody body, double speedBefore) {
+        FlightInput input = FlightController.lastInput();
+        if (input.forward() < 0) stopBoost(speedBefore, true);
         if (p.horizontalCollision || p.verticalCollision || p.onGround() || p.isInWater()) {
-            stopBoost(before, false);
+            stopBoost(speedBefore, false);
             brakeTicks = 0;
             return;
         }
-        applyTrickMotion(p, body);
+        trickMotion(p, body);
         if (boostHeld) {
             if (trick(p) != null && body.speed() > 0.04) boostDirection = body.velocity().normalize();
             else boostDirection = ManualBoost.steer(FlightController.profile(), boostDirection, input, body.carve, boostSpeed);
@@ -215,11 +280,19 @@ public final class Aerobatics {
         }
     }
 
-    private static void applyTrickMotion(LocalPlayer p, FlightBody body) {
+    private static void stopBoost(double speed, boolean brake) {
+        if (!boostHeld) return;
+        boostHeld = false;
+        brakeEntry = speed;
+        brakeTicks = brake ? ManualBoost.BRAKE_TICKS : 0;
+        PacketDistributor.sendToServer(new FlightPayloads.Command(AirAction.END_BOOST));
+    }
+
+    /** A flip carries the path along the aim; a barrel roll swings it round the aim in a corkscrew. */
+    private static void trickMotion(LocalPlayer p, FlightBody body) {
         AirAction kind = trick(p);
-        if (kind == null) return;
         double speed = body.speed();
-        if (speed < 0.06) return;
+        if (kind == null || speed < 0.06) return;
         Vec3 forward = p.getLookAngle();
         if (FlightController.lastInput().forward() < 0) forward = forward.reverse();
         if (kind.flip()) {
@@ -228,111 +301,60 @@ public final class Aerobatics {
         }
         Vec3 right = Vec3.directionFromRotation(0, aim(p).yaw() + 90);
         Vec3 up = right.cross(forward).normalize();
-        float a = roll(p, 1) * Mth.DEG_TO_RAD;
-        float t = Mth.clamp(spins.get(p).age(p, 1) / AirAction.SPIN_TICKS, 0, 1);
-        double envelope = 0.34 * Math.pow(Math.sin(Math.PI * t), 2);
+        float a = trickRoll(p, 1f) * Mth.DEG_TO_RAD;
+        float t = Mth.clamp(trickAge(p, 1f) / AirAction.SPIN_TICKS, 0f, 1f);
+        double envelope = ROLL_SWING * Math.pow(Math.sin(Math.PI * t), 2);
         double sign = kind == AirAction.LEFT_ROLL ? -1 : 1;
         Vec3 tangent = right.scale(sign * Mth.cos(a)).add(up.scale(sign * Mth.sin(a)));
         body.setVelocity(forward.add(tangent.scale(envelope)).normalize().scale(speed));
     }
 
-    /** Track a single world-space body orientation. The camera is free to lead the turn. */
+    // ------------------------------------------------------------------ the rig
+
     static void tick(ClientLevel level) {
-        bodyTurns.keySet().removeIf(p -> p.level() != level || p.isRemoved());
-        for (Player p : level.players()) {
-            FlightView.Pose pose = FlightPoses.INSTANCE.pose(p.getId(), 1);
-            var mode = pose.mode();
-            if (!FlightService.HERO.equals(FlightManager.data(p).source) || mode == FlightView.Mode.NONE
-                    || mode == FlightView.Mode.TAKEOFF || mode == FlightView.Mode.LANDING || mode == FlightView.Mode.FALL) {
-                bodyTurns.remove(p);
-                continue;
-            }
-            float heading = FlightPoses.INSTANCE.heading(p.getId(), 1, p.yBodyRot);
-            var path = FlightView.orientation(heading, pose.pitch(), pose.bank()).rotateY(-heading * Mth.DEG_TO_RAD);
-            FlightAim aim = aim(p);
-            BodyTurn body = bodyTurns.computeIfAbsent(p, player -> {
-                BodyTurn turn = new BodyTurn();
-                turn.current.set(path);
-                turn.previousPitch = aim.pitch();
-                return turn;
-            });
-            var spin = spins.get(p);
-            boolean upsideDown = inverted(p);
-            Vec3 movement = FlightPoses.INSTANCE.velocity(p.getId());
-            boolean steering = p.isLocalPlayer() ? FlightController.lastInput().forward() > 0
-                    : movement.dot(p.getLookAngle()) > 0.08;
-            float trickWeight = 0;
-            boolean trickActive = spin != null && trick(p) != null;
-            boolean guided = steering || trickActive;
-            float steep = guided ? Mth.clamp((Math.abs(aim.pitch()) - 40) / 54f, 0, 1) : 0;
-            if (trickActive) {
-                float age = spin.age(p, 1);
-                trickWeight = Math.min(Mth.clamp(age / 7, 0, 1), Mth.clamp((AirAction.SPIN_TICKS - age) / 9, 0, 1));
-            }
-            float pitchRate = Math.abs(Mth.wrapDegrees(aim.pitch() - body.previousPitch));
-            body.previousPitch = aim.pitch();
-            boolean looping = guided && (upsideDown || (steep >= 0.45f && pitchRate > 1.2f));
-            if (looping) body.recovery = 8;
-            else if (body.recovery > 0) body.recovery--;
-            body.looping = looping;
-            body.previousWeight = body.weight;
-            body.weight += (Math.max(steep, trickWeight) - body.weight) * 0.28f;
-            var target = guidedPose(p, aim, roll(p, 1));
-            float weight = body.weight * body.weight * (3 - 2 * body.weight);
-            body.previous.set(body.current);
-            body.current.slerp(path.slerp(target, weight), 0.42f);
-        }
+        clientTicks++;
+        BodyAttitude.tick(level);
     }
 
-    private static Quaternionf guidedPose(Player p, FlightAim aim, float roll) {
-        var target = new Quaternionf().rotateY(-aim.yaw() * Mth.DEG_TO_RAD)
-                .rotateX(aim.pitch() * Mth.DEG_TO_RAD)
-                .rotateZ(roll * Mth.DEG_TO_RAD).rotateX(Mth.HALF_PI);
-        Vec3 movement = p.isLocalPlayer() ? FlightController.BODY.velocity()
-                : p.position().subtract(p.xo, p.yo, p.zo);
-        if (movement.lengthSqr() < 0.03) return target;
-        Vector3f direction = movement.normalize().toVector3f();
-        Vector3f forward = target.transform(0f, 1f, 0f, new Vector3f());
-        if (forward.dot(direction) < -0.15f) return target;
-        var correction = new Quaternionf().rotationTo(forward, direction);
-        return target.premul(new Quaternionf().slerp(correction, 0.68f));
+    public static @Nullable String loopClip(Player p) {
+        return BodyAttitude.loopClip(p);
     }
 
-    public static String loopClip(Player p) {
-        var body = bodyTurns.get(p);
-        if (body == null || (p.isLocalPlayer() && FlightController.BODY.speed() < 0.16)) return null;
-        if (body.looping && inverted(p)) return "loop_inverted";
-        if (body.looping) return "loop_entry";
-        return body.recovery > 0 ? "loop_recover" : null;
-    }
-
+    /** 0..1: how far the rig faces the aim instead of its path (a loop, a steep pull, a trick). */
     public static float bodyAim(Player p, float pt) {
-        var body = bodyTurns.get(p);
-        return body == null ? 0 : Mth.lerp(pt, body.previousWeight, body.weight);
+        return BodyAttitude.weight(p, pt);
     }
 
+    /** Turns the rig (or the regular model) to its flight attitude, before the renderer's own yaw. */
     public static void orient(PoseStack stack, Player p, float modelYaw, FlightView.Pose pose, float pt) {
-        var body = bodyTurns.get(p);
         if (FlightHitbox.compact(p)) {
+            // the low hitbox: drop the body so it lies in the box instead of above it
             float prone = Math.abs(Mth.sin(pose.pitch() * Mth.DEG_TO_RAD));
             stack.translate(0, -0.43f * Math.max(prone, bodyAim(p, pt)), 0);
         }
-        if (body == null) {
+        Quaternionf attitude = BodyAttitude.at(p, pt);
+        if (attitude == null) {
             FlightView.orient(stack, modelYaw, pose.pitch(), pose.bank(), 0.9f);
             return;
         }
-        stack.rotateAround(new Quaternionf(body.previous).slerp(body.current, pt).rotateY(modelYaw * Mth.DEG_TO_RAD), 0, 0.9f, 0);
+        stack.rotateAround(attitude.rotateY(modelYaw * Mth.DEG_TO_RAD), 0, 0.9f, 0);
     }
 
     public static void clearLocal() {
-        if (owner != null) spins.remove(owner);
+        if (owner != null) SPINS.remove(owner);
         owner = null;
         inverted = false;
         previousAim = null;
-        chaseYaw = chaseYawO = chasePitch = chasePitchO = 0;
         applied = previousApplied = 0;
         boostHeld = false;
         boostFlash = brakeTicks = 0;
+        FlightCamera.clearChase();
     }
-    public static void reset() { clearLocal(); spins.clear(); bodyTurns.clear(); }
+
+    public static void reset() {
+        clearLocal();
+        SPINS.clear();
+        BodyAttitude.clear();
+        boostFiredAt = Integer.MIN_VALUE / 2;
+    }
 }

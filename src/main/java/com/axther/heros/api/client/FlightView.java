@@ -6,14 +6,14 @@ import org.joml.Quaternionf;
 import java.util.Objects;
 
 /**
- * How a flying player looks this frame, for renderers that draw a flier in their own model (Bat Form, the druid's
- * bird). <b>Client side only.</b> Core's flight client installs the live view; it tracks every flying player it
- * can see (the local player from its own prediction, others from their motion), so a renderer only reads it.
+ * How a flying player looks this frame, for renderers that draw a flier in their own model. <b>Client side only.</b>
+ * The flight client installs the live view; it tracks every flying player in sight (the local player from its own
+ * prediction, others from their observed motion), so a renderer only reads it.
  * <p>
- * Angles are degrees in world terms: {@code pitch} is how far the body lies forward from upright (0 standing, 90
- * flat, past 90 nose down in a dive), {@code bank} is the roll into a turn (positive: right side down), {@code path} is
- * the pitch of the line of travel (positive descending, 0 level or hovering), for creatures whose rest pose is already
- * flying level.
+ * Angles are degrees in world terms: {@code pitch} is how far the body lies forward from upright (0 standing, 90 flat,
+ * past 90 nose down in a dive), {@code bank} is the roll into a turn (positive: right side down), {@code path} is the
+ * pitch of the line of travel (positive descending, 0 level or hovering), for creatures whose rest pose already flies
+ * level.
  */
 public interface FlightView {
     /**

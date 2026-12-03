@@ -2,7 +2,10 @@ package com.axther.heros.core.flight;
 
 import net.minecraft.util.Mth;
 
-/** Unfolded pilot angles for rendering through either pole. Vanilla movement uses the folded representation. */
+/**
+ * Pilot angles unfolded past the poles: pitch runs the full circle so a loop renders continuously. Vanilla movement uses
+ * the folded form (pitch within +-90, yaw flipped while inverted).
+ */
 public record FlightAim(float yaw, float pitch) {
     public static FlightAim unfold(float yaw, float pitch, boolean inverted) {
         return inverted ? new FlightAim(yaw - 180, Mth.wrapDegrees(180 - pitch)) : new FlightAim(yaw, pitch);
@@ -16,6 +19,7 @@ public record FlightAim(float yaw, float pitch) {
         return new FlightAim(Mth.rotLerp(partial, yaw, next.yaw), Mth.rotLerp(partial, pitch, next.pitch));
     }
 
+    /** Past a pole: the pilot is upside down. */
     public boolean inverted() {
         return Math.abs(pitch) > 90;
     }

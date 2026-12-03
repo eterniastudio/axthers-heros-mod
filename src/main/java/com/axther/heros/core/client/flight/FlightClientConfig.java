@@ -10,6 +10,7 @@ public final class FlightClientConfig {
     public static final ModConfigSpec.DoubleValue CAMERA_ROLL;
     public static final ModConfigSpec.DoubleValue FOV_EFFECT;
     public static final ModConfigSpec.DoubleValue DIVE_FOV;
+    public static final ModConfigSpec.DoubleValue CHASE_CAMERA;
     public static final ModConfigSpec.BooleanValue LANDING_HITCH;
     public static final ModConfigSpec.DoubleValue SPEED_LINES;
     public static final ModConfigSpec.DoubleValue WIND_VOLUME;
@@ -27,6 +28,8 @@ public final class FlightClientConfig {
                 .translation("axthers_heros.flight.config.fov_effect").defineInRange("fov_effect", 1.0, 0.0, 1.0);
         DIVE_FOV = b.comment("How much the view widens as a dive steepens, on top of the speed widening (0 turns it off)")
                 .translation("axthers_heros.flight.config.dive_fov").defineInRange("dive_fov", 1.0, 0.0, 1.0);
+        CHASE_CAMERA = b.comment("Third person: how much the camera eases behind your turns, leans into long carves and drops back at speed (0 = rigid)")
+                .translation("axthers_heros.flight.config.chase_camera").defineInRange("chase_camera", 1.0, 0.0, 1.0);
         LANDING_HITCH = b.comment("The world holds for a beat on a hard landing or a crash")
                 .translation("axthers_heros.flight.config.landing_hitch").define("landing_hitch", true);
         SPEED_LINES = b.comment("Strength of the speed lines at the edge of the screen (0 = none)")

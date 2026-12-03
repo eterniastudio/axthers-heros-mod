@@ -1,5 +1,6 @@
 package com.axther.heros.api.service;
 
+import com.axther.heros.AxthersHeros;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -8,49 +9,46 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Optional;
 
 /**
- * the mod's shared flight controller (core): camera-steered flight with momentum, banking, a speed surge and a
- * swaying carve style, plus takeoff, landing, camera, sound and pose for every source. A module that lets a player
- * fly grants a <b>source</b> instead of touching {@code Abilities.mayfly}; core owns the creative-flight modifier, the
- * physics, the server's movement check, fall damage while flying, and the visuals. Install: core.
+ * Camera-steered flight with momentum, banking, a speed surge and a swaying carve style, shared by every flight source.
+ * A feature that lets a player fly <b>grants</b> a source instead of touching {@code Abilities.mayfly}; the flight core
+ * owns the creative-flight modifier, the physics, the server's movement check, fall damage while flying and the visuals.
  * <p>
- * Each source picks a flight profile (speed, agility, hover or glide, wing flaps) and a pose set. A player may hold
- * several grants at once; the one with the highest {@link #priority} flies. Grants are not saved: a temporary source re-grants
- * on its own tick (a form, an effect) or for a fixed time (a spell), so a logout or crash never leaves a survival
- * player able to fly.
+ * Each source has a flight profile (speed, agility, hover or glide, wing flaps). A player may hold several grants at once;
+ * the one with the highest {@link #priority} flies. Grants are never saved: a temporary source re-grants on its own tick
+ * or for a fixed time, so a logout or crash never leaves a survival player able to fly.
  */
 public interface FlightService {
     /** Hero flight: balanced, quick, with a full surge. */
-    ResourceLocation HERO = ResourceLocation.fromNamespaceAndPath("axthers_heros", "hero");
-    /** A sorcerer's self-cast levitation: a slow, steerable float with no surge. */
-    ResourceLocation LEVITATION = ResourceLocation.fromNamespaceAndPath("axthers_heros", "levitation");
-    /** Necromancy capstone Pale Ascension: a slow, heavy drift. */
-    ResourceLocation LICH = ResourceLocation.fromNamespaceAndPath("axthers_heros", "lich");
-    /** Vampire Bat Form: twitchy, tight turns, wing flaps. */
-    ResourceLocation BAT = ResourceLocation.fromNamespaceAndPath("axthers_heros", "bat");
-    /** Witchcraft bird form (Wings of the Rook): long glides, wing flaps, fast dives. */
-    ResourceLocation BIRD = ResourceLocation.fromNamespaceAndPath("axthers_heros", "bird");
-    /** Astral projection: a frictionless spirit drift. */
-    ResourceLocation ASTRAL = ResourceLocation.fromNamespaceAndPath("axthers_heros", "astral");
-    /** Unpowered glide (the Bat-wing Cloak): no climbing, speed comes from height. */
-    ResourceLocation GLIDE = ResourceLocation.fromNamespaceAndPath("axthers_heros", "glide");
+    ResourceLocation HERO = AxthersHeros.id("hero");
+    /** A slow, steerable float with no surge. */
+    ResourceLocation LEVITATION = AxthersHeros.id("levitation");
+    /** A slow, heavy drift with no surge. */
+    ResourceLocation LICH = AxthersHeros.id("lich");
+    /** Twitchy, tight turns, wing flaps. */
+    ResourceLocation BAT = AxthersHeros.id("bat");
+    /** Long glides, wing flaps, fast dives. */
+    ResourceLocation BIRD = AxthersHeros.id("bird");
+    /** A fast, frictionless spirit drift. */
+    ResourceLocation ASTRAL = AxthersHeros.id("astral");
+    /** Unpowered glide: no climbing, speed comes from height. */
+    ResourceLocation GLIDE = AxthersHeros.id("glide");
     /**
      * Not a grant: the pose source of a player riding a flying mount (an entity type in the tag
-     * {@code axthers_heros:flight_mounts}, such as the witch's broom). The mount flies itself; core gives its rider the
-     * flight camera, wind, speed lines and a banked pose.
+     * {@code axthers_heros:flight_mounts}). The mount flies itself; its rider gets the flight camera, wind and a banked pose.
      */
-    ResourceLocation MOUNT = ResourceLocation.fromNamespaceAndPath("axthers_heros", "mount");
+    ResourceLocation MOUNT = AxthersHeros.id("mount");
+
+    /** How long a grant without a time holds after the last {@link #grant} call. */
+    int HELD_TICKS = 40;
 
     /**
-     * Grant flight from {@code source} for {@code ticks} (0 or less: until {@link #revoke}d, or until the source stops
-     * re-granting it; a grant without a time lasts {@link #HELD_TICKS} after the last call, so call it every tick or
-     * second while it should hold). Granting does not lift the player; {@link #takeOff} does.
+     * Grant flight from {@code source} for {@code ticks}. With {@code ticks <= 0} the grant holds for {@link #HELD_TICKS}
+     * after the last call, so call it every tick (or second) while it should hold, or until {@link #revoke}. Granting
+     * does not lift the player; {@link #takeOff} does.
      */
     void grant(ServerPlayer player, ResourceLocation source, int ticks);
 
-    /**
-     * Take back the flight {@code source} granted. A player left without any grant in mid-air falls slowly until they
-     * land (they never die of a flight ending).
-     */
+    /** Take back {@code source}'s grant. A player left without any grant in mid-air falls slowly until they land. */
     void revoke(ServerPlayer player, ResourceLocation source);
 
     /** Whether {@code source} currently grants this player flight (server side). */
@@ -59,31 +57,29 @@ public interface FlightService {
     /** The source flying the player right now, on either side (synced to every client that sees the player). */
     Optional<ResourceLocation> source(Player player);
 
-    /** True while the player is airborne under hero flight (powered or gliding), on either side. */
+    /** True while the player is airborne under flight (powered or gliding), on either side. */
     boolean flying(Player player);
 
-    /** Lift the player into the air now with the takeoff beat (a transformation, a cast). Needs a grant. */
+    /** Lift the player into the air now with the takeoff beat. Needs a grant. */
     void takeOff(ServerPlayer player);
 
     /**
-     * End {@code source}'s flight with a deliberate set-down: a release beat everyone near sees and hears (a gesture
-     * and a sound), then the same safe fall as {@link #revoke}. Use it when the player chose to stop flying.
+     * End {@code source}'s flight with a deliberate set-down: a release beat everyone near sees and hears, then the
+     * same safe fall as {@link #revoke}. Use it when the player chose to stop flying.
      */
     default void setDown(ServerPlayer player, ResourceLocation source) {
         revoke(player, source);
     }
 
     /**
-     * Warn the flier that their flight ends in {@code ticksLeft} ticks (an upkeep about to run dry, an effect's remaining
-     * time). It may be called every tick with the time left: the warning only shows once that falls within the
-     * configured window. 0 clears it. Timed grants warn on their own. An end that moves later by a second or less keeps
-     * the earlier one (a trickle of regained Aether or Vitae does not jitter it), so the warning errs early, never late.
+     * Warn the flier that their flight ends in {@code ticksLeft} ticks. Safe to call every tick: the warning only shows
+     * once the time left falls within the configured window, and 0 clears it. Timed grants warn on their own. An end
+     * that moves later by a second or less keeps the earlier one, so a slowly refilling resource does not jitter it.
      */
     default void warn(ServerPlayer player, int ticksLeft) {}
 
     /**
-     * Push a flier (a spell's blast, a gust): applies the push and lets the server's movement check allow it, which a
-     * plain {@code push} on a flier would trip.
+     * Push a flier (a blast, a gust). Unlike a plain {@code push}, the server's movement check is told to allow it.
      */
     default void impulse(ServerPlayer player, Vec3 push) {
         player.push(push.x, push.y, push.z);
@@ -100,7 +96,4 @@ public interface FlightService {
         if (GLIDE.equals(source)) return 10;
         return 0;
     }
-
-    /** How long a grant without a time holds after the last {@link #grant} call. */
-    int HELD_TICKS = 40;
 }

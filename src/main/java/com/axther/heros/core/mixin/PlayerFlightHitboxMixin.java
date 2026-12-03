@@ -11,13 +11,17 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+/** Gives a player in powered flight the compact hitbox {@link FlightHitbox} asks for. */
 @Mixin(Player.class)
 abstract class PlayerFlightHitboxMixin implements FlightHitbox {
-    // A little headroom lets a pilot enter a one-block gap without lining up to a fraction of a pixel.
-    @Unique private static final EntityDimensions AXTHERS_FLIGHT_SIZE = EntityDimensions.fixed(0.6f, 15f / 16).withEyeHeight(0.76f);
-    @Unique private boolean axthersHeros$compactFlight;
+    // A little under one block tall, so a flier can enter a one-block gap without lining up to the pixel.
+    @Unique
+    private static final EntityDimensions axthersHeros$FLIGHT_SIZE = EntityDimensions.fixed(0.6f, 15f / 16).withEyeHeight(0.76f);
+    @Unique
+    private boolean axthersHeros$compactFlight;
 
-    @Shadow protected abstract void updatePlayerPose();
+    @Shadow
+    protected abstract void updatePlayerPose();
 
     @Override
     public boolean axthersHeros$compactFlight() {
@@ -29,16 +33,17 @@ abstract class PlayerFlightHitboxMixin implements FlightHitbox {
         if (axthersHeros$compactFlight == compact) return;
         axthersHeros$compactFlight = compact;
         Player player = (Player) (Object) this;
-        Pose previous = player.getPose();
-        // Releasing flight in a tunnel can give way to vanilla crawling before the hitbox expands.
+        Pose before = player.getPose();
+        // Leaving flight inside a tunnel must fall back to vanilla crawling before the hitbox grows.
         if (!compact) updatePlayerPose();
-        if (previous == player.getPose()) player.refreshDimensions();
+        // A pose change already refreshed the dimensions.
+        if (before == player.getPose()) player.refreshDimensions();
     }
 
     @Inject(method = "getDefaultDimensions", at = @At("HEAD"), cancellable = true)
     private void axthersHeros$flightSize(Pose pose, CallbackInfoReturnable<EntityDimensions> result) {
         if (axthersHeros$compactFlight && (pose == Pose.STANDING || pose == Pose.CROUCHING || pose == Pose.SWIMMING)) {
-            result.setReturnValue(AXTHERS_FLIGHT_SIZE);
+            result.setReturnValue(axthersHeros$FLIGHT_SIZE);
         }
     }
 }

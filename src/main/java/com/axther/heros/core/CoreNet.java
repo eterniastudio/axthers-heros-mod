@@ -10,24 +10,27 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Flight packet delivery and attachment sync. */
+/** Packet delivery and attachment sync that tolerate vanilla clients and mock players. */
 public final class CoreNet {
     private CoreNet() {}
 
     /** Sends only when the player's client negotiated this payload's channel. */
     public static void send(ServerPlayer player, CustomPacketPayload payload) {
-        if (player.connection != null && player.connection.hasChannel(payload.type())) PacketDistributor.sendToPlayer(player, payload);
-    }
-
-    /** Runs {@code action} for every connected player within the radius, with their distance. */
-    public static void forPlayersNear(ServerLevel level, Vec3 center, double radius, Consumer<ServerPlayer> action) {
-        double r2 = radius * radius;
-        for (ServerPlayer p : level.players()) {
-            if (p.connection != null && p.position().distanceToSqr(center) <= r2) action.accept(p);
+        if (player.connection != null && player.connection.hasChannel(payload.type())) {
+            PacketDistributor.sendToPlayer(player, payload);
         }
     }
 
+    /** Runs {@code action} for every connected player within {@code radius} of {@code center}. */
+    public static void forPlayersNear(ServerLevel level, Vec3 center, double radius, Consumer<ServerPlayer> action) {
+        double radiusSqr = radius * radius;
+        for (ServerPlayer player : level.players()) {
+            if (player.connection != null && player.position().distanceToSqr(center) <= radiusSqr) action.accept(player);
+        }
+    }
+
+    /** Pushes an attachment to clients; NeoForge itself skips clients without the sync channel. */
     public static <T> void sync(ServerPlayer player, Supplier<AttachmentType<T>> type) {
-        if (player.connection != null) player.syncData(type.get()); // NeoForge skips clients without the sync channel
+        if (player.connection != null) player.syncData(type.get());
     }
 }

@@ -10,7 +10,7 @@ public final class FlightBody {
     public double vx, vy, vz;
     /** 0..1: how far into the surge (ramps up over about a second and a half, down faster). */
     public float surge;
-    /** Sustained forward sprint after the initial burst, charged over six seconds. */
+    /** 0..1: sustained surge beyond the initial burst, charged over six seconds. */
     public float sustained;
     /** Roll into the turn in degrees (positive: right side down) and its rate, a damped spring. */
     public float bank, bankVel;
@@ -19,7 +19,7 @@ public final class FlightBody {
     /** Turn rate of the path last tick, degrees per tick (positive: turning right). */
     public float turnRate;
     public float swayPhase;
-    /** Smoothed lateral input. A short tap trims the course, a held key commits to a carve. */
+    /** Smoothed lateral input: a short tap trims the course, a held key commits to a carve. */
     public float carve;
     public int age;
     /** Ticks into the takeoff beat, or -1 when not taking off. */
@@ -39,6 +39,12 @@ public final class FlightBody {
         vz = v.z;
     }
 
+    public void scaleVelocity(double k) {
+        vx *= k;
+        vy *= k;
+        vz *= k;
+    }
+
     public double speed() {
         return Math.sqrt(vx * vx + vy * vy + vz * vz);
     }
@@ -47,16 +53,17 @@ public final class FlightBody {
         return Math.sqrt(vx * vx + vz * vz);
     }
 
+    /** Starts over from velocity {@code v}: every ramp, spring and beat is cleared. The heading follows {@code v}. */
     public void reset(Vec3 v) {
         setVelocity(v);
         surge = sustained = 0;
-        stagger = 0;
+        bank = bankVel = 0;
+        turnRate = 0;
         swayPhase = 0;
         carve = 0;
         age = 0;
-        bank = bankVel = 0;
-        turnRate = 0;
         takeoff = -1;
+        stagger = 0;
         heading = headingOf(v, heading);
     }
 

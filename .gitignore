@@ -40,3 +40,7 @@ run-1.21.1/
 repo/
 !**/src/**/repo/
 /logs/
+
+### Local test worlds and kept release JARs ###
+run-*/
+releases/

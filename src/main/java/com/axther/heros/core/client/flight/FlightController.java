@@ -1,56 +1,67 @@
 package com.axther.heros.core.client.flight;
 
 import com.axther.heros.core.client.fx.ClientFx;
-import com.axther.heros.core.flight.FlightBody;
 import com.axther.heros.core.flight.FlightAim;
+import com.axther.heros.core.flight.FlightBody;
 import com.axther.heros.core.flight.FlightConfig;
 import com.axther.heros.core.flight.FlightData;
-import com.axther.heros.core.flight.FlightInput;
 import com.axther.heros.core.flight.FlightHitbox;
+import com.axther.heros.core.flight.FlightInput;
 import com.axther.heros.core.flight.FlightManager;
 import com.axther.heros.core.flight.FlightPayloads;
 import com.axther.heros.core.flight.FlightPhysics;
 import com.axther.heros.core.flight.FlightProfile;
 import com.axther.heros.core.flight.FlightStyle;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Abilities;
-import net.minecraft.client.player.Input;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Client prediction of the local player's flight. Runs {@link FlightPhysics} on the player's own keys and look in
- * {@link MovementInputUpdateEvent} (after the keys are read, before vanilla moves the player) and hands vanilla the
- * velocity to move by; vanilla's own flight push is switched off for the duration by zeroing the client copy of the
- * flying speed. After the move, collisions are fed back into the body so walls stop it and the ground lands it, and
- * anything that pushed the player between ticks (a blow, a blast, a launch) is folded into the body, which staggers.
- * Movement stays client-authoritative, so flight answers the keys on the same frame at any ping; the server holds
- * every report to the fastest the model can move (see {@code FlightManager}).
+ * Client prediction of the local player's flight. {@link FlightPhysics} runs on the player's own keys and look in
+ * {@link MovementInputUpdateEvent} (after the keys are read, before vanilla moves the player) and vanilla is handed the
+ * velocity to move by; vanilla's own flight push is muted meanwhile. After the move, collisions feed back into the body
+ * (walls stop it, floors land it), and anything that pushed the player between ticks is folded in as a blow.
+ * Movement stays client-authoritative, so flight answers the keys on the same frame at any ping; the server bounds
+ * every report by what the model can do.
  */
 public final class FlightController {
     private FlightController() {}
 
     public static final FlightBody BODY = new FlightBody();
-    private static boolean engaged;
-    private static boolean powered;
+
+    /** A move longer than this (blocks) between ticks was a teleport or a correction, not flight. */
+    private static final double TELEPORT_DISTANCE = 16;
+    /** A push between ticks stronger than this (blocks/tick) jolts the camera. */
+    private static final double FELT_PUSH = 0.12;
+    /** Gliding: clear air (blocks) below a real fall, and below a jump held to open the glide on purpose. */
+    private static final double GLIDE_FALL_CLEARANCE = 6, GLIDE_JUMP_CLEARANCE = 2;
+    /** Unpowered flights shorter than this (ticks) end without a landing beat: a hop off a ledge. */
+    private static final int MIN_GLIDE_FOR_LANDING = 20;
+
+    private static boolean engaged, powered;
     private static ResourceLocation source = FlightData.NONE;
     private static @Nullable FlightProfile profile;
+    private static int engagedTicks;
+    private static FlightInput lastInput = FlightInput.IDLE;
+    /** Style chosen here and not yet confirmed by the server (null: none pending). */
+    private static @Nullable FlightStyle pendingStyle;
+
     private static float savedFlyingSpeed = -1;
+    private static byte sentKeys = -1;
+    private static boolean backHeld;
+
     private static @Nullable Vec3 lastPos;
     private static Vec3 lastVelocity = Vec3.ZERO;
     /** The player's velocity at the end of the last tick: anything that changed it before this tick pushed us. */
     private static @Nullable Vec3 postMove;
-    private static FlightInput lastInput = FlightInput.IDLE;
-    /** Style chosen on this client and not yet confirmed by the server (null: none pending). */
-    private static @Nullable FlightStyle pendingStyle;
-    private static int engagedTicks;
-    /** The back key was held last tick (a hard stop flares as it goes down). */
-    private static boolean backHeld;
-    private static byte sentKeys = -1;
+
+    // ------------------------------------------------------------------ state
 
     public static boolean engaged() {
         return engaged;
@@ -82,7 +93,7 @@ public final class FlightController {
         return pendingStyle != null ? pendingStyle : d.style;
     }
 
-    /** The flight style key: flip between steady and sway, predicted here, confirmed by the server. */
+    /** The style key: flip between Steady and Fluent, predicted here and confirmed by the server. */
     public static void toggleStyle(LocalPlayer p) {
         FlightData d = FlightManager.data(p);
         if (!d.active()) return;
@@ -92,6 +103,11 @@ public final class FlightController {
         FlightAudio.style(p, next);
         FlightHud.styleChanged(next);
         FlightHud.coachUsed(FlightHud.Control.STYLE);
+    }
+
+    /** A gentle scrape along the floor continues as a skim; a deliberate descent still lands. */
+    public static boolean skimmingFloor(LocalPlayer p) {
+        return engaged && FlightHitbox.compact(p) && lastInput.vertical() >= 0 && BODY.vy >= -0.075;
     }
 
     // ------------------------------------------------------------------ the step
@@ -110,56 +126,77 @@ public final class FlightController {
         Input keys = e.getInput();
         boolean sprintHeld = p.isSprinting() || Minecraft.getInstance().options.keySprint.isDown();
         Aerobatics.beforeMove(p);
-        byte mask = (byte)((keys.up ? 1 : 0) | (keys.down ? 2 : 0) | (keys.jumping ? 4 : 0) | (sprintHeld ? 8 : 0) | (Aerobatics.inverted(p) ? 16 : 0));
-        if (mask != sentKeys) {
-            PacketDistributor.sendToServer(new FlightPayloads.Keys(mask));
-            sentKeys = mask;
-        }
-        boolean busy = p.isPassenger() || p.isSpectator() || p.isSleeping() || !p.isAlive() || p.isFallFlying();
-        boolean want;
-        if (prof.powered()) {
-            want = p.getAbilities().flying && !busy;
-        } else {
-            // a glide opens on intent (jump held over 2 blocks of air) or a real fall (falling fast with 6 blocks of
-            // clear air below); never inside an ordinary jump or off a small ledge (the server mirrors this rule)
-            boolean falling = !busy && !p.onGround() && !p.getAbilities().flying && !p.isInWater() && !keys.shiftKeyDown;
-            double vy = p.getDeltaMovement().y;
-            boolean opens = (vy < -0.5 && clearBelow(p, 6.0)) || (keys.jumping && vy < -0.1 && clearBelow(p, 2.0));
-            want = falling && (engaged || opens);
-        }
+        sendKeys(keys, sprintHeld, Aerobatics.inverted(p));
+
+        boolean want = wantsFlight(p, prof, keys);
         if (want && !engaged) engage(p, prof, src);
         else if (!want && engaged) {
             disengage(p);
             return;
         }
         if (!engaged) return;
+
         source = src;
         profile = prof;
         powered = prof.powered();
         if (powered) muteVanillaFlight(p.getAbilities());
         foldPushes(p);
         BODY.grounded = p.onGround();
-        boolean sprint = sprintHeld && !d.surgeLocked;
-        FlightAim aim = FlightAim.unfold(p.getYRot(), p.getXRot(), Aerobatics.inverted(p));
-        FlightInput in = new FlightInput((keys.up ? 1 : 0) - (keys.down ? 1 : 0), (keys.right ? 1 : 0) - (keys.left ? 1 : 0), (keys.jumping ? 1 : 0) - (keys.shiftKeyDown ? 1 : 0), sprint, aim.yaw(), aim.pitch(), style(d));
-        if (d.surgeLocked && in.surge()) in = new FlightInput(in.forward(), in.strafe(), in.vertical(), false, in.yaw(), in.pitch(), in.style());
+
+        FlightInput in = readInput(p, d, keys, sprintHeld && !d.surgeLocked);
         lastInput = in;
         coach(in, p);
-        // a hard stop: the back key going down at speed flares the body (others see it from the server's beat)
-        boolean back = in.forward() < 0;
-        if (back && !backHeld && powered && BODY.horizontalSpeed() > prof.cruise() * 0.7) FlightPoses.brake(p.getId());
-        backHeld = back;
+        flareOnHardStop(p, prof, in);
+
         float surgeBefore = BODY.surge;
         int takeoffBefore = BODY.takeoff;
         double speedBefore = BODY.speed();
         FlightPhysics.move(prof, BODY, in, FlightConfig.get(FlightConfig.TAKEOFF_STRENGTH));
-        // the launch: the FOV punch is timed so its peak lands on the top of the rise
+        // the launch punch is timed so its peak lands on the top of the rise
         if (takeoffBefore == FlightPhysics.TAKEOFF_WINDUP) FlightCamera.takeoffPunch();
         if (surgeBefore <= 0f && BODY.surge > 0f) FlightAudio.surgeStart(p);
         Aerobatics.afterPhysics(p, BODY, speedBefore);
         FlightPhysics.bank(prof, BODY, in);
         p.setDeltaMovement(BODY.velocity());
         engagedTicks++;
+    }
+
+    private static void sendKeys(Input keys, boolean sprint, boolean inverted) {
+        byte mask = FlightPayloads.Keys.mask(keys.up, keys.down, keys.jumping, sprint, inverted);
+        if (mask == sentKeys) return;
+        PacketDistributor.sendToServer(new FlightPayloads.Keys(mask));
+        sentKeys = mask;
+    }
+
+    /**
+     * Powered flight follows the flying flag. A glide opens on intent (jump held over 2 blocks of air) or a real fall
+     * (falling fast over 6 blocks of air), never inside an ordinary jump or off a small ledge; the server mirrors this.
+     */
+    private static boolean wantsFlight(LocalPlayer p, FlightProfile prof, Input keys) {
+        boolean busy = p.isPassenger() || p.isSpectator() || p.isSleeping() || !p.isAlive() || p.isFallFlying();
+        if (prof.powered()) return p.getAbilities().flying && !busy;
+        boolean falling = !busy && !p.onGround() && !p.getAbilities().flying && !p.isInWater() && !keys.shiftKeyDown;
+        double vy = p.getDeltaMovement().y;
+        boolean opens = (vy < -0.5 && clearBelow(p, GLIDE_FALL_CLEARANCE))
+                || (keys.jumping && vy < -0.1 && clearBelow(p, GLIDE_JUMP_CLEARANCE));
+        return falling && (engaged || opens);
+    }
+
+    private static FlightInput readInput(LocalPlayer p, FlightData d, Input keys, boolean surge) {
+        FlightAim aim = FlightAim.unfold(p.getYRot(), p.getXRot(), Aerobatics.inverted(p));
+        return new FlightInput(axis(keys.up, keys.down), axis(keys.right, keys.left), axis(keys.jumping, keys.shiftKeyDown),
+                surge, aim.yaw(), aim.pitch(), style(d));
+    }
+
+    private static float axis(boolean positive, boolean negative) {
+        return (positive ? 1 : 0) - (negative ? 1 : 0);
+    }
+
+    /** The back key going down at speed flares the body (observers see it from the server's beat). */
+    private static void flareOnHardStop(LocalPlayer p, FlightProfile prof, FlightInput in) {
+        boolean back = in.forward() < 0;
+        if (back && !backHeld && powered && BODY.horizontalSpeed() > prof.cruise() * 0.7) FlightPoses.brake(p.getId());
+        backHeld = back;
     }
 
     /**
@@ -170,17 +207,18 @@ public final class FlightController {
         Vec3 before = postMove;
         postMove = null;
         if (before == null || engagedTicks == 0) return;
-        // a position packet between the ticks (a put-back, a teleport) moved the player: a correction, not a blow
+        // a position packet between the ticks (a put-back, a teleport) is a correction, not a blow
         boolean moved = lastPos != null && p.position().distanceToSqr(lastPos) > 1e-6;
         Vec3 push = FlightPhysics.pushFrom(before, p.getDeltaMovement(), moved);
         if (push.lengthSqr() == 0) return;
         FlightPhysics.knock(BODY, push);
-        if (push.length() > 0.12) {
-            FlightCamera.hitJolt((float) push.length());
-            // the view kicks toward the side the blow came from
-            double side = BODY.horizontalSpeed() > 1e-3 ? (push.x * -BODY.vz + push.z * BODY.vx) / BODY.horizontalSpeed() : 0;
-            FlightCamera.hitRoll((float) side);
-        }
+        double strength = push.length();
+        if (strength <= FELT_PUSH) return;
+        FlightCamera.hitJolt((float) strength);
+        // the view kicks toward the side the blow came from
+        double hs = BODY.horizontalSpeed();
+        double side = hs > 1e-3 ? (push.x * -BODY.vz + push.z * BODY.vx) / hs : 0;
+        FlightCamera.hitRoll((float) side);
     }
 
     /** After vanilla moved the player: walls and floors take their share of the body's velocity. */
@@ -191,8 +229,8 @@ public final class FlightController {
         if (engaged && lastPos != null) {
             Vec3 actual = pos.subtract(lastPos);
             lastVelocity = BODY.velocity();
-            if (actual.lengthSqr() > 16 * 16) {
-                // the server put us somewhere else (a teleport, a correction): start from rest there
+            if (actual.lengthSqr() > TELEPORT_DISTANCE * TELEPORT_DISTANCE) {
+                // the server put us somewhere else: start from rest there
                 BODY.reset(Vec3.ZERO);
                 Aerobatics.clearLocal();
             } else {
@@ -208,6 +246,8 @@ public final class FlightController {
         lastPos = pos;
     }
 
+    // ------------------------------------------------------------------ engage / disengage
+
     private static void engage(LocalPlayer p, FlightProfile prof, ResourceLocation src) {
         engaged = true;
         engagedTicks = 0;
@@ -216,7 +256,8 @@ public final class FlightController {
         source = src;
         BODY.reset(p.getDeltaMovement());
         lastPos = p.position();
-        if (powered && nearGround(p, 1.3) && p.level().noCollision(p, p.getBoundingBox().expandTowards(0, 0.5, 0))) {
+        boolean roomAbove = p.level().noCollision(p, p.getBoundingBox().expandTowards(0, 0.5, 0));
+        if (powered && nearGround(p, 1.3) && roomAbove) {
             BODY.takeoff = 0;
             BODY.grounded = p.onGround();
             FlightFx.takeoff(p, src, 1f);
@@ -230,21 +271,7 @@ public final class FlightController {
         engaged = false;
         Aerobatics.clearLocal();
         restoreVanillaFlight(p.getAbilities());
-        // a short glide (a hop off a ledge) is not a landing worth a beat
-        if (p.onGround() && (powered || engagedTicks >= 20)) {
-            Vec3 v = lastVelocity;
-            double impact = Math.max(-v.y, 0) + v.horizontalDistance() * 0.5;
-            boolean hard = impact >= FlightConfig.get(FlightConfig.HARD_LANDING_SPEED);
-            float strength = (float) Math.min(2, impact);
-            FlightFx.land(p, source, hard, strength);
-            FlightAudio.land(p, source, hard, strength);
-            FlightPoses.event(p.getId(), hard ? FlightPayloads.EventKind.LAND_HARD : FlightPayloads.EventKind.LAND, strength);
-            if (hard) {
-                FlightCamera.landingDip(strength);
-                // one shared hitch: the world holds for a beat as the body hits
-                if (FlightClientConfig.get(FlightClientConfig.LANDING_HITCH)) ClientFx.hitStop(2);
-            }
-        }
+        if (p.onGround() && (powered || engagedTicks >= MIN_GLIDE_FOR_LANDING)) land(p);
         postMove = null;
         BODY.reset(Vec3.ZERO);
         lastVelocity = Vec3.ZERO;
@@ -252,17 +279,26 @@ public final class FlightController {
         FlightHud.flightEnded();
     }
 
-    /** A gentle scrape can continue as a skim. A deliberate descent still lands. */
-    public static boolean skimmingFloor(LocalPlayer p) {
-        return engaged && FlightHitbox.compact(p) && lastInput.vertical() >= 0 && BODY.vy >= -0.075;
+    /** Touchdown, predicted: the beat plays now instead of a round trip later. */
+    private static void land(LocalPlayer p) {
+        Vec3 v = lastVelocity;
+        double impact = Math.max(-v.y, 0) + v.horizontalDistance() * 0.5;
+        boolean hard = impact >= FlightConfig.get(FlightConfig.HARD_LANDING_SPEED);
+        float strength = (float) Math.min(2, impact);
+        FlightFx.land(p, source, hard, strength);
+        FlightAudio.land(p, source, hard, strength);
+        FlightPoses.event(p.getId(), hard ? FlightPayloads.EventKind.LAND_HARD : FlightPayloads.EventKind.LAND, strength);
+        if (!hard) return;
+        FlightCamera.landingDip(strength);
+        // the world holds for a beat as the body hits
+        if (FlightClientConfig.get(FlightClientConfig.LANDING_HITCH)) ClientFx.hitStop(2);
     }
 
-    /** Vanilla's own flight push (the WASD acceleration and the jump and sneak lift) would stack on ours: mute it. */
+    /** Vanilla's own flight push (WASD acceleration, jump and sneak lift) would stack on ours: mute it. */
     private static void muteVanillaFlight(Abilities a) {
-        if (a.getFlyingSpeed() != 0f) {
-            savedFlyingSpeed = a.getFlyingSpeed();
-            a.setFlyingSpeed(0f);
-        }
+        if (a.getFlyingSpeed() == 0f) return;
+        savedFlyingSpeed = a.getFlyingSpeed();
+        a.setFlyingSpeed(0f);
     }
 
     private static void restoreVanillaFlight(Abilities a) {
@@ -275,7 +311,7 @@ public final class FlightController {
     }
 
     private static boolean nearGround(LocalPlayer p, double within) {
-        return p.onGround() || !p.level().noCollision(p, p.getBoundingBox().expandTowards(0, -within, 0));
+        return p.onGround() || !clearBelow(p, within);
     }
 
     private static void coach(FlightInput in, LocalPlayer p) {

@@ -1,0 +1,25 @@
+{
+  "stages": [
+    { "type": "veil:blit", "shader": "veil:core/blur", "in": "axthers_heros:glow", "out": "glow_half", "clear": false },
+    { "type": "veil:blit", "shader": "veil:core/blur", "in": "glow_half", "out": "glow_quarter", "clear": false },
+    { "type": "veil:blit", "shader": "veil:core/blur", "in": "glow_quarter", "out": "glow_eighth", "clear": false },
+    { "type": "veil:blit", "shader": "veil:core/blur", "in": "glow_eighth", "out": "glow_sixteenth", "clear": false },
+    { "type": "veil:blit", "shader": "veil:core/unblur", "in": "glow_sixteenth", "out": "glow_eighth_up", "clear": false },
+    { "type": "veil:blit", "shader": "veil:core/unblur", "in": "glow_eighth_up", "out": "glow_quarter_up", "clear": false },
+    { "type": "veil:blit", "shader": "veil:core/unblur", "in": "glow_quarter_up", "out": "glow_bloom", "clear": false },
+    { "type": "veil:blit", "shader": "axthers_heros:flight_post", "in": "minecraft:main", "out": "veil:post" }
+  ],
+  "framebuffers": {
+    "glow_half":       { "width": "q.screen_width / 2.0",  "height": "q.screen_height / 2.0",  "depth": false, "filter": { "blur": true }, "format": "R11F_G11F_B10F" },
+    "glow_quarter":    { "width": "q.screen_width / 4.0",  "height": "q.screen_height / 4.0",  "depth": false, "filter": { "blur": true }, "format": "R11F_G11F_B10F" },
+    "glow_eighth":     { "width": "q.screen_width / 8.0",  "height": "q.screen_height / 8.0",  "depth": false, "filter": { "blur": true }, "format": "R11F_G11F_B10F" },
+    "glow_sixteenth":  { "width": "q.screen_width / 16.0", "height": "q.screen_height / 16.0", "depth": false, "filter": { "blur": true }, "format": "R11F_G11F_B10F" },
+    "glow_eighth_up":  { "width": "q.screen_width / 8.0",  "height": "q.screen_height / 8.0",  "depth": false, "filter": { "blur": true }, "format": "R11F_G11F_B10F" },
+    "glow_quarter_up": { "width": "q.screen_width / 4.0",  "height": "q.screen_height / 4.0",  "depth": false, "filter": { "blur": true }, "format": "R11F_G11F_B10F" },
+    "glow_bloom":      { "width": "q.screen_width / 2.0",  "height": "q.screen_height / 2.0",  "depth": false, "filter": { "blur": true }, "format": "R11F_G11F_B10F" }
+  },
+  "textures": {
+    "GlowSampler":      { "type": "framebuffer", "name": "axthers_heros:glow" },
+    "GlowBloomSampler": { "type": "framebuffer", "name": "glow_bloom" }
+  }
+}
