@@ -169,8 +169,8 @@ public final class FlightManager implements FlightService {
         /** Last tick the flier was clear of the water (or over none): only a move in from dry air is checked. */
         boolean wasDry = true;
         @Nullable Vec3 lastDry;
-        /** Game time {@link #lastDry} was recorded: only last tick's dry position is ever returned to. */
-        long lastDryAt = Long.MIN_VALUE;
+        /** Water checks made so far, and the one that recorded {@link #lastDry}: only the previous check's dry spot counts. */
+        long waterChecks, lastDryAt = Long.MIN_VALUE;
         int waterPutBacks;
 
         /** Moves into the water refused for lack of a dive. */
@@ -883,12 +883,13 @@ public final class FlightManager implements FlightService {
         boolean dry = depth < WATER_TOLERANCE;
         // Only the dry position from the previous tick is ever returned to, so a put-back undoes exactly the one move
         // the speed check just accepted. Teleports, server moves, landings and unchecked ticks clear it (forgetWater).
-        boolean fresh = t.lastDry != null && t.lastDryAt == now - 1;
+        long check = ++t.waterChecks;
+        boolean fresh = t.lastDry != null && t.lastDryAt == check - 1;
         boolean fair = dry || open || !t.wasDry || !fresh;
         if (fair) {
             t.wasDry = dry;
             t.lastDry = dry ? p.position() : null;
-            t.lastDryAt = dry ? now : Long.MIN_VALUE;
+            t.lastDryAt = dry ? check : Long.MIN_VALUE;
             return true;
         }
         t.waterPutBacks++;
