@@ -468,11 +468,19 @@ public final class FlightAudio {
         at(p, FlightRegistry.SURGE.get(), 0.8f, vary(p, 1f));
     }
 
-    /** A sonic burst: lower and heavier with each tier; the pilot hears it in the head, everyone else at the ring. */
+    /**
+     * A sonic burst: the Warden's sonic boom, kept well under its vanilla loudness and pitched lower and heavier with each
+     * tier, over the mod's own air crack. The pilot hears it in the head, everyone else at the ring. One call per boom:
+     * the server sends one boom packet per event and nothing else plays it.
+     */
     static void burst(ClientLevel level, Vec3 at, int tier, boolean manual, boolean local) {
-        float pitch = 1.13f - tier * 0.1f - (manual ? 0.08f : 0) + level.random.nextFloat() * 0.03f;
-        float volume = 0.16f + tier * 0.04f;
-        SoundEvent sound = FlightRegistry.BURST.get();
+        float pitch = 1.12f - tier * 0.08f - (manual ? 0.1f : 0) + level.random.nextFloat() * 0.04f;
+        float boomVolume = manual ? 0.42f : 0.16f + tier * 0.06f;
+        oneShot(level, at, SoundEvents.WARDEN_SONIC_BOOM, boomVolume, pitch, local);
+        oneShot(level, at, FlightRegistry.BURST.get(), 0.08f + tier * 0.03f, pitch + 0.1f, local);
+    }
+
+    private static void oneShot(ClientLevel level, Vec3 at, SoundEvent sound, float volume, float pitch, boolean local) {
         if (local) {
             Minecraft.getInstance().getSoundManager().play(new SimpleSoundInstance(sound.getLocation(),
                     SoundSource.PLAYERS, volume, pitch, level.random, false, 0,
@@ -480,6 +488,17 @@ public final class FlightAudio {
         } else {
             level.playLocalSound(at.x, at.y, at.z, sound, SoundSource.PLAYERS, volume, pitch, false);
         }
+    }
+
+    /** Breaking the surface on a dive: a fast splash, heavier the faster the entry. */
+    public static void waterEntry(Player p, float strength) {
+        at(p, SoundEvents.PLAYER_SPLASH_HIGH_SPEED, 0.35f + 0.45f * strength, vary(p, 1.05f - 0.15f * strength));
+    }
+
+    /** Bursting out of the water back into flight. */
+    public static void waterExit(Player p) {
+        at(p, SoundEvents.PLAYER_SPLASH, 0.55f, vary(p, 1.15f));
+        at(p, FlightRegistry.HERO_LAUNCH.get(), 0.5f, vary(p, 1.1f));
     }
 
     public static void crash(Player p, float strength) {

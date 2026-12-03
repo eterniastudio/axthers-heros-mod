@@ -19,7 +19,7 @@ import java.util.function.Consumer;
  */
 public final class FlightModule {
     /** Bump when any flight payload's wire format changes. */
-    private static final String PROTOCOL = "7";
+    private static final String PROTOCOL = "8";
 
     private FlightModule() {}
 

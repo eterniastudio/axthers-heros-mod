@@ -38,6 +38,11 @@ public final class FlightConfig {
     public static final BooleanValue HARD_LANDING_DAMAGE;
     public static final IntValue FADE_SLOW_FALL_TICKS;
 
+    public static final BooleanValue WATER_SKIM;
+    public static final DoubleValue SKIM_CLEARANCE;
+    public static final DoubleValue DIVE_ANGLE, DIVE_EXIT_ANGLE;
+    public static final IntValue DIVE_INTENT_TICKS;
+
     public static final BooleanValue VALIDATE_MOVEMENT;
     public static final DoubleValue MOVEMENT_SLACK;
     public static final IntValue VIOLATIONS_BEFORE_GROUNDING;
@@ -90,6 +95,16 @@ public final class FlightConfig {
                 .translation(LANG + "hard_landing_damage").define("hard_landing_damage", false);
         FADE_SLOW_FALL_TICKS = b.comment("Slow Falling given when flight ends in mid-air, in ticks; it is renewed until the player lands (0: none)")
                 .translation(LANG + "fade_slow_fall_ticks").defineInRange("fade_slow_fall_ticks", 50, 0, 600);
+        b.pop();
+
+        section(b, "water", "Powered flight over water: skim the surface unless diving on purpose");
+        WATER_SKIM = b.comment("Powered fliers skim along exposed water instead of falling in by accident")
+                .translation(LANG + "water_skim").define("water_skim", true);
+        SKIM_CLEARANCE = number(b, "skim_clearance", "Gap kept between the flier's hitbox and the water surface, in blocks", 0.15, 0.02, 0.6);
+        DIVE_ANGLE = number(b, "dive_angle", "How far below the horizon (degrees) the pilot must look before the water lets them in", 85.0, 60.0, 90.0);
+        DIVE_EXIT_ANGLE = number(b, "dive_exit_angle", "Looking up past this angle below the horizon closes the dive again (hysteresis)", 80.0, 45.0, 90.0);
+        DIVE_INTENT_TICKS = b.comment("Ticks the dive look must be held before it counts, so a flick of the mouse does not dive")
+                .translation(LANG + "dive_intent_ticks").defineInRange("dive_intent_ticks", 2, 0, 20);
         b.pop();
 
         section(b, "validation", "The server's movement check");

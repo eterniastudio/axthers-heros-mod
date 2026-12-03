@@ -21,6 +21,7 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
@@ -290,6 +291,55 @@ public final class FlightFx {
             level.addParticle(dust(withAlpha(VAPOR, 104 + r.nextInt(44)), 0.75f + r.nextFloat() * 0.95f, 20 + r.nextInt(12), 0),
                     pos.x, pos.y, pos.z, vel.x, vel.y, vel.z);
         }
+    }
+
+    /** A deliberate dive through the surface: a crown of spray, a ring on the water and a column of bubbles. */
+    public static void waterEntry(Player p, float speed) {
+        ClientLevel level = (ClientLevel) p.level();
+        RandomSource r = p.getRandom();
+        float k = Mth.clamp(speed / 3f, 0.2f, 1f);
+        double surface = waterTop(level, p);
+        Vec3 at = new Vec3(p.getX(), surface, p.getZ());
+        for (int i = 0, n = count(18 + Math.round(30 * k)); i < n; i++) {
+            double a = r.nextDouble() * Mth.TWO_PI;
+            double out = 0.08 + r.nextDouble() * 0.22 * k;
+            level.addParticle(ParticleTypes.SPLASH, at.x + Math.cos(a) * 0.4, at.y + 0.05, at.z + Math.sin(a) * 0.4,
+                    Math.cos(a) * out, 0.25 + r.nextDouble() * 0.45 * k, Math.sin(a) * out);
+        }
+        for (int i = 0, n = count(12 + Math.round(16 * k)); i < n; i++) {
+            level.addParticle(ParticleTypes.BUBBLE, at.x + (r.nextDouble() - 0.5) * 0.8, at.y - 0.3 - r.nextDouble() * 1.5,
+                    at.z + (r.nextDouble() - 0.5) * 0.8, 0, 0.05, 0);
+        }
+        FlightTrails.movingRing(at.add(0, 0.03, 0), Vec3.ZERO, 1.8f + 2.4f * k, 0xD8ECF0, new Vec3(1, 0, 0), new Vec3(0, 0, -1), 0f, 18, 0, 0f);
+        FlightPost.shockwave(at, FlightPost.WaveKind.GROUND_COOL, 3f + 4f * k, 0.3f + 0.3f * k, 0.5f, 16);
+        FlightAudio.waterEntry(p, k);
+    }
+
+    /** Bursting out of the water back into flight: spray thrown up around the body. */
+    public static void waterExit(Player p) {
+        ClientLevel level = (ClientLevel) p.level();
+        RandomSource r = p.getRandom();
+        double surface = waterTop(level, p);
+        for (int i = 0, n = count(26); i < n; i++) {
+            double a = r.nextDouble() * Mth.TWO_PI;
+            level.addParticle(ParticleTypes.SPLASH, p.getX() + Math.cos(a) * 0.5, surface + 0.05, p.getZ() + Math.sin(a) * 0.5,
+                    Math.cos(a) * 0.12, 0.35 + r.nextDouble() * 0.4, Math.sin(a) * 0.12);
+        }
+        FlightTrails.movingRing(new Vec3(p.getX(), surface + 0.03, p.getZ()), Vec3.ZERO, 2.6f, 0xD8ECF0,
+                new Vec3(1, 0, 0), new Vec3(0, 0, -1), 0f, 16, 0, 0f);
+        FlightAudio.waterExit(p);
+    }
+
+    /** The water surface at the flier's column (its feet when none is found nearby). */
+    private static double waterTop(ClientLevel level, Player p) {
+        BlockPos.MutableBlockPos m = BlockPos.containing(p.getX(), p.getY() + 2, p.getZ()).mutable();
+        for (int i = 0; i < 6; i++, m.move(0, -1, 0)) {
+            var fluid = level.getFluidState(m);
+            if (fluid.is(FluidTags.WATER) && level.getFluidState(m.above()).isEmpty()) {
+                return m.getY() + fluid.getHeight(level, m);
+            }
+        }
+        return p.getY();
     }
 
     /** A crash into a wall: chips of the wall, a jolt, and a spark of impact light. */
@@ -562,6 +612,8 @@ public final class FlightFx {
                 release(p, src);
             }
             case BRAKE -> FlightPoses.brake(p.getId());
+            case WATER_ENTRY -> waterEntry(p, e.strength());
+            case WATER_EXIT -> waterExit(p);
         }
     }
 

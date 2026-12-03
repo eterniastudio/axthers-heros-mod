@@ -12,6 +12,7 @@ import com.axther.heros.core.flight.FlightPayloads;
 import com.axther.heros.core.flight.FlightPhysics;
 import com.axther.heros.core.flight.FlightProfile;
 import com.axther.heros.core.flight.FlightStyle;
+import com.axther.heros.core.flight.WaterSkim;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
@@ -51,6 +52,14 @@ public final class FlightController {
     private static FlightInput lastInput = FlightInput.IDLE;
     /** Style chosen here and not yet confirmed by the server (null: none pending). */
     private static @Nullable FlightStyle pendingStyle;
+
+    /** The local dive gate; the server keeps its own copy of the same rule. */
+    private static final WaterSkim.Gate DIVE = new WaterSkim.Gate();
+    /** This tick's skim: the surface under the flier (NaN: none) and whether the skim shaped the move. */
+    private static double skimSurface = Double.NaN;
+    private static boolean skimming;
+    /** Flight was handed over to swimming by a dive; breaking the surface with jump held takes off again. */
+    private static boolean divedIn;
 
     private static float savedFlyingSpeed = -1;
     private static byte sentKeys = -1;
@@ -128,6 +137,7 @@ public final class FlightController {
         Aerobatics.beforeMove(p);
         sendKeys(keys, sprintHeld, Aerobatics.inverted(p));
 
+        waterHandoff(p, d, prof, keys);
         boolean want = wantsFlight(p, prof, keys);
         if (want && !engaged) engage(p, prof, src);
         else if (!want && engaged) {
@@ -156,9 +166,63 @@ public final class FlightController {
         if (takeoffBefore == FlightPhysics.TAKEOFF_WINDUP) FlightCamera.takeoffPunch();
         if (surgeBefore <= 0f && BODY.surge > 0f) FlightAudio.surgeStart(p);
         Aerobatics.afterPhysics(p, BODY, speedBefore);
+        skim(p, in);
         FlightPhysics.bank(prof, BODY, in);
         p.setDeltaMovement(BODY.velocity());
         engagedTicks++;
+    }
+
+    /**
+     * A dive hands powered flight to vanilla swimming once the head is under (no high-speed flight under water, and
+     * breath runs out as usual); surfacing with jump held after such a dive takes off again. Both are ordinary ability
+     * changes the server accepts from a player who may fly.
+     */
+    private static void waterHandoff(LocalPlayer p, FlightData d, FlightProfile prof, Input keys) {
+        Abilities a = p.getAbilities();
+        if (!prof.powered()) {
+            divedIn = false;
+            return;
+        }
+        if (engaged && a.flying && p.isUnderWater()) {
+            a.flying = false;
+            p.onUpdateAbilities();
+            divedIn = true;
+        } else if (divedIn && !a.flying && !p.isUnderWater() && p.isInWater() && keys.jumping && a.mayfly && d.active()) {
+            a.flying = true;
+            p.onUpdateAbilities();
+            divedIn = false;
+        } else if (divedIn && (p.onGround() || !p.isInWater())) {
+            divedIn = false;
+        }
+    }
+
+    /** Folds the water skim into this tick's velocity (see {@link WaterSkim}). */
+    private static void skim(LocalPlayer p, FlightInput in) {
+        boolean dive = DIVE.update(in.yaw(), in.pitch(), in.forward() < 0, Aerobatics.trick(p) != null);
+        if (!powered || !WaterSkim.enabled()) {
+            skimSurface = Double.NaN;
+            skimming = false;
+            return;
+        }
+        WaterSkim.Result r = WaterSkim.constrain(p.level(), p.getBoundingBox(), BODY.velocity(), dive, WaterSkim.clearance());
+        BODY.setVelocity(r.velocity());
+        skimSurface = r.surface();
+        skimming = r.skimming();
+    }
+
+    /** The local flier is held up by the water this tick. */
+    public static boolean skimmingWater() {
+        return engaged && skimming;
+    }
+
+    /** Height of the local flier's hitbox above the water under it, or NaN over no water. */
+    public static double heightAboveWater(LocalPlayer p) {
+        return engaged && !Double.isNaN(skimSurface) ? p.getBoundingBox().minY - skimSurface : Double.NaN;
+    }
+
+    /** The dive gate is open: the next descent goes into the water. */
+    public static boolean diveOpen() {
+        return engaged && DIVE.open();
     }
 
     private static void sendKeys(Input keys, boolean sprint, boolean inverted) {
@@ -255,6 +319,13 @@ public final class FlightController {
         profile = prof;
         source = src;
         BODY.reset(p.getDeltaMovement());
+        DIVE.reset();
+        if (powered && p.isInWater()) {
+            // flight resumed as the head broke the surface: burst clear of the water
+            BODY.vy = Math.max(BODY.vy, 0.55);
+            FlightFx.waterExit(p);
+            FlightPoses.event(p.getId(), FlightPayloads.EventKind.WATER_EXIT, 1f);
+        }
         lastPos = p.position();
         boolean roomAbove = p.level().noCollision(p, p.getBoundingBox().expandTowards(0, 0.5, 0));
         if (powered && nearGround(p, 1.3) && roomAbove) {
@@ -272,6 +343,14 @@ public final class FlightController {
         Aerobatics.clearLocal();
         restoreVanillaFlight(p.getAbilities());
         if (p.onGround() && (powered || engagedTicks >= MIN_GLIDE_FOR_LANDING)) land(p);
+        if (powered && p.isInWater()) {
+            // a dive handed over to swimming: keep a fast, bounded share of the dive's way into the water
+            Vec3 v = BODY.velocity();
+            double speed = v.length();
+            p.setDeltaMovement(speed > 1.2 ? v.scale(1.2 / speed) : v);
+            FlightFx.waterEntry(p, (float) speed);
+            FlightPoses.event(p.getId(), FlightPayloads.EventKind.WATER_ENTRY, (float) Math.min(2, speed));
+        }
         postMove = null;
         BODY.reset(Vec3.ZERO);
         lastVelocity = Vec3.ZERO;
@@ -334,6 +413,10 @@ public final class FlightController {
         lastVelocity = Vec3.ZERO;
         lastInput = FlightInput.IDLE;
         pendingStyle = null;
+        DIVE.reset();
+        skimSurface = Double.NaN;
+        skimming = false;
+        divedIn = false;
         lastPos = null;
         postMove = null;
         BODY.reset(Vec3.ZERO);

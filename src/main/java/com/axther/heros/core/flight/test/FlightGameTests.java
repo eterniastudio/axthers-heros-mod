@@ -118,6 +118,7 @@ public final class FlightGameTests {
         HeroGameTests.register("core/flight_sounds_never_stream", 20, FlightGameTests::soundsNeverStream);
         HeroGameTests.register("core/flight_brake_is_the_back_key", 40, FlightGameTests::brakeBeat);
         HeroGameTests.register("core/flight_set_down_falls_safely_in_sight", 40, FlightGameTests::setDownFalls);
+        WaterSkimTests.register();
         HeroGameTests.register("core/flight_warning_holds_still", 20, FlightGameTests::warningHolds);
         HeroGameTests.register("core/flight_bat_wake_is_torn_not_a_contrail", 20, FlightGameTests::trailShape);
         HeroGameTests.register("core/flight_steady_turn_has_no_seam", 20, FlightGameTests::steadyTurnSeamless);

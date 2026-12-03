@@ -124,7 +124,7 @@ public final class FlightPayloads {
 
     /** A flight beat played to everyone who sees it (the flier usually predicted it already). */
     public enum EventKind {
-        TAKEOFF, LAND, LAND_HARD, CRASH, FADE, RELEASE, BRAKE;
+        TAKEOFF, LAND, LAND_HARD, CRASH, FADE, RELEASE, BRAKE, WATER_ENTRY, WATER_EXIT;
 
         public static final StreamCodec<ByteBuf, EventKind> STREAM_CODEC = ByteBufCodecs.idMapper(
                 i -> values()[Mth.clamp(i, 0, values().length - 1)], Enum::ordinal);

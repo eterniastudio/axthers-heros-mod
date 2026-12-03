@@ -16,6 +16,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.NeoForgeMod;
@@ -102,6 +103,8 @@ public final class FlightManager implements FlightService {
     private static final int TOGGLE_COOLDOWN = 4, STYLE_COOLDOWN = 4;
     /** A warning moved later by at most this many ticks keeps its earlier end. */
     private static final int WARN_JITTER = 20;
+    /** Blocks a flier's hitbox may sit under the water surface before the server calls it in the water. */
+    static final double WATER_TOLERANCE = 0.35;
 
     /** A grant: until when, and whether it was given a time (a timed grant warns before it ends). */
     record Grant(long until, boolean timed) {}
@@ -158,6 +161,20 @@ public final class FlightManager implements FlightService {
         final SonicPower.Meter sonic = new SonicPower.Meter();
         boolean manualBoost;
         long boostBrakeUntil;
+
+        // Water.
+        final WaterSkim.Gate dive = new WaterSkim.Gate();
+        /** A trick spins the look through straight down: no dive may open until it ends. */
+        long trickUntil;
+        /** Last tick the flier was clear of the water (or over none): only a move in from dry air is checked. */
+        boolean wasDry = true;
+        @Nullable Vec3 lastDry;
+        int waterPutBacks;
+
+        /** Moves into the water refused for lack of a dive. */
+        public int waterPutBacks() {
+            return waterPutBacks;
+        }
 
         public int violations() {
             return violations;
@@ -390,6 +407,7 @@ public final class FlightManager implements FlightService {
             sonicBoom(p, SonicPower.THIRD, command.aim(p.getLookAngle()), true);
             CoreNet.send(p, started);
         } else if (RateLimiter.tryAcquire(p, "acrobatics", AirAction.SPIN_TICKS + 2)) {
+            t.trickUntil = p.level().getGameTime() + AirAction.SPIN_TICKS + 2;
             CoreNet.forPlayersNear(p.serverLevel(), p.position(), ACTION_RADIUS, o -> CoreNet.send(o, started));
         }
     }
@@ -623,6 +641,11 @@ public final class FlightManager implements FlightService {
         if (aloft && now % 20 == 0 && !creative) payHunger(p, prof, surging);
         brakeBeat(p, t, prof, airborne, step);
 
+        if (fair && airborne && powered && !untrusted && !waterFair(p, t, d, now)) {
+            fair = false;
+            step = Vec3.ZERO;
+        }
+
         if (airborne) {
             p.resetFallDistance();
             // A put-back or teleport is not a collision, whatever the stale collision flags say.
@@ -632,9 +655,13 @@ public final class FlightManager implements FlightService {
                 broadcast(p, EventKind.TAKEOFF, 1f, false);
                 t.takeoffAt = now;
             }
+            if (!t.wasAirborne && powered && p.isInWater()) broadcast(p, EventKind.WATER_EXIT, 1f, false);
         } else {
             t.sonic.reset();
             if (t.wasAirborne && p.onGround()) land(p, t, powered, airTicks);
+            if (t.wasAirborne && powered && p.isInWater()) {
+                broadcast(p, EventKind.WATER_ENTRY, (float) Math.min(FlightPayloads.Event.MAX_STRENGTH, t.lastStep.length()), false);
+            }
         }
         t.wasAirborne = airborne;
         t.prevStep = t.lastStep;
@@ -826,6 +853,31 @@ public final class FlightManager implements FlightService {
             t.glideCeiling = Math.min(t.glideCeiling - loss, reach);
         }
         return p.getY() <= t.glideCeiling + 0.5;
+    }
+
+    /**
+     * The water rule: a powered flier may only go from dry air into exposed water through an open dive gate, which the
+     * server keeps from its own view of the look. The client's prediction already skims, so a fair client never trips
+     * this; a refused move is put back to the last dry position.
+     */
+    boolean waterFair(ServerPlayer p, Track t, FlightData d, long now) {
+        FlightAim aim = FlightAim.unfold(p.getYRot(), p.getXRot(), d.inverted);
+        boolean open = t.dive.update(aim.yaw(), aim.pitch(), t.holds(Keys.BACK), now < t.trickUntil);
+        if (!WaterSkim.enabled()) return true;
+        AABB box = p.getBoundingBox();
+        double surface = WaterSkim.surfaceAlong(p.level(), box, Vec3.ZERO);
+        double depth = Double.isNaN(surface) ? -1 : surface - box.minY;
+        boolean dry = depth < WATER_TOLERANCE;
+        boolean fair = dry || open || !t.wasDry || t.lastDry == null;
+        if (fair) {
+            t.wasDry = dry;
+            if (dry) t.lastDry = p.position();
+            return true;
+        }
+        t.waterPutBacks++;
+        t.fairPos = t.lastDry;
+        putBack(p, t, now);
+        return false;
     }
 
     /** Something solid within a hand of the player's feet, by the server's own blocks (not the client's ground flag). */
