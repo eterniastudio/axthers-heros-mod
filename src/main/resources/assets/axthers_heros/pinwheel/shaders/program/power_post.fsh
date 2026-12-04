@@ -63,6 +63,8 @@ float fbm(vec3 p) {
 
 float luminance(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
+float sq(float x) { return x * x; }
+
 void getObj(int i, out vec4 p, out vec4 d, out vec4 c) {
     if (i == 0) { p = P0; d = D0; c = C0; }
     else if (i == 1) { p = P1; d = D1; c = C1; }
@@ -100,6 +102,43 @@ float segment(vec2 p, vec2 a, vec2 b) {
     vec2 pa = p - a, ba = b - a;
     float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
     return length(pa - ba * h);
+}
+
+// The geodesic net's light where the ray meets the sphere at distance t (0 when it does not show there).
+float cageAt(vec3 rd, float t, vec4 p, float width, float pixAng, float sceneDist, float time) {
+    if (t <= 0.0 || t > sceneDist) return 0.0;
+    vec3 n = normalize(rd * t - p.xyz);
+    float k = cos(time * 0.25), s = sin(time * 0.25);
+    n = vec3(k * n.x - s * n.z, n.y, s * n.x + k * n.z);
+    float aa = clamp(t * pixAng / p.w * 1.5, 0.0005, 0.05);
+    float m = 0.0;
+    m = max(m, 1.0 - smoothstep(width, width + aa, abs(dot(n, vec3(0.0, 0.5257311, 0.8506508)))));
+    m = max(m, 1.0 - smoothstep(width, width + aa, abs(dot(n, vec3(0.0, -0.5257311, 0.8506508)))));
+    m = max(m, 1.0 - smoothstep(width, width + aa, abs(dot(n, vec3(0.5257311, 0.8506508, 0.0)))));
+    m = max(m, 1.0 - smoothstep(width, width + aa, abs(dot(n, vec3(-0.5257311, 0.8506508, 0.0)))));
+    m = max(m, 1.0 - smoothstep(width, width + aa, abs(dot(n, vec3(0.8506508, 0.0, 0.5257311)))));
+    m = max(m, 1.0 - smoothstep(width, width + aa, abs(dot(n, vec3(-0.8506508, 0.0, 0.5257311)))));
+    return m;
+}
+
+// The blade's band where the ray meets the cylinder it sweeps, at distance t.
+float bladeBandAt(vec3 rd, float t, vec4 p, float thick, float sceneDist) {
+    if (t <= 0.0 || t > sceneDist + 0.3) return 0.0;
+    float y = (rd.y * t - p.y) / (thick * 0.9);
+    return exp(-y * y);
+}
+
+// The bubble's rim and grid where the ray meets it at distance t.
+float bubbleAt(vec3 rd, float t, vec4 p, float sceneDist, float time) {
+    if (t <= 0.0 || t > sceneDist) return 0.0;
+    vec3 n = normalize(rd * t - p.xyz);
+    float fres = pow(max(1.0 - abs(dot(n, rd)), 0.0), 3.0);
+    float lat = acos(clamp(n.y, -1.0, 1.0));
+    float lon = atan(n.z, n.x) + time * 0.15;
+    float la = abs(fract(lat / 3.1415927 * 14.0 + 0.5) - 0.5);
+    float lo = abs(fract(lon / 6.2831853 * 28.0 + 0.5) - 0.5);
+    float grid = max(1.0 - smoothstep(0.02, 0.04, la), 1.0 - smoothstep(0.02, 0.04, lo));
+    return fres * 0.9 + grid * 0.18 * (0.4 + fres);
 }
 
 float sdHexagram(vec2 p, float r) {
@@ -213,7 +252,7 @@ void main() {
             float camDist = length(p.xyz);
             float thick = max(d.z, 0.05);
             if (camDist < p.w) {
-                float crossing = exp(-pow((p.w - camDist) / (thick * 3.0), 2.0));
+                float crossing = exp(-sq((p.w - camDist) / (thick * 3.0)));
                 suv += (uv - 0.5) * crossing * amt * 0.03;
                 continue;
             }
@@ -304,9 +343,9 @@ void main() {
             if (t <= 0.0 || t > 600.0 || t > sceneDist + 0.15) continue;
             vec2 q = rot2(d.z) * ((rd * t).xz - p.xz) / p.w;
             float aa = t * pixAng / (p.w * max(abs(rd.y), 0.06)) * 1.5;
-            float v = sigilPattern(q, d.w, aa, PowerTime);
-            float halo = exp(-abs(length(q) - 1.0) * 14.0) * 0.35;
-            col += tint * (v * 2.2 + halo) * amt;
+            float v = sigilPattern(q, d.w, clamp(aa, 0.0005, 0.08), PowerTime);
+            float halo = exp(-abs(length(q) - 1.0) * 14.0) * 0.3;
+            col += tint * ((1.0 - exp(-v * 1.8)) * 1.2 + halo) * amt;
         } else if (kind == HOLE) {
             vec2 cs; float dv;
             if (!project(p.xyz, cs, dv)) continue;
@@ -329,7 +368,7 @@ void main() {
                         vec3 ax = normalize(cross(n, vec3(0.0, 0.0, 1.0)));
                         float ang = atan(dot(hp, cross(n, ax)), dot(hp, ax));
                         float band = noise3(vec3(rr * 2.6, ang * 3.0 - PowerTime * 5.0 / rr, 1.0));
-                        float fall = pow(1.0 - (rr - 1.25) / 3.15, 1.6);
+                        float fall = pow(max(1.0 - (rr - 1.25) / 3.15, 0.0), 1.6);
                         vec3 disc = mix(tint, vec3(1.0, 0.92, 1.0), smoothstep(2.0, 1.25, rr));
                         col += disc * (0.5 + band) * fall * 2.4 * amt;
                     }
@@ -337,8 +376,8 @@ void main() {
             }
             if (!hidden) {
                 // the photon ring, a thin white-hot edge, and the long flare of an eclipse
-                float ring = exp(-pow((dist - rs * 1.05) / (rs * 0.07), 2.0));
-                float core = exp(-pow((dist - rs * 1.015) / (rs * 0.022), 2.0));
+                float ring = exp(-sq((dist - rs * 1.05) / (rs * 0.07)));
+                float core = exp(-sq((dist - rs * 1.015) / (rs * 0.022)));
                 float flare = exp(-abs(dd.y) / (rs * 0.05)) * exp(-abs(dd.x) / (rs * 3.2)) * step(rs, dist);
                 float glow = exp(-max(dist - rs, 0.0) / (rs * 0.45));
                 col += tint * (ring * 2.2 + glow * 0.5 + flare * 1.6 * (1.0 - d.w)) * amt + vec3(1.0) * core * 1.6 * amt;
@@ -366,13 +405,13 @@ void main() {
                 vec3 surf = mix(tint * 0.75, vec3(1.0, 0.95, 0.72), g);
                 surf = mix(surf, tint * 0.35, spots * 0.6);
                 float limb = pow(max(dot(n, -rd), 0.0), 0.35);
-                vec3 emit = surf * (1.1 + 1.4 * limb) * (1.0 + heat);
+                vec3 emit = surf * (0.85 + 0.75 * limb) * (1.0 + 0.35 * heat);
                 col = mix(col, emit, clamp(amt, 0.0, 1.0));
             } else if (!hidden) {
                 float ang = atan(dd.y, dd.x);
                 float flares = 0.55 + 0.45 * noise3(vec3(ang * 5.0, dist / rs * 2.0 - PowerTime * 1.5, PowerTime * 0.3));
                 float corona = exp(-max(dist - rs, 0.0) / (rs * (0.25 + d.w))) * flares;
-                col += mix(tint, vec3(1.0, 0.9, 0.6), 0.4) * corona * 1.8 * amt * (1.0 + heat);
+                col += mix(tint, vec3(1.0, 0.9, 0.6), 0.3) * corona * 1.1 * amt * (1.0 + 0.5 * heat);
             }
         } else if (kind == BOULDER) {
             vec2 hb = sphereHit(rd, p.xyz, p.w * 1.18);
@@ -428,7 +467,7 @@ void main() {
             float r = max(p.w, sc * pixAng * 1.5);
             float ends = smoothstep(-p.w, 0.0, tc) * smoothstep(d.z + p.w, d.z - p.w * 4.0, tc);
             float pulse = 0.85 + 0.15 * sin(PowerTime * 18.0 - tc * 0.4);
-            col += (vec3(1.0) * exp(-pow(dist / r, 2.0)) * 2.5 + tint * exp(-dist / (r * 3.5)) * 1.3) * ends * pulse * amt;
+            col += (vec3(1.0) * exp(-sq(dist / r)) * 2.5 + tint * exp(-dist / (r * 3.5)) * 1.3) * ends * pulse * amt;
         } else if (kind == TORNADO) {
             float height = d.z;
             float rTop = p.w * 1.7;
@@ -450,11 +489,11 @@ void main() {
                 vec3 q = rd * t - p.xyz;
                 float h = q.y / height;
                 if (h < 0.0 || h > 1.0) continue;
-                float radius = p.w * (0.28 + 1.4 * pow(h, 1.35));
+                float radius = p.w * (0.28 + 1.4 * pow(max(h, 0.0), 1.35));
                 float rho = length(q.xz);
                 float ang = atan(q.z, q.x) + PowerTime * d.w * (2.2 - h) + h * 3.0;
                 float n = fbm(vec3(cos(ang) * 1.6, q.y * 0.22 - PowerTime * 1.6, sin(ang) * 1.6) + h);
-                float shell = exp(-pow((rho - radius * 0.82) / (radius * 0.38 + 0.25), 2.0));
+                float shell = exp(-sq((rho - radius * 0.82) / (radius * 0.38 + 0.25)));
                 float dens = shell * (0.25 + 1.1 * n) * smoothstep(0.0, 0.05, h) * smoothstep(1.0, 0.82, h) * 1.4;
                 float alpha = 1.0 - exp(-dens * stepLen * 0.55);
                 vec3 dust = mix(vec3(0.32, 0.33, 0.36), vec3(0.82, 0.84, 0.88), clamp(h * 0.7 + n * 0.5, 0.0, 1.0)) * tint;
@@ -488,18 +527,16 @@ void main() {
             }
             // seen edge-on, the blade is a band at its height on the cylinder it sweeps
             vec2 o = -p.xz;
-            float a = dot(rd.xz, rd.xz);
-            float bq = 2.0 * dot(o, rd.xz);
-            float cq = dot(o, o) - p.w * p.w;
-            float disc = bq * bq - 4.0 * a * cq;
-            if (disc > 0.0 && a > 1e-6) {
-                disc = sqrt(disc);
-                for (int s = 0; s < 2; s++) {
-                    float t = (-bq + (s == 0 ? -disc : disc)) / (2.0 * a);
-                    if (t <= 0.0 || t > sceneDist + 0.3) continue;
-                    float y = rd.y * t - p.y;
-                    glow += exp(-pow(y / (thick * 0.9), 2.0)) * (s == 0 ? 2.4 : 1.0);
-                }
+            float qa = dot(rd.xz, rd.xz);
+            float qb = 2.0 * dot(o, rd.xz);
+            float qc = dot(o, o) - p.w * p.w;
+            float qd = qb * qb - 4.0 * qa * qc;
+            if (qd > 0.0 && qa > 1e-6) {
+                qd = sqrt(qd);
+                float passing = smoothstep(1.0, 6.0, abs(length(p.xz) - p.w));
+                float near = bladeBandAt(rd, (-qb - qd) / (2.0 * qa), p, thick, sceneDist);
+                float far = bladeBandAt(rd, (-qb + qd) / (2.0 * qa), p, thick, sceneDist);
+                glow += (near * 1.8 + far * 0.7) * passing;
             }
             col += mix(tint, vec3(1.0), 0.35) * glow * amt;
         } else if (kind == BUBBLE) {
@@ -508,37 +545,20 @@ void main() {
             bool inside = sky ? camIn : length(rel - p.xyz) < p.w;
             if (inside) {
                 float l = luminance(col);
-                vec3 frozen = vec3(l) * vec3(0.82, 0.76, 1.18) + vec3(0.03, 0.0, 0.07);
+                vec3 frozen = vec3(min(l, 0.8)) * vec3(0.78, 0.72, 1.12) + vec3(0.03, 0.0, 0.07);
                 frozen += (hash2(uv * 1300.0 + floor(PowerTime * 24.0)) - 0.5) * 0.05;
                 frozen *= 0.92 + 0.08 * sin(uv.y * ScreenHeight * 1.6);
-                col = mix(col, frozen, 0.88 * amt);
+                col = mix(col, frozen, 0.8 * amt);
             }
             vec2 hit = sphereHit(rd, p.xyz, p.w);
-            for (int s = 0; s < 2; s++) {
-                float t = s == 0 ? hit.x : hit.y;
-                if (t <= 0.0 || t > sceneDist) continue;
-                vec3 n = normalize(rd * t - p.xyz);
-                float fres = pow(1.0 - abs(dot(n, rd)), 3.0);
-                float lat = acos(clamp(n.y, -1.0, 1.0));
-                float lon = atan(n.z, n.x) + PowerTime * 0.15;
-                float grid = max(lineAA(fract(lat / PI * 14.0 + 0.5) - 0.5, 0.02, 0.02), lineAA(fract(lon / TAU * 28.0 + 0.5) - 0.5, 0.02, 0.02));
-                col += tint * (fres * 0.9 + grid * 0.18 * (0.4 + fres)) * amt * (s == 0 ? 1.0 : 0.5);
-            }
+            float rim = bubbleAt(rd, hit.x, p, sceneDist, PowerTime) + bubbleAt(rd, hit.y, p, sceneDist, PowerTime) * 0.5;
+            col += tint * rim * amt;
         } else if (kind == CAGE) {
             vec2 hit = sphereHit(rd, p.xyz, p.w);
-            const float phi = 1.618034;
-            vec3 axes[6] = vec3[](normalize(vec3(0.0, 1.0, phi)), normalize(vec3(0.0, -1.0, phi)), normalize(vec3(1.0, phi, 0.0)),
-                    normalize(vec3(-1.0, phi, 0.0)), normalize(vec3(phi, 0.0, 1.0)), normalize(vec3(-phi, 0.0, 1.0)));
-            for (int s = 0; s < 2; s++) {
-                float t = s == 0 ? hit.x : hit.y;
-                if (t <= 0.0 || t > sceneDist) continue;
-                vec3 n = normalize(rd * t - p.xyz);
-                n.xz = rot2(PowerTime * 0.25) * n.xz;
-                float lines = 0.0;
-                float aa = t * pixAng / p.w * 1.5;
-                for (int k = 0; k < 6; k++) lines += lineAA(dot(n, axes[k]), d.z, aa);
-                col += tint * lines * 2.4 * amt * (s == 0 ? 1.0 : 0.45);
-            }
+            float width = clamp(d.z, 0.002, 0.05);
+            float front = cageAt(rd, hit.x, p, width, pixAng, sceneDist, PowerTime);
+            float back = cageAt(rd, hit.y, p, width, pixAng, sceneDist, PowerTime);
+            col += tint * (front + back * 0.45) * 1.8 * amt;
         }
     }
 
@@ -547,7 +567,7 @@ void main() {
         vec2 q = (uv - 0.5) * asp / 0.4;
         q = rot2(ScreenRune.z * 0.0 + PowerTime * 0.15) * q;
         float v = sigilPattern(q, 0.0, 2.5 / (ScreenHeight * 0.4), PowerTime);
-        col += vec3(1.0, 0.08, 0.1) * v * 1.6 * ScreenRune.x;
+        col += vec3(1.0, 0.08, 0.1) * (1.0 - exp(-v * 1.8)) * 1.4 * ScreenRune.x;
         if (ScreenRune.y > 0.0) {
             vec2 dir = vec2(cos(ScreenRune.w), sin(ScreenRune.w));
             vec2 rel = (uv - 0.5) * asp;
@@ -558,7 +578,12 @@ void main() {
         }
     }
 
+    // bright light keeps its hue, only whitening a little past full
+    float peak = max(col.r, max(col.g, col.b));
+    if (peak > 1.0) col = mix(col / peak, vec3(1.0), clamp((peak - 1.0) * 0.2, 0.0, 0.5));
+
     if (Whiteout.w > 0.001) col = mix(col, Whiteout.rgb, clamp(Whiteout.w, 0.0, 1.0));
 
+    if (any(isnan(col)) || any(isinf(col))) col = texture(DiffuseSampler0, uv).rgb;
     fragColor = vec4(col, texture(DiffuseSampler0, uv).a);
 }

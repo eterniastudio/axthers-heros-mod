@@ -43,7 +43,8 @@ public final class PowerTerrain {
     private static final int LOG_LIMIT = 60_000, DEBRIS_LIMIT = 220;
     private static final long LOG_LIFE = 20L * 60 * 30;
 
-    private record Entry(BlockState state, long at) {}
+    /** The block before a power touched the spot, and what the power left there. */
+    private record Entry(BlockState state, BlockState left, long at) {}
 
     private static final Map<ResourceKey<Level>, LinkedHashMap<BlockPos, Entry>> LOG = new HashMap<>();
 
@@ -82,6 +83,13 @@ public final class PowerTerrain {
         return !NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, state, caster)).isCanceled();
     }
 
+    /** Whether {@code caster} may place a block at {@code pos} (spawn protection and the placement event, as a player). */
+    static boolean mayPlace(ServerLevel level, BlockPos pos, ServerPlayer caster) {
+        if (!level.mayInteract(caster, pos)) return false;
+        var snapshot = net.neoforged.neoforge.common.util.BlockSnapshot.create(level.dimension(), level, pos);
+        return !NeoForge.EVENT_BUS.post(new BlockEvent.EntityPlaceEvent(snapshot, level.getBlockState(pos.below()), caster)).isCanceled();
+    }
+
     /** Sets a block, logging the original state the first time a power touches this position. */
     static void set(ServerLevel level, BlockPos pos, BlockState to) {
         LinkedHashMap<BlockPos, Entry> log = LOG.computeIfAbsent(level.dimension(), k -> new LinkedHashMap<>());
@@ -92,7 +100,10 @@ public final class PowerTerrain {
                 oldest.next();
                 oldest.remove();
             }
-            log.put(key, new Entry(level.getBlockState(pos), level.getGameTime()));
+            log.put(key, new Entry(level.getBlockState(pos), to, level.getGameTime()));
+        } else {
+            Entry e = log.get(key);
+            log.put(key, new Entry(e.state(), to, e.at()));
         }
         level.setBlock(pos, to, FLAGS);
     }
@@ -144,7 +155,7 @@ public final class PowerTerrain {
         for (BlockPos pos : BlockPos.betweenClosed(c.offset(-r, -4, -r), c.offset(r, 4, r))) {
             if (random.nextFloat() > chance || pos.distSqr(c) > radius * radius) continue;
             if (!level.getBlockState(pos).isAir() || !level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), net.minecraft.core.Direction.UP)) continue;
-            if (caster != null && !level.mayInteract(caster, pos)) continue;
+            if (caster != null && !mayPlace(level, pos, caster)) continue;
             set(level, pos, Blocks.FIRE.defaultBlockState());
         }
     }
@@ -182,8 +193,12 @@ public final class PowerTerrain {
         return null;
     }
 
-    /** Puts back every logged block within {@code radius}, at most {@code budget} now; returns how many. */
-    static int restore(ServerLevel level, Vec3 center, double radius, int budget) {
+    /**
+     * Puts back every logged block within {@code radius}, at most {@code budget} now; returns how many. A spot is only
+     * restored while it still holds what the power left there (nothing built over it since), never over a block entity,
+     * and only where {@code caster} may build.
+     */
+    static int restore(ServerLevel level, Vec3 center, double radius, int budget, @Nullable ServerPlayer caster) {
         LinkedHashMap<BlockPos, Entry> log = LOG.get(level.dimension());
         if (log == null || log.isEmpty()) return 0;
         int done = 0;
@@ -191,12 +206,33 @@ public final class PowerTerrain {
         Iterator<Map.Entry<BlockPos, Entry>> it = log.entrySet().iterator();
         while (it.hasNext() && done < budget) {
             Map.Entry<BlockPos, Entry> e = it.next();
-            if (e.getKey().distToCenterSqr(center) > r2) continue;
-            level.setBlock(e.getKey(), e.getValue().state(), FLAGS);
+            BlockPos pos = e.getKey();
+            if (pos.distToCenterSqr(center) > r2) continue;
+            // whatever happens to this spot now, the log no longer speaks for it
             it.remove();
+            // restore only where nothing has been built since: still what the power left, or open (air, fire)
+            BlockState now = level.getBlockState(pos);
+            boolean open = now == e.getValue().left() || now.isAir() || now.is(net.minecraft.tags.BlockTags.FIRE);
+            if (!open || level.getBlockEntity(pos) != null) continue;
+            if (caster != null && !level.mayInteract(caster, pos)) continue;
+            level.setBlock(pos, e.getValue().state(), FLAGS);
             done++;
         }
         return done;
+    }
+
+    /** Puts out fire within {@code radius}, where the caster may build (fires a power set are also logged). */
+    static void extinguish(ServerLevel level, Vec3 center, double radius, @Nullable ServerPlayer caster) {
+        BlockPos c = BlockPos.containing(center);
+        int r = Mth.ceil(radius);
+        double r2 = radius * radius;
+        for (BlockPos pos : BlockPos.betweenClosed(c.offset(-r, -8, -r), c.offset(r, 8, r))) {
+            if (pos.distSqr(c) > r2) continue;
+            BlockState state = level.getBlockState(pos);
+            if (!state.is(Blocks.FIRE) && !state.is(Blocks.SOUL_FIRE)) continue;
+            if (caster != null && !level.mayInteract(caster, pos)) continue;
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), FLAGS);
+        }
     }
 
     /** Logged changes still waiting near {@code center} (for tests and the HUD). */

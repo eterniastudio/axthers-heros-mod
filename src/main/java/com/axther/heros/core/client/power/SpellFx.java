@@ -662,7 +662,7 @@ public final class SpellFx {
                 PowerPost.domain(2, window(a, 0, 30, 116, 132) * near(t, 64));
                 float grow = smooth(ramp(a, 8, 32));
                 float collapse = ramp(a, ServerSpell.SUN_COLLAPSE - 6, ServerSpell.SUN_COLLAPSE);
-                float radius = (0.2f + 2.6f * grow + 0.25f * Mth.sin(a * 0.3f)) * (1 - collapse * 0.85f);
+                float radius = (0.3f + 5.4f * grow + 0.4f * Mth.sin(a * 0.3f)) * (1 - collapse * 0.85f);
                 float amt = ramp(a, 6, 14) * (1 - ramp(a, ServerSpell.SUN_COLLAPSE, ServerSpell.SUN_COLLAPSE + 4));
                 PowerPost.add(Kind.HOLE, orb, radius, amt, 0.9f, 0.4f, 0xFF2A6A, 1.1f * ramp(a, 30, 60));
                 PowerPost.add(Kind.SIGIL, t.add(0, 0.06, 0), 12, window(a, 0, 20, 100, 115), -time * 0.2f, 2, 0xFF2A6A, 0);
@@ -694,7 +694,7 @@ public final class SpellFx {
             case SINGULARITY -> {
                 float open = smooth(ramp(a, 0, 15));
                 float implode = ramp(a, ServerSpell.SINGULARITY_IMPLODE - 5, ServerSpell.SINGULARITY_IMPLODE);
-                float radius = (1.1f * open + 0.15f * Mth.sin(a * 0.5f) * open) * (1 - implode * 0.9f);
+                float radius = (2.1f * open + 0.25f * Mth.sin(a * 0.5f) * open) * (1 - implode * 0.9f);
                 float amt = open * (1 - ramp(a, ServerSpell.SINGULARITY_IMPLODE, ServerSpell.SINGULARITY_IMPLODE + 3));
                 PowerPost.add(Kind.HOLE, t, radius, amt, 0.8f, 1f, 0xA24BFF, 0.35f + 0.25f * Mth.sin(time * 0.6f));
                 PowerPost.add(Kind.SIGIL, groundUnder(t), 6, window(a, 4, 16, 94, 104), time * 0.5f, 0, 0xB45CFF, 0);
@@ -743,7 +743,7 @@ public final class SpellFx {
                     float radius = (a - ServerSpell.CLEAVE_FROM) * (float) ServerSpell.CLEAVE_SPEED;
                     float amt = 1 - ramp(a, ServerSpell.CLEAVE_TO, ServerSpell.CLEAVE_TO + 12);
                     PowerPost.add(Kind.BLADE, t, Math.max(radius, 0.5f), amt * 1.2f, 0.1f, 0, 0xFFF1C9, 0);
-                    PowerPost.whiteout(0xFFF6E0, 0.25f * (1 - ramp(a, ServerSpell.CLEAVE_FROM, ServerSpell.CLEAVE_FROM + 4)) * near(t, 20));
+                    PowerPost.whiteout(0xFFF6E0, 0.12f * (1 - ramp(a, ServerSpell.CLEAVE_FROM, ServerSpell.CLEAVE_FROM + 4)) * near(t, 20));
                 }
             }
             case STARFALL -> {
@@ -775,8 +775,8 @@ public final class SpellFx {
                     float heat = 0.3f + 0.7f * ramp(a, 0, ServerSpell.ZENITH_IMPACT);
                     PowerPost.add(Kind.SUN, sun, radius, ramp(a, 0, 6), 0.7f, 0.9f, 0xFF8A10, heat);
                     PowerPost.add(Kind.SIGIL, c.msg.origin().subtract(0, 30, 0).add(0, 0.06, 0), 9, window(a, 0, 15, 90, 120), time * 0.4f, 0, 0xFFC233, 0);
-                    PowerPost.domain(5, ramp(a, 20, ServerSpell.ZENITH_IMPACT) * 0.75f * near(sun, 60));
-                    PowerPost.shimmer(ramp(a, 40, ServerSpell.ZENITH_IMPACT) * near(sun, 40));
+                    PowerPost.domain(5, ramp(a, 20, ServerSpell.ZENITH_IMPACT) * 0.5f * near(sun, 60));
+                    PowerPost.shimmer(ramp(a, 40, ServerSpell.ZENITH_IMPACT) * 0.8f * near(sun, 40));
                 } else {
                     float k = ramp(a, ServerSpell.ZENITH_IMPACT, ServerSpell.ZENITH_IMPACT + 14);
                     float fade = 1 - ramp(a, ServerSpell.ZENITH_IMPACT + 14, ServerSpell.ZENITH_IMPACT + 40);

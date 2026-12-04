@@ -80,7 +80,12 @@ public final class PowerManager {
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer p) INSTANCE.forget(p);
         });
+        // spells end before the world is saved on the way down, so nothing is saved frozen
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppingEvent e) -> INSTANCE.clear());
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> INSTANCE.clear());
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) -> {
+            if (!e.getLevel().isClientSide()) ServerSpell.thawStale(e.getEntity());
+        });
     }
 
     // ------------------------------------------------------------------ casting
@@ -236,7 +241,7 @@ public final class PowerManager {
                 e -> affectable(p, e), 0.6f);
         if (hit != null) return hit.getEntity();
         Entity best = null;
-        double bestAngle = Math.toRadians(9);
+        double bestAngle = Math.toRadians(12);
         for (Entity e : around(p.serverLevel(), p, eye, GRIP_REACH, true)) {
             Vec3 to = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(eye);
             double angle = Math.acos(Mth.clamp(to.normalize().dot(look), -1, 1));

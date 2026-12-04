@@ -47,8 +47,17 @@ public final class PowerPost {
         domainAmount = shimmer = whiteAmount = runeAmount = runeSlash = runeSplit = 0;
     }
 
+    private static final java.util.Set<Integer> SKIP = skipped();
+
+    private static java.util.Set<Integer> skipped() {
+        String v = System.getProperty("powers.skip", "");
+        java.util.Set<Integer> out = new java.util.HashSet<>();
+        for (String part : v.split(",")) if (!part.isBlank()) out.add(Integer.parseInt(part.trim()));
+        return out;
+    }
+
     static void add(Kind kind, Vec3 at, float size, float amount, float a, float b, int rgb, float c) {
-        if (amount <= 0.002f || size <= 0.001f) return;
+        if (amount <= 0.002f || size <= 0.001f || SKIP.contains(kind.ordinal() + 1)) return;
         FRAME.add(new Obj(kind, at, size, amount, a, b, rgb, c));
     }
 
@@ -135,6 +144,11 @@ public final class PowerPost {
         p.getUniformSafe("PowerTime").setFloat(t);
         p.getUniformSafe("Shimmer").setFloat(shimmer);
         p.getUniformSafe("ScreenHeight").setFloat(mc.getWindow().getHeight());
+    }
+
+    /** Whether the shader failed and was switched off (for the test harness). */
+    public static boolean broken() {
+        return broken;
     }
 
     /** Whether the pipeline is on screen now (for the test harness). */

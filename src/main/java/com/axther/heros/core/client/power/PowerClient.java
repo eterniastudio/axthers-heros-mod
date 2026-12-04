@@ -73,6 +73,11 @@ public final class PowerClient {
         return PowerClientConfig.selected();
     }
 
+    /** Chooses a power as the wheel would (also used by automated tests). */
+    public static void choose(Power power) {
+        select(power);
+    }
+
     static void select(Power power) {
         if (power != selected()) PowerHud.announce(power);
         PowerClientConfig.select(power);

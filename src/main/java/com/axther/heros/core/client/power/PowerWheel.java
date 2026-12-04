@@ -185,7 +185,7 @@ public final class PowerWheel {
             }
         }
         Component hint = Component.translatable("axthers_heros.power.wheel_hint", PowerClient.CAST.getTranslatedKeyMessage());
-        g.drawString(font, hint, Math.round(cx - font.width(hint) / 2f), Math.round(cy + outer + 10), 0xFFC8C0D8, true);
+        g.drawString(font, hint, Math.round(cx - font.width(hint) / 2f), Math.round(cy - outer - 18), 0xFFC8C0D8, true);
     }
 
     private static void sector(Matrix4f m, float cx, float cy, float r0, float r1, double a0, double a1, int inColor, int outColor) {

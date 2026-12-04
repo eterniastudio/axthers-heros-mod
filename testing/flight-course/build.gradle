@@ -41,6 +41,7 @@ neoForge {
             programArguments.addAll '--width', '1920', '--height', '1080', '--username', 'CourseFlier'
             jvmArguments.addAll '-Xms1g', '-Xmx4g'
             if (project.hasProperty('only')) systemProperty 'course.only', project.property('only')
+            if (project.hasProperty('skip')) systemProperty 'powers.skip', project.property('skip')
         }
         server {
             server()

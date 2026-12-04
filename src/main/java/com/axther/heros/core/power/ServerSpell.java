@@ -302,7 +302,9 @@ public final class ServerSpell {
             caster.clearFire();
             for (Entity e : level.getEntities(caster, caster.getBoundingBox().inflate(16), e -> e instanceof LivingEntity)) e.clearFire();
         }
-        if (age >= REWIND_FROM && age <= REWIND_TO) restored += PowerTerrain.restore(level, caster.position(), 40, 48);
+        // fires (spread ones too) go out over the first ticks, where the caster may build
+        if (age >= REWIND_FROM && age < REWIND_FROM + 8) PowerTerrain.extinguish(level, caster.position(), 28, caster);
+        if (age >= REWIND_FROM && age <= REWIND_TO) restored += PowerTerrain.restore(level, caster.position(), 40, 48, caster);
         if (age == REWIND_TO) manager.broadcast(level, caster.position(), new PowerPayloads.Beat(id, PowerPayloads.Beat.RESTORED, caster.position(), restored));
     }
 
@@ -317,6 +319,10 @@ public final class ServerSpell {
                     && mid(e).distanceTo(target) <= STASIS_RADIUS)) {
                 frozen.computeIfAbsent(e, k -> {
                     Frozen f = new Frozen(k);
+                    // the flags we change are saved with the entity: remember the originals with it, so a chunk that
+                    // unloads mid-spell thaws its entities when it loads again
+                    k.getPersistentData().putBoolean(STASIS_NO_AI, f.noAi);
+                    k.getPersistentData().putBoolean(STASIS_NO_GRAVITY, f.noGravity);
                     if (k instanceof Mob m) m.setNoAi(true);
                     k.setNoGravity(true);
                     return f;
@@ -325,7 +331,10 @@ public final class ServerSpell {
             frozen.entrySet().removeIf(entry -> {
                 Entity e = entry.getKey();
                 Frozen f = entry.getValue();
-                if (!e.isAlive()) return true;
+                if (!e.isAlive()) {
+                    thaw(e, f);
+                    return true;
+                }
                 // blows landed while frozen are stored, and all land at once when time resumes
                 Vec3 v = e.getDeltaMovement();
                 if (v.lengthSqr() > 0.0025 && !(e instanceof Projectile)) f.stored = f.stored.add(v);
@@ -343,12 +352,26 @@ public final class ServerSpell {
         }
     }
 
+    static final String STASIS_NO_AI = "axthers_heros_stasis_no_ai", STASIS_NO_GRAVITY = "axthers_heros_stasis_no_gravity";
+
     private static void thaw(Entity e, Frozen f) {
         if (e instanceof Mob m) m.setNoAi(f.noAi);
         e.setNoGravity(f.noGravity);
+        e.getPersistentData().remove(STASIS_NO_AI);
+        e.getPersistentData().remove(STASIS_NO_GRAVITY);
         Vec3 v = f.stored;
         if (v.length() > 3) v = v.normalize().scale(3);
         PowerManager.push(e, v);
+    }
+
+    /** An entity loaded still marked by a Stasis that never ended for it (its chunk unloaded mid-spell): thaw it. */
+    static void thawStale(Entity e) {
+        var data = e.getPersistentData();
+        if (!data.contains(STASIS_NO_AI) && !data.contains(STASIS_NO_GRAVITY)) return;
+        if (e instanceof Mob m) m.setNoAi(data.getBoolean(STASIS_NO_AI));
+        e.setNoGravity(data.getBoolean(STASIS_NO_GRAVITY));
+        data.remove(STASIS_NO_AI);
+        data.remove(STASIS_NO_GRAVITY);
     }
 
     /** Things this Stasis holds right now (tests). */

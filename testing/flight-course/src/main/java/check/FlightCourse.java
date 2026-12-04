@@ -628,6 +628,144 @@ public final class FlightCourse {
                 dress(ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
             }
         }));
+        powerLegs();
+    }
+
+    // ------------------------------------------------------------------ powers
+
+    private static final int POWER_X = -220;
+    private boolean pipelineSeen;
+    private int mostDescribed, mostShards;
+
+    private void powerLegs() {
+        legs.add(new Leg("power-wheel", 40, t -> {
+            if (t == 0) { release(); teleport(POWER_X, GROUND + 6, 0, 0, 10); third(); com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.TELEKINESIS); }
+            if (t == 5) com.axther.heros.core.client.power.PowerClient.WHEEL.setDown(true);
+            if (t >= 8 && t < 13) com.axther.heros.core.client.power.PowerWheel.mouse(40, 30);
+            if (t == 14) shot("p00-power-wheel");
+            if (t == 16) com.axther.heros.core.client.power.PowerClient.WHEEL.setDown(false);
+            if (t == 20) {
+                var picked = com.axther.heros.core.client.power.PowerClient.selected();
+                expect(picked != com.axther.heros.core.power.Power.TELEKINESIS, "pointing on the wheel and letting go chooses that power: " + picked);
+                flag = false;
+                landedAt = picked.ordinal();
+                com.axther.heros.core.client.power.PowerClient.WHEEL.setDown(true);
+            }
+            if (t == 21) com.axther.heros.core.client.power.PowerClient.WHEEL.setDown(false);
+            if (t == 26) {
+                int now = com.axther.heros.core.client.power.PowerClient.selected().ordinal();
+                expect(now == (landedAt + 1) % com.axther.heros.core.power.Power.values().length, "a quick tap of the wheel key steps to the next power");
+            }
+        }));
+        legs.add(new Leg("power-telekinesis", 70, t -> {
+            if (t == 0) {
+                release(); teleport(POWER_X, GROUND + 1.2, 0, 0, 18); third();
+                com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.TELEKINESIS);
+                spawnPigs(POWER_X, 0, 5, 1);
+            }
+            if (t == 8) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
+            if (t == 14) setLook(0, -18);
+            if (t == 30) {
+                expect(com.axther.heros.core.client.power.PowerPostAccess.gripping(), "holding the cast key grips the pig in front and holds it up");
+                shot("p01-telekinesis-hold");
+            }
+            if (t == 40) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+            if (t == 43) shot("p02-telekinesis-throw");
+        }));
+        // after each cast the camera turns aside (yaw, pitch) so the hero does not hide the set piece
+        castLeg("power-ember", com.axther.heros.core.power.Power.EMBER, 60, 4, new int[]{5, 9}, 2, 14, 2);
+        castLeg("power-frost", com.axther.heros.core.power.Power.FROST, 40, 4, new int[]{3}, 1, 24, 6);
+        castLeg("power-crimson-rift", com.axther.heros.core.power.Power.CRIMSON_RIFT, 90, 14, new int[]{20, 38, 41, 46, 54}, 3, 24, 8);
+        castLeg("power-black-sun", com.axther.heros.core.power.Power.BLACK_SUN, 150, 6, new int[]{24, 60, 100, 112}, 2, 22, -10);
+        castLeg("power-detonation", com.axther.heros.core.power.Power.DETONATION, 90, 10, new int[]{18, 31, 36, 44, 60}, 3, 26, -6);
+        castLeg("power-singularity", com.axther.heros.core.power.Power.SINGULARITY, 130, 10, new int[]{30, 70, 101}, 2, 22, 2);
+        castLeg("power-tempest", com.axther.heros.core.power.Power.TEMPEST, 190, 8, new int[]{14, 50, 110}, 2, 24, -8);
+        castLeg("power-rewind", com.axther.heros.core.power.Power.REWIND, 80, 30, new int[]{10, 34}, 2, 0, 38);
+        castLeg("power-stasis", com.axther.heros.core.power.Power.STASIS, 160, 26, new int[]{30, 128, 133}, 2, 0, 30);
+        castLeg("power-horizon-cleave", com.axther.heros.core.power.Power.HORIZON_CLEAVE, 60, 24, new int[]{10, 19, 24}, 2, 0, 34);
+        castLeg("power-starfall", com.axther.heros.core.power.Power.STARFALL, 170, 4, new int[]{14, 40, 66, 92, 112, 127}, 2, 22, -14);
+        castLeg("power-zenith", com.axther.heros.core.power.Power.ZENITH, 230, 2, new int[]{40, 100, 140, 165, 173, 185}, 2, 18, -24);
+        legs.add(new Leg("power-destruction-and-rewind", 160, t -> {
+            if (t == 0) {
+                release(); teleport(POWER_X + 60, GROUND + 6, 0, 0, 22); third();
+                com.axther.heros.core.power.PowerTestAccess.destructive(true);
+                com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.DETONATION);
+            }
+            if (t == 8) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
+            if (t == 9) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+            if (t == 9 + com.axther.heros.core.power.ServerSpell.DETONATE + 30) {
+                shot("p40-detonation-crater");
+                var srv = mc().getSingleplayerServer();
+                broken = com.axther.heros.core.power.PowerTerrain.logged(srv.overworld(), player().position(), 48);
+                com.axther.heros.core.power.PowerTestAccess.destructive(null);
+                expect(broken > 20, "with destruction on, Detonation blasts a real crater (" + broken + " blocks logged)");
+                com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.REWIND);
+            }
+            if (t == 76) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
+            if (t == 77) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+            if (t == 77 + 34) shot("p41-rewind-restoring");
+            if (t == 159) {
+                shot("p42-rewind-restored");
+                var srv = mc().getSingleplayerServer();
+                int left = com.axther.heros.core.power.PowerTerrain.logged(srv.overworld(), player().position(), 48);
+                expect(left == 0, "Rewind puts every broken block back (" + left + " of " + broken + " left)");
+            }
+        }));
+        legs.add(new Leg("power-summary", 5, t -> {
+            if (t == 4) {
+                expect(pipelineSeen, "the powers post pipeline was attached while spells ran");
+                expect(mostDescribed >= 4, "a frame described " + mostDescribed + " set pieces at once");
+                expect(mostShards > 20, "chunks of ground flew (" + mostShards + " at once)");
+                expect(!com.axther.heros.core.client.power.PowerPostAccess.broken(), "the powers shader never failed");
+            }
+        }));
+    }
+
+    private int broken;
+
+    /** Hover, aim, cast once and photograph the spell at the given ages (ticks after the cast). */
+    private void castLeg(String name, com.axther.heros.core.power.Power power, int length, float pitch, int[] shots, int minObjects,
+                         float viewYaw, float viewPitch) {
+        legs.add(new Leg(name, length, t -> {
+            if (t == 0) {
+                release(); teleport(POWER_X, GROUND + 6, 0, 0, pitch); third();
+                com.axther.heros.core.client.power.PowerClient.choose(power);
+                spawnPigs(POWER_X, 0, 18, 4);
+                mostThisLeg = 0;
+            }
+            if (t == 8) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
+            if (t == 9) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+            if (t == 11) setLook(viewYaw, viewPitch);
+            for (int i = 0; i < shots.length; i++) {
+                if (t == 9 + shots[i]) shot(String.format("p%02d-%s-%03d", 3 + power.ordinal(), power.id, shots[i]));
+            }
+            if (t == 12) expect(com.axther.heros.core.client.power.SpellFx.running() > 0, power.id + " starts its look on the client");
+            if (t == length - 1) expect(mostThisLeg >= minObjects, power.id + " draws " + mostThisLeg + " set pieces at once (at least " + minObjects + ")");
+        }));
+    }
+
+    private int mostThisLeg;
+
+    private void spawnPigs(double x, double z, double ahead, int n) {
+        var srv = mc().getSingleplayerServer();
+        srv.execute(() -> {
+            var level = srv.overworld();
+            for (int i = 0; i < n; i++) {
+                var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+                if (pig == null) continue;
+                pig.moveTo(x + (i - (n - 1) / 2.0) * 2.5, GROUND, z + ahead + (i % 2) * 2, 0, 0);
+                level.addFreshEntity(pig);
+            }
+        });
+    }
+
+    private void powerFrame() {
+        if (!legName().startsWith("power")) return;
+        pipelineSeen |= com.axther.heros.core.client.power.PowerPost.attached();
+        int described = com.axther.heros.core.client.power.PowerPost.described();
+        mostDescribed = Math.max(mostDescribed, described);
+        mostThisLeg = Math.max(mostThisLeg, described);
+        mostShards = Math.max(mostShards, com.axther.heros.core.client.power.SpellFx.shards());
     }
 
     /** Puts on (or takes off) armor and the two hands' items, on the server. */
@@ -872,6 +1010,7 @@ public final class FlightCourse {
 
     private void frame(RenderFrameEvent.Post e) {
         long now = System.nanoTime();
+        if (leg >= 0 && leg < legs.size()) powerFrame();
         if (freestyle() && player() != null && mc().screen == null) {
             if (mouseAt != 0 && (mouseYaw != 0 || mousePitch != 0)) {
                 float dt = Math.min(0.05f, (now - mouseAt) / 1e9f);

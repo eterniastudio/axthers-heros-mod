@@ -19,6 +19,30 @@ Superhero flight for Minecraft **1.21.1**, NeoForge **21.1.219**, and Java **21*
 
 Every key is rebindable in Controls. Boost moved from B to R, and tricks from R + direction to Alt + direction in 0.8.0. A game that already saved its controls keeps the old keys until you rebind them or press Reset in Controls. Powered flight uses a **15/16-block hitbox** and fits through a one-block opening.
 
+## Powers
+
+Thirteen powers sit on a **power wheel**. **Hold Z** to open it: move the mouse toward a power (the view stays still) or scroll, and let go to choose it. **Tap Z** to step to the next power. **V** uses the chosen one. The icon beside the hotbar shows the chosen power and its cooldown. Every power works on foot or in flight.
+
+| Power | What it does |
+| --- | --- |
+| **Telekinesis** | Hold V to grip what you look at (mobs, players when PvP is on, items, arrows) and carry it where you aim; let go to throw it. Something thrown hurts what it hits. With nothing in reach, V is a shove of force. |
+| **Ember** | A fast fire bolt that bursts and sets things alight. |
+| **Frost** | A cone of cold that freezes, slows and puts out fire. |
+| **Crimson Rift** | The world turns red and black, a rune circle fills the screen and binds the ground, then one cut splits the view and shatters it. |
+| **Black Sun** | A black hole in a crimson sky bends the world behind it and drags everything up into it, then collapses. |
+| **Detonation** | Three magic circles stack into a pillar of light, then a blast with a mushroom of fire. |
+| **Singularity** | A violet eye that swallows everything loose around it (mobs, items, arrows), then implodes. |
+| **Tempest** | Calls down a tornado that follows your aim and whirls up whatever it touches. |
+| **Rewind** | A golden clock runs backward: you heal, fires go out, and terrain your powers broke flies back into place. |
+| **Stasis** | Time stops in a 20-block sphere. Blows landed while it holds all land at once when it breaks. |
+| **Horizon Cleave** | A ring of light sweeps out from you at chest height and cuts through everything at that height. |
+| **Starfall** | An eclipse gathers the ground into a boulder, sets it burning and drops it. |
+| **Zenith** | A sun grows over your head, then falls where you aim. |
+
+The big set pieces are drawn by their own Veil post shader, `axthers_heros:powers`: magic circles and black holes lensing the world behind them, suns, a molten boulder, light pillars, a raymarched tornado, the stasis bubble and a geodesic cage, all tested against the world's depth so terrain hides them correctly, plus the domain grades that recolour the whole screen.
+
+**Terrain is safe by default.** The ground shatters only visually, as copies only you see. With `destructive_terrain = true` in `axthers_heros-powers-server.toml` powers really blast craters, cut buildings and tear up the ground. Every change is logged so **Rewind puts it back**. Claims and spawn protection are respected, and chests and other block entities are never touched. The same file switches powers or the ultimates off, keeps them off players, and scales damage and cooldowns.
+
 ## Water
 
 Powered flight **skims water instead of falling in by accident**. Coming down toward exposed water at any ordinary angle, at any speed up to a full boost, eases you onto the surface. The hitbox stays **0.15 blocks** above it, and the downward part of your motion becomes speed along the surface, so a skim never costs momentum or a boost. The skim never pulls you down from higher up, never lifts you while you climb, and lets go when the water ends. Falling water (waterfalls) and lava are never skimmed, and terrain still blocks you as usual.
@@ -59,6 +83,8 @@ The flight wind is built on Minecraft's elytra flight sound. Booms use the **War
 | `axthers_heros-flight-server.toml` (synced to clients) | Speeds and boost cap, survival costs, crash and landing damage, movement validation. `[water]`: `water_skim`, `skim_clearance` (0.15), `dive_angle` (85), `dive_exit_angle` (80), `dive_intent_ticks` (2). |
 | `axthers_heros-flight-client.toml` | Camera roll (0 keeps the horizon level, 1 is full cinematic roll), chase camera, shake, speed and dive FOV, landing hitch, speed lines, wind volume, coach. |
 | `axthers_heros-visuals-client.toml` | Post effects, glow and glow strength, dynamic lights, shockwave distortion, speed blur, chromatic aberration, flash. Every effect can be turned off. |
+| `axthers_heros-powers-server.toml` (server) | Powers on or off, ultimates on or off, `destructive_terrain` (off), whether powers hit players (follows PvP), damage and cooldown scale. |
+| `axthers_heros-powers-client.toml` | The power the wheel last chose. |
 
 ## Install
 
