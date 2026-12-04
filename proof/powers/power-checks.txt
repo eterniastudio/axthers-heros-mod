@@ -1,17 +1,17 @@
-COURSE_OK [freestyle-water] the body never snaps between frames: largest turn in one frame 1.163 deg
+COURSE_OK [freestyle-water] the body never snaps between frames: largest turn in one frame 1.271 deg
 COURSE_OK [freestyle-water] the sustained pose holds while only the mouse moves: 1 changes
-COURSE_OK [freestyle-hover] the body never snaps between frames: largest turn in one frame 0.314 deg
+COURSE_OK [freestyle-hover] the body never snaps between frames: largest turn in one frame 0.315 deg
 COURSE_OK [freestyle-hover] the sustained pose holds while only the mouse moves: 0 changes
-COURSE_OK [freestyle-climb] the body never snaps between frames: largest turn in one frame 0.309 deg
+COURSE_OK [freestyle-climb] the body never snaps between frames: largest turn in one frame 0.358 deg
 COURSE_OK [freestyle-pole-hover] the body never snaps between frames: largest turn in one frame 0.028 deg
 COURSE_OK [freestyle-pole-hover] hovering and looking up past the vertical stops there; upside down for 0 ticks
-COURSE_OK [freestyle-pole-climb] the body never snaps between frames: largest turn in one frame 0.718 deg
+COURSE_OK [freestyle-pole-climb] the body never snaps between frames: largest turn in one frame 0.540 deg
 COURSE_OK [freestyle-pole-climb] a mouse wiggled near the vertical never flickers the loop poses: 1 changes
-COURSE_OK [freestyle-loop] the body never snaps between frames: largest turn in one frame 4.034 deg
+COURSE_OK [freestyle-loop] the body never snaps between frames: largest turn in one frame 3.456 deg
 COURSE_OK [freestyle-loop] pulling up with W held at speed carries the loop over the top
 COURSE_OK [freestyle-loop] upside down with W let go, the pilot rolls upright within 5 ticks
-COURSE_OK [freestyle-strafe] the body never snaps between frames: largest turn in one frame 1.698 deg
-COURSE_OK [freestyle-boost] the body never snaps between frames: largest turn in one frame 1.421 deg
+COURSE_OK [freestyle-strafe] the body never snaps between frames: largest turn in one frame 0.937 deg
+COURSE_OK [freestyle-boost] the body never snaps between frames: largest turn in one frame 1.715 deg
 COURSE_OK [power-wheel] pointing on the wheel and letting go chooses that power: DETONATION
 COURSE_OK [power-wheel] a quick tap of the wheel key steps to the next power
 COURSE_OK [power-telekinesis] holding the cast key grips the pig in front and holds it up
@@ -39,10 +39,10 @@ COURSE_OK [power-starfall] starfall starts its look on the client
 COURSE_OK [power-starfall] starfall draws 4 set pieces at once (at least 2)
 COURSE_OK [power-zenith] zenith starts its look on the client
 COURSE_OK [power-zenith] zenith draws 2 set pieces at once (at least 2)
-COURSE_OK [power-destruction-and-rewind] with destruction on, Detonation blasts a real crater (223 blocks logged)
-COURSE_OK [power-destruction-and-rewind] Rewind puts every broken block back (0 of 223 left)
+COURSE_OK [power-destruction-and-rewind] with destruction on, Detonation blasts a real crater (1332 blocks logged)
+COURSE_OK [power-destruction-and-rewind] Rewind puts every broken block back (0 of 1332 left)
 COURSE_OK [power-summary] the powers post pipeline was attached while spells ran
 COURSE_OK [power-summary] a frame described 6 set pieces at once
-COURSE_OK [power-summary] chunks of ground flew (90 at once)
+COURSE_OK [power-summary] chunks of ground flew (378 at once)
 COURSE_OK [power-summary] the powers shader never failed
 COURSE_RESULT PASS

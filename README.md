@@ -41,7 +41,11 @@ Thirteen powers sit on a **power wheel**. **Hold Z** to open it: move the mouse 
 
 The big set pieces are drawn by their own Veil post shader, `axthers_heros:powers`: magic circles and black holes lensing the world behind them, suns, a molten boulder, light pillars, a raymarched tornado, the stasis bubble and a geodesic cage, all tested against the world's depth so terrain hides them correctly, plus the domain grades that recolour the whole screen.
 
-**Terrain is safe by default.** The ground shatters only visually, as copies only you see. With `destructive_terrain = true` in `axthers_heros-powers-server.toml` powers really blast craters, cut buildings and tear up the ground. Every change is logged so **Rewind puts it back**. Claims and spawn protection are respected, and chests and other block entities are never touched. The same file switches powers or the ultimates off, keeps them off players, and scales damage and cooldowns.
+**Powers blow up the world.** Big hits blast craters that open outward over a few ticks. Zenith's is 22 blocks across the bowl, Starfall's 15, Detonation's 12. Fissures crack out across the ground, scorched rings catch fire, and Starfall and Zenith leave rims of magma. Chunks of ground fly, trail smoke and come down as real blocks where they land. Tempest rips up the ground it passes over and slings it out, Horizon Cleave cuts what stands at chest height so the tops slide off, Frost freezes water and lays snow, and a body thrown with telekinesis punches a hole where it hits.
+
+Every change is logged, so **Rewind puts it all back** within 64 blocks: it first stops anything still flying, then restores each block where nothing has been built since. Claims and spawn protection are respected (powers ask the same break and place events a player would), and chests and other block entities are never touched. To keep the ground intact, set `destructive = false` in `axthers_heros-powers-server.toml`; the ground then shatters only visually.
+
+**Impact frames.** Every big hit plays like an anime impact. For about a quarter of a second the screen flips through flat ink frames: black silhouettes on white, white on black, the power's colour, with manga speed lines bursting from the hit. The world freezes for a beat, the lens slams in with a radial blur and split colour, shock rings tear through the air and across the ground, a wave of dust runs out along it, and the speed lines fade over the real picture. The frames and the freeze can each be switched off in `axthers_heros-powers-client.toml` (`impact_frames`, `hit_stop`), for anyone bothered by flashing images.
 
 ## Water
 
@@ -83,8 +87,8 @@ The flight wind is built on Minecraft's elytra flight sound. Booms use the **War
 | `axthers_heros-flight-server.toml` (synced to clients) | Speeds and boost cap, survival costs, crash and landing damage, movement validation. `[water]`: `water_skim`, `skim_clearance` (0.15), `dive_angle` (85), `dive_exit_angle` (80), `dive_intent_ticks` (2). |
 | `axthers_heros-flight-client.toml` | Camera roll (0 keeps the horizon level, 1 is full cinematic roll), chase camera, shake, speed and dive FOV, landing hitch, speed lines, wind volume, coach. |
 | `axthers_heros-visuals-client.toml` | Post effects, glow and glow strength, dynamic lights, shockwave distortion, speed blur, chromatic aberration, flash. Every effect can be turned off. |
-| `axthers_heros-powers-server.toml` (server) | Powers on or off, ultimates on or off, `destructive_terrain` (off), whether powers hit players (follows PvP), damage and cooldown scale. |
-| `axthers_heros-powers-client.toml` | The power the wheel last chose. |
+| `axthers_heros-powers-server.toml` (server) | Powers on or off, ultimates on or off, `destructive` (on), whether powers hit players (follows PvP), damage and cooldown scale. |
+| `axthers_heros-powers-client.toml` | Impact frames, hit-stop, and the power the wheel last chose. |
 
 ## Install
 

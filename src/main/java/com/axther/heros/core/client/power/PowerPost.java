@@ -34,6 +34,13 @@ public final class PowerPost {
     private static float runeAmount, runeSlash, runeSplit, runeAngle;
     private static boolean attached, broken;
 
+    /** The latest impact frame: where, how hard, its colour, and when (real time, so a hit-stop does not hold it). */
+    private static Vec3 impactAt = Vec3.ZERO;
+    private static float impactStrength;
+    private static int impactRgb;
+    private static long impactNanos;
+    private static final float IMPACT_SECONDS = 0.8f;
+
     private PowerPost() {}
 
     static boolean enabled() {
@@ -89,8 +96,27 @@ public final class PowerPost {
         runeAngle = angle;
     }
 
+    /** An impact frame at {@code at}; a stronger or newer hit takes over. */
+    static void impact(Vec3 at, float strength, int rgb) {
+        if (strength <= 0.01f) return;
+        float left = impactStrength * (1 - impactSeconds() / IMPACT_SECONDS);
+        if (strength < left) return;
+        impactAt = at;
+        impactStrength = strength;
+        impactRgb = rgb;
+        impactNanos = System.nanoTime();
+    }
+
+    private static float impactSeconds() {
+        return (System.nanoTime() - impactNanos) / 1e9f;
+    }
+
+    private static boolean impactLive() {
+        return impactStrength > 0.01f && impactSeconds() < IMPACT_SECONDS;
+    }
+
     static boolean active() {
-        return !FRAME.isEmpty() || domainAmount > 0.001f || whiteAmount > 0.001f || runeAmount > 0.001f || shimmer > 0.001f;
+        return impactLive() || !FRAME.isEmpty() || domainAmount > 0.001f || whiteAmount > 0.001f || runeAmount > 0.001f || shimmer > 0.001f;
     }
 
     /** Pushes this frame to the pipeline, attaching or detaching it as needed. */
@@ -144,6 +170,14 @@ public final class PowerPost {
         p.getUniformSafe("PowerTime").setFloat(t);
         p.getUniformSafe("Shimmer").setFloat(shimmer);
         p.getUniformSafe("ScreenHeight").setFloat(mc.getWindow().getHeight());
+        if (impactLive()) {
+            Vec3 rel = impactAt.subtract(cam);
+            p.getUniformSafe("ImpactPos").setVector((float) rel.x, (float) rel.y, (float) rel.z, impactStrength);
+            p.getUniformSafe("ImpactData").setVector(impactSeconds(), 0, 0, 0);
+            p.getUniformSafe("ImpactTint").setVector(((impactRgb >> 16) & 255) / 255f, ((impactRgb >> 8) & 255) / 255f, (impactRgb & 255) / 255f);
+        } else {
+            p.getUniformSafe("ImpactPos").setVector(0, 0, 0, 0);
+        }
     }
 
     /** Whether the shader failed and was switched off (for the test harness). */
@@ -172,6 +206,7 @@ public final class PowerPost {
     }
 
     static void reset() {
+        impactStrength = 0;
         begin();
         detach();
     }

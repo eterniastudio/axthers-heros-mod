@@ -230,14 +230,44 @@ public final class SpellFx {
         ShardField.spawn(level, mode, center, radius, Math.max(1, Math.round(n * ClientFx.particleDensity())), speed, into, life, c.random);
     }
 
-    /** A blast's light, flash, shake and ring, sized by {@code scale}. */
-    private static void boom(ClientLevel level, Vec3 at, int rgb, float scale, int whiteRgb) {
-        FlightLights.flash(at.add(0, 1.5, 0), rgb, 2.5f + scale, 4f, 12f + 10f * scale, 16 + Math.round(10 * scale));
-        shake(at, 0.5f + 0.5f * scale, 16 + Math.round(14 * scale), 40 + 40 * scale);
-        int n = count(6 + 8 * scale);
+    /**
+     * An anime impact: a few frames of ink (for those near enough to feel it), the world held for a beat, the lens
+     * slamming in, shock rings through the air and over the ground, and a wave of dust thrown out along it.
+     */
+    private static void impact(ClientLevel level, Vec3 at, float strength, int tint, int hitStopTicks) {
+        float k = strength * near(at, 70);
+        if (k <= 0.02f) return;
+        if (PowerClientConfig.impactFrames()) PowerPost.impact(at, k, tint);
+        if (PowerClientConfig.hitStop() && k > 0.4f && hitStopTicks > 0) ClientFx.hitStop(Math.round(hitStopTicks * Math.min(1f, k)));
+        com.axther.heros.core.client.flight.FlightCamera.impactPunch(k);
+        com.axther.heros.core.client.fx.FlightPost.shockwave(at.add(0, 1.2, 0), com.axther.heros.core.client.fx.FlightPost.WaveKind.AIR_SHELL,
+                12 + 30 * strength, 1.2f * strength, 1.6f, 18 + Math.round(10 * strength));
+        com.axther.heros.core.client.fx.FlightPost.shockwave(at.add(0, 0.1, 0), com.axther.heros.core.client.fx.FlightPost.WaveKind.GROUND_WARM,
+                10 + 34 * strength, 0.9f * strength, 1.2f, 22 + Math.round(12 * strength));
+        com.axther.heros.core.client.fx.FlightPost.flash(at, 0.5f * strength, 90, 8);
+        // the dust wave: a ring of grit running out along the ground
+        int n = count(40 + 80 * strength);
         for (int i = 0; i < n; i++) {
-            Vec3 p = at.add(rand(level.random, 2 + 3 * scale));
-            particle(level, ParticleTypes.EXPLOSION_EMITTER, p, Vec3.ZERO);
+            double a = level.random.nextDouble() * Math.PI * 2;
+            Vec3 dir = new Vec3(Math.cos(a), 0, Math.sin(a));
+            Vec3 p = at.add(dir.scale(1.5 + level.random.nextDouble() * 2)).add(0, 0.3 + level.random.nextDouble() * 1.2, 0);
+            particle(level, i % 3 == 0 ? ParticleTypes.CAMPFIRE_COSY_SMOKE : ParticleTypes.POOF, p,
+                    dir.scale(0.6 + 1.4 * strength * level.random.nextDouble()).add(0, 0.05, 0));
+        }
+    }
+
+    /** A blast's light, flash, shake, rings and fire, sized by {@code scale}. */
+    private static void boom(ClientLevel level, Vec3 at, int rgb, float scale, int whiteRgb) {
+        FlightLights.flash(at.add(0, 1.5, 0), rgb, 3f + scale, 5f, 16f + 14f * scale, 20 + Math.round(12 * scale));
+        shake(at, 0.8f + 0.6f * scale, 22 + Math.round(18 * scale), 60 + 50 * scale);
+        RandomSource r = level.random;
+        int n = count(10 + 14 * scale);
+        for (int i = 0; i < n; i++) particle(level, ParticleTypes.EXPLOSION_EMITTER, at.add(rand(r, 2 + 4 * scale)), Vec3.ZERO);
+        for (int i = 0; i < count(60 * scale); i++) {
+            particle(level, ParticleTypes.FLAME, at.add(0, 1, 0), rand(r, 0.6 + 0.4 * scale).add(0, 0.3, 0));
+        }
+        for (int i = 0; i < count(40 * scale); i++) {
+            particle(level, ParticleTypes.LARGE_SMOKE, at.add(rand(r, 2 * scale)), rand(r, 0.25).add(0, 0.2, 0));
         }
     }
 
@@ -285,7 +315,8 @@ public final class SpellFx {
                     play(level, c.impact, SoundEvents.GENERIC_EXPLODE, 1.2f, 1.3f);
                     play(level, c.impact, SoundEvents.FIRECHARGE_USE, 1f, 0.6f);
                     FlightLights.flash(c.impact, color, 3f, 2f, 9f, 12);
-                    shake(c.impact, 0.35f, 10, 20);
+                    shake(c.impact, 0.45f, 12, 24);
+                    impact(level, c.impact, 0.38f, 0xFF7A2E, 1);
                     for (int i = 0; i < count(40); i++) particle(level, ParticleTypes.FLAME, c.impact, rand(r, 0.3));
                     for (int i = 0; i < count(10); i++) particle(level, ParticleTypes.LARGE_SMOKE, c.impact, rand(r, 0.12));
                     shards(level, c, ShardField.Mode.BURST, c.impact, 1.5f, 6, 0.5f, c.impact, 24);
@@ -296,6 +327,7 @@ public final class SpellFx {
                     play(level, c.msg.origin(), SoundEvents.PLAYER_HURT_FREEZE, 1f, 0.6f);
                     play(level, c.msg.origin(), SoundEvents.GLASS_BREAK, 1f, 1.6f);
                     play(level, c.msg.origin(), SoundEvents.AMETHYST_BLOCK_CHIME, 1.5f, 0.5f);
+                    impact(level, c.msg.origin().add(c.msg.aim().scale(4)), 0.5f, 0x9FE8FF, 1);
                 }
                 if (a < 6) {
                     for (int i = 0; i < count(30); i++) {
@@ -321,7 +353,8 @@ public final class SpellFx {
                 if (a >= ServerSpell.RIFT_SLASH && c.once(2)) {
                     play(level, t, SoundEvents.TRIDENT_THUNDER, 4f, 0.6f);
                     play(level, t, SoundEvents.WARDEN_SONIC_BOOM, 3f, 0.7f);
-                    boom(level, t, 0xFF2030, 1.2f, 0xFF3040);
+                    boom(level, t, 0xFF2030, 1.4f, 0xFF3040);
+                    impact(level, t, 1f, 0xFF1A30, 4);
                     shards(level, c, ShardField.Mode.BURST, t, 7, 46, 1.2f, t, 60);
                     for (int i = 0; i < count(60); i++) {
                         Vec3 v = new Vec3(r.nextDouble() - 0.5, r.nextDouble() * 0.9, r.nextDouble() - 0.5).scale(1.6);
@@ -348,7 +381,8 @@ public final class SpellFx {
                 if (a >= ServerSpell.SUN_COLLAPSE && c.once(2)) {
                     play(level, orb, SoundEvents.GENERIC_EXPLODE, 4f, 0.5f);
                     play(level, orb, SoundEvents.WARDEN_SONIC_BOOM, 4f, 0.5f);
-                    boom(level, orb, 0xFF2A6A, 1.6f, 0xFFFFFF);
+                    boom(level, orb, 0xFF2A6A, 1.8f, 0xFFFFFF);
+                    impact(level, orb, 1f, 0xFF2A6A, 4);
                 }
             }
             case DETONATION -> {
@@ -364,7 +398,8 @@ public final class SpellFx {
                     play(level, t, SoundEvents.GENERIC_EXPLODE, 6f, 0.55f);
                     play(level, t, SoundEvents.LIGHTNING_BOLT_THUNDER, 4f, 0.7f);
                     play(level, t, SoundEvents.DRAGON_FIREBALL_EXPLODE, 4f, 0.6f);
-                    boom(level, t, 0xFF9A3A, 2.2f, 0xFFE7C0);
+                    boom(level, t, 0xFF9A3A, 2.6f, 0xFFE7C0);
+                    impact(level, t, 1f, 0xFFB040, 5);
                     shards(level, c, ShardField.Mode.BURST, t, 6, 50, 1.4f, t, 60);
                     for (int i = 0; i < count(80); i++) particle(level, ParticleTypes.FLAME, t.add(0, 1, 0), rand(r, 0.8).add(0, 0.3, 0));
                 }
@@ -400,13 +435,18 @@ public final class SpellFx {
                 if (a >= ServerSpell.SINGULARITY_IMPLODE && c.once(1)) {
                     play(level, t, SoundEvents.GENERIC_EXPLODE, 4f, 1.4f);
                     play(level, t, SoundEvents.END_PORTAL_SPAWN, 1.5f, 1.2f);
-                    boom(level, t, 0xB45CFF, 1.2f, 0xF0E0FF);
+                    boom(level, t, 0xB45CFF, 1.6f, 0xF0E0FF);
+                    impact(level, t, 0.9f, 0xB45CFF, 3);
                     for (int i = 0; i < count(70); i++) particle(level, dust(0xD8A8FF, 2f), t, rand(r, 1.2));
                 }
             }
             case TEMPEST -> {
                 Vec3 b = tempestBase(c, level.getGameTime(), 1f);
                 if (c.once(0)) play(level, b, SoundEvents.ILLUSIONER_CAST_SPELL, 2f, 0.6f);
+                if (a >= ServerSpell.TEMPEST_END && c.once(5)) {
+                    play(level, b, SoundEvents.BREEZE_WIND_CHARGE_BURST, 4f, 0.5f);
+                    impact(level, b.add(0, 8, 0), 0.6f, 0xD8E4F4, 2);
+                }
                 if (a >= ServerSpell.TEMPEST_RISE && a < ServerSpell.TEMPEST_END) {
                     if (c.once(1)) play(level, b, SoundEvents.LIGHTNING_BOLT_THUNDER, 2f, 1.3f);
                     if (a % 20 == 0) {
@@ -454,7 +494,8 @@ public final class SpellFx {
                 if (a >= ServerSpell.STASIS_TO && c.once(1)) {
                     play(level, t, SoundEvents.GLASS_BREAK, 3f, 0.6f);
                     play(level, t, SoundEvents.BELL_RESONATE, 2f, 1.5f);
-                    shake(t, 0.4f, 12, 30);
+                    shake(t, 0.6f, 14, 30);
+                    impact(level, t, 0.8f, 0x9C7BFF, 2);
                 }
             }
             case HORIZON_CLEAVE -> {
@@ -466,7 +507,8 @@ public final class SpellFx {
                     play(level, t, SoundEvents.PLAYER_ATTACK_SWEEP, 3f, 0.5f);
                     play(level, t, SoundEvents.WARDEN_SONIC_BOOM, 2.5f, 1.3f);
                     play(level, t, SoundEvents.TRIDENT_THUNDER, 3f, 1.2f);
-                    shake(t, 0.6f, 14, 40);
+                    shake(t, 0.9f, 18, 50);
+                    impact(level, t, 0.9f, 0xFFE9A0, 3);
                 }
                 if (a >= ServerSpell.CLEAVE_FROM && a <= ServerSpell.CLEAVE_TO + 6) {
                     float radius = (a - ServerSpell.CLEAVE_FROM) * (float) ServerSpell.CLEAVE_SPEED;
@@ -499,7 +541,8 @@ public final class SpellFx {
                     play(level, t, SoundEvents.GENERIC_EXPLODE, 8f, 0.45f);
                     play(level, t, SoundEvents.LIGHTNING_BOLT_THUNDER, 6f, 0.5f);
                     play(level, t, SoundEvents.WARDEN_SONIC_BOOM, 5f, 0.5f);
-                    boom(level, t, 0xFF7A2A, 3f, 0xFFD8A0);
+                    boom(level, t, 0xFF7A2A, 3.4f, 0xFFD8A0);
+                    impact(level, t, 1f, 0xFF6A1A, 6);
                     shards(level, c, ShardField.Mode.BURST, t, 8, 70, 1.7f, t, 70);
                     for (int i = 0; i < count(90); i++) particle(level, ParticleTypes.LAVA, t.add(rand(r, 4)), Vec3.ZERO);
                 }
@@ -528,7 +571,8 @@ public final class SpellFx {
                     play(level, t, SoundEvents.LIGHTNING_BOLT_THUNDER, 8f, 0.4f);
                     play(level, t, SoundEvents.WARDEN_SONIC_BOOM, 6f, 0.4f);
                     play(level, t, SoundEvents.DRAGON_FIREBALL_EXPLODE, 6f, 0.4f);
-                    boom(level, t, 0xFFB030, 4f, 0xFFF2C0);
+                    boom(level, t, 0xFFB030, 4.5f, 0xFFF2C0);
+                    impact(level, t, 1.2f, 0xFFC233, 7);
                     shards(level, c, ShardField.Mode.BURST, t, 10, 90, 2f, t, 80);
                     for (int i = 0; i < count(120); i++) particle(level, ParticleTypes.FLAME, t.add(0, 2, 0), rand(r, 1.4).add(0, 0.5, 0));
                 }
@@ -571,7 +615,8 @@ public final class SpellFx {
     }
 
     private static void thrownImpact(ClientLevel level, Vec3 at, float strength) {
-        play(level, at, SoundEvents.GENERIC_EXPLODE, 0.6f, 1.6f);
+        play(level, at, SoundEvents.GENERIC_EXPLODE, 1.2f, 1.1f);
+        impact(level, at, Math.min(0.75f, 0.3f + strength * 0.03f), Power.TELEKINESIS.color, 2);
         FlightLights.flash(at, Power.TELEKINESIS.color, 1.5f, 1f, 6f, 8);
         shake(at, 0.25f, 8, 18);
         for (int i = 0; i < count(24); i++) particle(level, dust(Power.TELEKINESIS.color, 1.8f), at, rand(level.random, 0.4));

@@ -120,6 +120,12 @@ public final class FlightCamera {
         PUNCH.kick(0.045f * PER_TICK);
     }
 
+    /** A power's impact: the lens slams in, then rings back out. */
+    public static void impactPunch(float strength) {
+        PUNCH.kick(-0.11f * Math.min(1.5f, strength) * fovEffect() * PER_TICK);
+        DIP.kick(-1.6f * Math.min(1.5f, strength) * (0.4f + comfort()) * PER_TICK);
+    }
+
     /** A threshold burst jolts the lens in briefly; the manual boom throws it open as the pilot accelerates. */
     public static void burstPunch(int tier, boolean manual) {
         PUNCH.kick((manual ? 0.075f : -0.014f - 0.007f * tier) * fovEffect() * PER_TICK);

@@ -34,6 +34,7 @@ public final class ServerSpell {
     public static final int RIFT_SLASH = 40, SUN_COLLAPSE = 110, DETONATE = 34, SINGULARITY_IMPLODE = 100,
             TEMPEST_RISE = 25, TEMPEST_END = 160, REWIND_FROM = 20, REWIND_TO = 52, STASIS_FROM = 10, STASIS_TO = 130,
             CLEAVE_FROM = 16, CLEAVE_TO = 28, STARFALL_FALL = 100, STARFALL_IMPACT = 125, ZENITH_DESCEND = 110, ZENITH_IMPACT = 170;
+    public static final double REWIND_RADIUS = 64;
     public static final double STASIS_RADIUS = 20, CLEAVE_SPEED = 3.0, BLACK_SUN_HEIGHT = 14, STARFALL_HEIGHT = 36;
     public static final float EMBER_SPEED = 1.6f;
 
@@ -167,13 +168,17 @@ public final class ServerSpell {
             e.igniteForSeconds(5);
             PowerManager.push(e, mid(e).subtract(end).normalize().scale(0.6 * k).add(0, 0.25, 0));
         }
-        if (real()) PowerTerrain.scorch(level, end, 2.2f, 0.35f, random, caster);
+        if (real()) {
+            PowerTerrain.crater(level, end, 2.8f, 10, 0.9f, caster, random, null);
+            PowerTerrain.scorch(level, end, 3.5f, 0.35f, random, caster);
+        }
         manager.broadcast(level, end, new com.axther.heros.core.power.PowerPayloads.Beat(id, PowerPayloads.Beat.IMPACT, end, 1));
         finished = true;
     }
 
     private void frost() {
         if (age != 1) return;
+        if (real()) PowerTerrain.freeze(level, origin, aim, power.range, caster);
         for (Entity e : around(origin, power.range, true)) {
             Vec3 to = mid(e).subtract(origin);
             if (to.normalize().dot(aim) < Math.cos(Math.toRadians(38))) continue;
@@ -201,7 +206,10 @@ public final class ServerSpell {
                 out = out.lengthSqr() < 1e-4 ? Vec3.ZERO : out.normalize();
                 PowerManager.push(e, out.scale(0.5).add(0, 1.1 * (0.5 + k), 0));
             }
-            if (real()) PowerTerrain.crater(level, target, 5.5f, 30, 1.2f, caster, random, null);
+            if (real()) {
+                PowerTerrain.crater(level, target, 9, 90, 1.6f, caster, random, null);
+                PowerTerrain.fissures(level, target, 7, 6, 26, 4, caster, random);
+            }
         } else if (age == RIFT_SLASH + 8) {
             for (Entity e : around(target, 10, false)) PowerManager.hurt(caster, e, 6, false);
         }
@@ -220,7 +228,7 @@ public final class ServerSpell {
                 e.resetFallDistance();
                 if (age % 10 == 0) PowerManager.hurt(caster, e, 1.5f, false);
             }
-            if (real() && age % 3 == 0 && age < 100) PowerTerrain.tearUp(level, target, 10, 1, orb, caster, random);
+            if (real() && age % 2 == 0 && age < 104) PowerTerrain.tearUp(level, target, 15, 2, orb, caster, random);
         } else if (age == SUN_COLLAPSE) {
             for (Entity e : around(orb, 24, true)) {
                 Vec3 to = mid(e).subtract(orb);
@@ -228,15 +236,20 @@ public final class ServerSpell {
                 if (d < 10) PowerManager.hurt(caster, e, 22, false);
                 PowerManager.push(e, (d < 1e-3 ? new Vec3(0, -1, 0) : to.normalize()).scale(1.6));
             }
+            if (real()) {
+                PowerTerrain.crater(level, target, 8, 80, 1.8f, caster, random, null);
+                PowerTerrain.fissures(level, target, 5, 5, 22, 3, caster, random);
+            }
         }
     }
 
     private void detonation() {
         if (age == DETONATE) {
-            blast(target.add(0, 1, 0), 16, 26, 4, 2.2, 6);
+            blast(target.add(0, 1, 0), 20, 26, 4, 2.4, 6);
             if (real()) {
-                PowerTerrain.crater(level, target, 6, 40, 1.4f, caster, random, null);
-                PowerTerrain.scorch(level, target, 9, 0.25f, random, caster);
+                PowerTerrain.crater(level, target, 12, 150, 2.0f, caster, random, null);
+                PowerTerrain.fissures(level, target, 8, 10, 28, 3, caster, random);
+                PowerTerrain.scorch(level, target, 17, 0.3f, random, caster);
             }
         } else if (age > DETONATE && age < 60) {
             for (Entity e : around(target, 5, false)) e.igniteForSeconds(4);
@@ -256,12 +269,16 @@ public final class ServerSpell {
                 e.resetFallDistance();
                 if (d < 2.5 && age % 5 == 0) PowerManager.hurt(caster, e, 2.5f, false);
             }
-            if (real() && age % 4 == 0) PowerTerrain.tearUp(level, target, 9, 1, target, caster, random);
+            if (real() && age % 2 == 0) PowerTerrain.tearUp(level, target, 13, 2, target, caster, random);
         } else if (age == SINGULARITY_IMPLODE) {
             for (Entity e : around(target, 18, true)) {
                 Vec3 to = mid(e).subtract(target);
                 if (to.length() < 6) PowerManager.hurt(caster, e, 14, false);
                 PowerManager.push(e, (to.lengthSqr() < 1e-3 ? new Vec3(0, 1, 0) : to.normalize()).scale(1.8).add(0, 0.4, 0));
+            }
+            if (real()) {
+                BlockPos ground = PowerTerrain.surface(level, BlockPos.containing(target), 10);
+                if (ground != null) PowerTerrain.crater(level, Vec3.atCenterOf(ground), 6, 60, 1.7f, caster, random, null);
             }
         }
     }
@@ -276,6 +293,7 @@ public final class ServerSpell {
             BlockPos top = PowerTerrain.surface(level, BlockPos.containing(moved.x, moved.y + 3, moved.z), 8);
             base = top == null ? moved : new Vec3(moved.x, top.getY() + 1, moved.z);
             if (age % 5 == 0) manager.broadcast(level, base, new PowerPayloads.Beat(id, PowerPayloads.Beat.MOVE, base, 0));
+            if (real() && age % 2 == 0) whirlUp(base, 6, 3);
             for (Entity e : level.getEntities(caster, new AABB(base, base).inflate(9, 0, 9).expandTowards(0, 22, 0).expandTowards(0, -1, 0),
                     e -> PowerManager.affectable(caster, e))) {
                 Vec3 rel = e.position().subtract(base);
@@ -296,15 +314,31 @@ public final class ServerSpell {
         }
     }
 
+    /** The funnel rips up surface blocks and slings them round and out; they come down where they fall. */
+    private void whirlUp(Vec3 at, float radius, int count) {
+        for (int i = 0; i < count; i++) {
+            double a = random.nextDouble() * Math.PI * 2, d = Math.sqrt(random.nextDouble()) * radius;
+            BlockPos top = PowerTerrain.surface(level, BlockPos.containing(at.x + Math.cos(a) * d, at.y + 3, at.z + Math.sin(a) * d), 8);
+            if (top == null) continue;
+            var state = level.getBlockState(top);
+            if (state.getDestroySpeed(level, top) > 3.5f || !PowerTerrain.breakable(level, top, state, caster)) continue;
+            PowerTerrain.set(level, top, Blocks.AIR.defaultBlockState());
+            Vec3 tangent = new Vec3(-Math.sin(a), 0, Math.cos(a));
+            Vec3 v = tangent.scale(0.9 + random.nextDouble() * 0.6).add(Math.cos(a) * 0.3, 1.1 + random.nextDouble() * 0.8, Math.sin(a) * 0.3);
+            PowerTerrain.throwChunk(level, Vec3.atCenterOf(top), v, state, null, random, caster, true);
+        }
+    }
+
     private void rewind() {
         if (age == REWIND_FROM) {
             caster.heal(8);
             caster.clearFire();
             for (Entity e : level.getEntities(caster, caster.getBoundingBox().inflate(16), e -> e instanceof LivingEntity)) e.clearFire();
         }
-        // fires (spread ones too) go out over the first ticks, where the caster may build
-        if (age >= REWIND_FROM && age < REWIND_FROM + 8) PowerTerrain.extinguish(level, caster.position(), 28, caster);
-        if (age >= REWIND_FROM && age <= REWIND_TO) restored += PowerTerrain.restore(level, caster.position(), 40, 48, caster);
+        // nothing still flying may land after the world is put back; fires (spread ones too) go out
+        if (age == REWIND_FROM) PowerTerrain.recall(level, caster.position(), REWIND_RADIUS + 16);
+        if (age >= REWIND_FROM && age < REWIND_FROM + 8) PowerTerrain.extinguish(level, caster.position(), 36, caster);
+        if (age >= REWIND_FROM && age <= REWIND_TO) restored += PowerTerrain.restore(level, caster.position(), REWIND_RADIUS, 160, caster);
         if (age == REWIND_TO) manager.broadcast(level, caster.position(), new PowerPayloads.Beat(id, PowerPayloads.Beat.RESTORED, caster.position(), restored));
     }
 
@@ -411,7 +445,8 @@ public final class ServerSpell {
                     if (!PowerTerrain.breakable(level, above, s, caster)) break;
                     PowerTerrain.set(level, above, Blocks.AIR.defaultBlockState());
                     cutBlocks++;
-                    if (random.nextFloat() < 0.5f) PowerTerrain.throwChunk(level, Vec3.atCenterOf(above), out.scale(0.25 + random.nextDouble() * 0.2).add(0, 0.1, 0), s, null, random);
+                    if (random.nextFloat() < 0.6f) PowerTerrain.throwChunk(level, Vec3.atCenterOf(above),
+                            out.scale(0.35 + random.nextDouble() * 0.3).add(0, 0.15, 0), s, null, random, caster, true);
                 }
             }
         }
@@ -421,10 +456,11 @@ public final class ServerSpell {
         Vec3 sky = target.add(0, STARFALL_HEIGHT, 0);
         if (real() && age >= 20 && age < 70 && age % 2 == 0) PowerTerrain.tearUp(level, target, 14, 1, sky, caster, random);
         if (age == STARFALL_IMPACT) {
-            blast(target.add(0, 1, 0), 20, 34, 6, 2.6, 8);
+            blast(target.add(0, 1, 0), 26, 34, 6, 2.8, 8);
             if (real()) {
-                PowerTerrain.crater(level, target, 8, 60, 1.6f, caster, random, Blocks.MAGMA_BLOCK.defaultBlockState());
-                PowerTerrain.scorch(level, target, 12, 0.2f, random, caster);
+                PowerTerrain.crater(level, target, 15, 190, 2.3f, caster, random, Blocks.MAGMA_BLOCK.defaultBlockState());
+                PowerTerrain.fissures(level, target, 9, 13, 42, 5, caster, random);
+                PowerTerrain.scorch(level, target, 24, 0.3f, random, caster);
             }
         }
     }
@@ -450,10 +486,11 @@ public final class ServerSpell {
                 if (age % 10 == 0) PowerManager.hurt(caster, e, 1, false);
             }
         } else if (age == ZENITH_IMPACT) {
-            blast(target.add(0, 1, 0), 28, 44, 6, 3.2, 10);
+            blast(target.add(0, 1, 0), 36, 44, 6, 3.4, 10);
             if (real()) {
-                PowerTerrain.crater(level, target, 10, 80, 1.8f, caster, random, Blocks.MAGMA_BLOCK.defaultBlockState());
-                PowerTerrain.scorch(level, target, 18, 0.3f, random, caster);
+                PowerTerrain.crater(level, target, 22, 260, 2.7f, caster, random, Blocks.MAGMA_BLOCK.defaultBlockState());
+                PowerTerrain.fissures(level, target, 12, 20, 62, 6, caster, random);
+                PowerTerrain.scorch(level, target, 34, 0.35f, random, caster);
             }
         }
     }

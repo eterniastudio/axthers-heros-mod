@@ -323,6 +323,10 @@ public final class PowerManager {
             if (!hitWall && struck.isEmpty()) return false;
             float impact = (float) (3 + th.speed() * 3);
             hurt(th.caster(), t, impact, false);
+            // a body thrown hard enough punches a hole where it lands
+            if (PowerConfig.destructive() && t.level() instanceof ServerLevel sl) {
+                PowerTerrain.crater(sl, t.position(), (float) (1.3 + th.speed() * 0.7), 8, 0.8f, th.caster(), sl.random, null);
+            }
             for (Entity e : struck) {
                 hurt(th.caster(), e, impact, false);
                 push(e, t.getDeltaMovement().scale(0.8).add(0, 0.4, 0));

@@ -138,9 +138,11 @@
   "axthers_heros.power.config.section": "Powers",
   "axthers_heros.power.config.enabled": "Powers enabled",
   "axthers_heros.power.config.ultimates": "Ultimate powers",
-  "axthers_heros.power.config.destructive": "Powers break terrain",
+  "axthers_heros.power.config.destructive": "Powers blow up terrain",
   "axthers_heros.power.config.affect_players": "Powers hit players",
   "axthers_heros.power.config.damage_scale": "Power damage",
   "axthers_heros.power.config.cooldown_scale": "Power cooldowns",
-  "axthers_heros.power.config.selected": "Chosen power"
+  "axthers_heros.power.config.selected": "Chosen power",
+  "axthers_heros.power.config.impact_frames": "Impact frames",
+  "axthers_heros.power.config.hit_stop": "Hit-stop on big hits"
 }

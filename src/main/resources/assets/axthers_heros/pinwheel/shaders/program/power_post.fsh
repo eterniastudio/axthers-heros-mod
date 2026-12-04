@@ -25,6 +25,9 @@ uniform vec4 ScreenRune;  // x amount, y slash progress, z split, w slash angle
 uniform float PowerTime;  // seconds
 uniform float Shimmer;    // heat haze
 uniform float ScreenHeight;
+uniform vec4 ImpactPos;   // xyz: where the hit landed, relative to the camera; w: strength (0: none)
+uniform vec4 ImpactData;  // x: seconds since the hit (real time, so a hit-stop does not hold it)
+uniform vec3 ImpactTint;
 
 in vec2 texCoord;
 out vec4 fragColor;
@@ -139,6 +142,39 @@ float bubbleAt(vec3 rd, float t, vec4 p, float sceneDist, float time) {
     float lo = abs(fract(lon / 6.2831853 * 28.0 + 0.5) - 0.5);
     float grid = max(1.0 - smoothstep(0.02, 0.04, la), 1.0 - smoothstep(0.02, 0.04, lo));
     return fres * 0.9 + grid * 0.18 * (0.4 + fres);
+}
+
+float distAt(vec2 p) {
+    float dd = texture(DiffuseDepthSampler, clamp(p, 0.0, 1.0)).r;
+    return dd >= 0.99999 ? 1e4 : length(screenToLocalSpace(p, dd).xyz);
+}
+
+// Ink for an impact frame: silhouettes (depth edges and dark areas) as solid black.
+float inkAt(vec2 p, vec3 c) {
+    vec2 px = vec2(1.0 / (max(ScreenHeight, 1.0) * aspect()), 1.0 / max(ScreenHeight, 1.0)) * 2.0;
+    float d0 = distAt(p);
+    float dx = abs(distAt(p + vec2(px.x, 0.0)) - d0) + abs(distAt(p - vec2(px.x, 0.0)) - d0);
+    float dy = abs(distAt(p + vec2(0.0, px.y)) - d0) + abs(distAt(p - vec2(0.0, px.y)) - d0);
+    float edge = smoothstep(0.05, 0.14, (dx + dy) / max(min(d0, 1e3), 0.5));
+    float dark = 1.0 - smoothstep(0.30, 0.42, luminance(c));
+    return max(edge, dark);
+}
+
+// Manga focus lines radiating from the hit (0..1 coverage), redrawn every frame of animation.
+float focusLines(vec2 uv, vec2 ic, float t, float inner) {
+    vec2 rel = (uv - ic) * vec2(aspect(), 1.0);
+    float r = length(rel);
+    float ang = atan(rel.y, rel.x);
+    float lane = (ang / TAU + 0.5) * 150.0;
+    float cell = floor(lane);
+    float frame = floor(t * 24.0);
+    float seed = hash2(vec2(cell, frame));
+    if (seed < 0.42) return 0.0;
+    float w = 0.12 + 0.45 * hash2(vec2(cell * 1.7, frame + 3.0));
+    float across = abs(fract(lane) - 0.5) * 2.0;
+    float start = inner + 0.35 * hash2(vec2(cell, frame * 1.3 + 7.0));
+    float taper = smoothstep(start, start + 0.3, r);
+    return (1.0 - smoothstep(w * taper, w * taper + 0.08, across)) * step(start, r);
 }
 
 float sdHexagram(vec2 p, float r) {
@@ -288,7 +324,29 @@ void main() {
         suv += dir / asp * side * ScreenRune.z * 0.012;
     }
 
-    vec3 col = texture(DiffuseSampler0, clamp(suv, 0.0, 1.0)).rgb;
+    vec3 col;
+    float impactK = ImpactPos.w * (1.0 - smoothstep(0.15, 0.7, ImpactData.x));
+    vec2 ic = vec2(0.5);
+    if (ImpactPos.w > 0.001) {
+        vec2 cs; float dv;
+        if (project(ImpactPos.xyz, cs, dv)) ic = clamp(cs, vec2(-0.3), vec2(1.3));
+    }
+    if (impactK > 0.01) {
+        // a punch of zoom toward the hit, its colours split along the blur
+        vec2 dir = suv - ic;
+        float zoom = impactK * 0.09;
+        vec3 acc = vec3(0.0);
+        for (int k = 0; k < 8; k++) {
+            float f = float(k) / 8.0;
+            vec2 s0 = ic + dir * (1.0 - zoom * f);
+            acc.r += texture(DiffuseSampler0, clamp(s0 + dir * impactK * 0.014, 0.0, 1.0)).r;
+            acc.g += texture(DiffuseSampler0, clamp(s0, 0.0, 1.0)).g;
+            acc.b += texture(DiffuseSampler0, clamp(s0 - dir * impactK * 0.014, 0.0, 1.0)).b;
+        }
+        col = acc / 8.0;
+    } else {
+        col = texture(DiffuseSampler0, clamp(suv, 0.0, 1.0)).rgb;
+    }
     float lum = luminance(col);
 
     // ---------------------------------------------------------------- domains: the world recoloured
@@ -411,7 +469,9 @@ void main() {
                 float ang = atan(dd.y, dd.x);
                 float flares = 0.55 + 0.45 * noise3(vec3(ang * 5.0, dist / rs * 2.0 - PowerTime * 1.5, PowerTime * 0.3));
                 float corona = exp(-max(dist - rs, 0.0) / (rs * (0.25 + d.w))) * flares;
-                col += mix(tint, vec3(1.0, 0.9, 0.6), 0.3) * corona * 1.1 * amt * (1.0 + 0.5 * heat);
+                // a sun filling the sky keeps its corona close, so it does not wash the whole view out
+                float near = clamp(0.12 / max(rs, 0.001), 0.2, 1.0);
+                col += mix(tint, vec3(1.0, 0.9, 0.6), 0.3) * corona * 1.1 * amt * (1.0 + 0.5 * heat) * near;
             }
         } else if (kind == BOULDER) {
             vec2 hb = sphereHit(rd, p.xyz, p.w * 1.18);
@@ -583,6 +643,28 @@ void main() {
     if (peak > 1.0) col = mix(col / peak, vec3(1.0), clamp((peak - 1.0) * 0.2, 0.0, 0.5));
 
     if (Whiteout.w > 0.001) col = mix(col, Whiteout.rgb, clamp(Whiteout.w, 0.0, 1.0));
+
+    // ---------------------------------------------------------------- the impact frame
+    if (ImpactPos.w > 0.001) {
+        float t = ImpactData.x;
+        float k = ImpactPos.w;
+        if (k > 0.45 && t < 0.24) {
+            // a few frames of flat ink, flipping: white paper, black paper, the power's colour, white again, black
+            int phase = int(floor(t / 0.048));
+            float ink = inkAt(uv, col);
+            float lines = focusLines(uv, ic, t, 0.12);
+            vec3 paper = vec3(1.0), inkCol = vec3(0.0);
+            if (phase == 1) { paper = vec3(0.0); inkCol = vec3(1.0); }
+            else if (phase == 2) { paper = ImpactTint; inkCol = vec3(0.02, 0.0, 0.02); }
+            else if (phase >= 4) { paper = vec3(0.0); inkCol = ImpactTint; }
+            float burst = 1.0 - smoothstep(0.04, 0.2 + 0.12 * k, length((uv - ic) * asp));
+            col = mix(paper, inkCol, max(ink, lines) * (1.0 - burst));
+        } else {
+            float fade = (1.0 - smoothstep(0.2, 0.75, t)) * min(k, 1.0);
+            float lines = focusLines(uv, ic, t, 0.25) * fade;
+            col = mix(col, vec3(0.0), lines * 0.6) + ImpactTint * lines * 0.12;
+        }
+    }
 
     if (any(isnan(col)) || any(isinf(col))) col = texture(DiffuseSampler0, uv).rgb;
     fragColor = vec4(col, texture(DiffuseSampler0, uv).a);

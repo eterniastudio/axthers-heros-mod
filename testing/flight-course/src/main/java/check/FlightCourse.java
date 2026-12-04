@@ -675,19 +675,19 @@ public final class FlightCourse {
         // after each cast the camera turns aside (yaw, pitch) so the hero does not hide the set piece
         castLeg("power-ember", com.axther.heros.core.power.Power.EMBER, 60, 4, new int[]{5, 9}, 2, 14, 2);
         castLeg("power-frost", com.axther.heros.core.power.Power.FROST, 40, 4, new int[]{3}, 1, 24, 6);
-        castLeg("power-crimson-rift", com.axther.heros.core.power.Power.CRIMSON_RIFT, 90, 14, new int[]{20, 38, 41, 46, 54}, 3, 24, 8);
+        castLeg("power-crimson-rift", com.axther.heros.core.power.Power.CRIMSON_RIFT, 90, 14, new int[]{20, 38, 40, 41, 42, 46, 54}, 3, 24, 8);
         castLeg("power-black-sun", com.axther.heros.core.power.Power.BLACK_SUN, 150, 6, new int[]{24, 60, 100, 112}, 2, 22, -10);
-        castLeg("power-detonation", com.axther.heros.core.power.Power.DETONATION, 90, 10, new int[]{18, 31, 36, 44, 60}, 3, 26, -6);
+        castLeg("power-detonation", com.axther.heros.core.power.Power.DETONATION, 90, 10, new int[]{18, 31, 34, 35, 36, 37, 44, 60}, 3, 26, -6);
         castLeg("power-singularity", com.axther.heros.core.power.Power.SINGULARITY, 130, 10, new int[]{30, 70, 101}, 2, 22, 2);
         castLeg("power-tempest", com.axther.heros.core.power.Power.TEMPEST, 190, 8, new int[]{14, 50, 110}, 2, 24, -8);
         castLeg("power-rewind", com.axther.heros.core.power.Power.REWIND, 80, 30, new int[]{10, 34}, 2, 0, 38);
         castLeg("power-stasis", com.axther.heros.core.power.Power.STASIS, 160, 26, new int[]{30, 128, 133}, 2, 0, 30);
         castLeg("power-horizon-cleave", com.axther.heros.core.power.Power.HORIZON_CLEAVE, 60, 24, new int[]{10, 19, 24}, 2, 0, 34);
-        castLeg("power-starfall", com.axther.heros.core.power.Power.STARFALL, 170, 4, new int[]{14, 40, 66, 92, 112, 127}, 2, 22, -14);
-        castLeg("power-zenith", com.axther.heros.core.power.Power.ZENITH, 230, 2, new int[]{40, 100, 140, 165, 173, 185}, 2, 18, -24);
+        castLeg("power-starfall", com.axther.heros.core.power.Power.STARFALL, 170, 4, new int[]{14, 40, 66, 92, 112, 125, 126, 127, 140}, 2, 22, -14);
+        castLeg("power-zenith", com.axther.heros.core.power.Power.ZENITH, 230, 2, new int[]{40, 100, 140, 165, 170, 171, 172, 173, 185, 210}, 2, 18, -24);
         legs.add(new Leg("power-destruction-and-rewind", 160, t -> {
             if (t == 0) {
-                release(); teleport(POWER_X + 60, GROUND + 6, 0, 0, 22); third();
+                release(); teleport(POWER_X + 90, GROUND + 6, 0, 0, 22); third();
                 com.axther.heros.core.power.PowerTestAccess.destructive(true);
                 com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.DETONATION);
             }
@@ -765,7 +765,10 @@ public final class FlightCourse {
         int described = com.axther.heros.core.client.power.PowerPost.described();
         mostDescribed = Math.max(mostDescribed, described);
         mostThisLeg = Math.max(mostThisLeg, described);
-        mostShards = Math.max(mostShards, com.axther.heros.core.client.power.SpellFx.shards());
+        // chunks of ground in the air: this client's own (destruction off) and the server's (destruction on)
+        int flying = 0;
+        for (var e : mc().level.entitiesForRendering()) if (e instanceof net.minecraft.world.entity.Display.BlockDisplay) flying++;
+        mostShards = Math.max(mostShards, flying);
     }
 
     /** Puts on (or takes off) armor and the two hands' items, on the server. */

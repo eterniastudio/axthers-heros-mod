@@ -37,10 +37,11 @@ public final class PowerGameTests {
     private PowerGameTests() {}
 
     public static void register() {
-        HeroGameTests.register("powers/detonation_spares_terrain_and_caster", 80, PowerGameTests::detonationSparesTerrain);
+        HeroGameTests.register("powers/detonation_spares_terrain_when_off_and_caster", 80, PowerGameTests::detonationSparesTerrain,
+                "hero_powers_gentle");
         HeroGameTests.register("powers/cooldown_blocks_recast", 20, PowerGameTests::cooldown);
-        HeroGameTests.register("powers/stasis_freezes_then_releases", 200, PowerGameTests::stasis);
-        HeroGameTests.register("powers/singularity_pulls_loose_items", 80, PowerGameTests::singularity);
+        HeroGameTests.register("powers/stasis_freezes_then_releases", 200, PowerGameTests::stasis, "hero_powers_stasis");
+        HeroGameTests.register("powers/singularity_pulls_loose_items", 80, PowerGameTests::singularity, "hero_powers_singularity");
         HeroGameTests.register("powers/telekinesis_grips_and_throws", 60, PowerGameTests::telekinesis);
         HeroGameTests.register("powers/rewind_restores_destruction", 160, PowerGameTests::rewind, "hero_powers_destructive");
     }
@@ -70,16 +71,23 @@ public final class PowerGameTests {
     }
 
     private static void detonationSparesTerrain(GameTestHelper h) {
+        // destruction is on by default: this checks the server switch that turns it off
+        PowerTestAccess.destructive(false);
         floor(h, 1, 5);
         ServerPlayer p = caster(h, new Vec3(2.5, 2, 2.5), 0, 90);
         Zombie zombie = h.spawn(EntityType.ZOMBIE, new BlockPos(3, 2, 2));
         float health = p.getHealth(), zombieHealth = zombie.getHealth();
+        int loggedBefore = PowerTerrain.logged(h.getLevel(), h.absoluteVec(new Vec3(2.5, 2, 2.5)), 20);
         ServerSpell spell = PowerManager.INSTANCE.start(p, Power.DETONATION);
         if (spell == null) h.fail("Detonation did not start");
         h.runAfterDelay(ServerSpell.DETONATE + 4, () -> {
             for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) h.assertBlockPresent(Blocks.STONE, new BlockPos(x, 1, z));
-            if (PowerTerrain.logged(h.getLevel(), h.absoluteVec(new Vec3(2.5, 2, 2.5)), 20) != 0) h.fail("Detonation logged terrain changes with destruction off");
+            if (PowerTerrain.logged(h.getLevel(), h.absoluteVec(new Vec3(2.5, 2, 2.5)), 20) > loggedBefore) {
+                PowerTestAccess.destructive(null);
+                h.fail("Detonation logged terrain changes with destruction off");
+            }
             if (!(zombie.getHealth() < zombieHealth || !zombie.isAlive())) h.fail("Detonation did not hurt the zombie beside it");
+            PowerTestAccess.destructive(null);
             if (p.getHealth() < health) h.fail("Detonation hurt its own caster");
             h.succeed();
         });
@@ -117,7 +125,7 @@ public final class PowerGameTests {
     }
 
     private static void singularity(GameTestHelper h) {
-        floor(h, 1, 5);
+        floor(h, 1, 9);
         ServerPlayer p = caster(h, new Vec3(0.5, 2, 0.5), -45, 30);
         ServerSpell spell = PowerManager.INSTANCE.start(p, Power.SINGULARITY);
         if (spell == null) h.fail("Singularity did not start");

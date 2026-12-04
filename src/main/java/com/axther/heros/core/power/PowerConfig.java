@@ -21,8 +21,9 @@ public final class PowerConfig {
         b.comment("Superpowers (the power wheel)").translation(LANG + "section").push("powers");
         ENABLED = b.comment("Players can use powers at all").translation(LANG + "enabled").define("enabled", true);
         ULTIMATES = b.comment("The large powers (everything past Frost on the wheel)").translation(LANG + "ultimates").define("ultimates", true);
-        DESTRUCTIVE = b.comment("Powers really break terrain (logged, so Rewind can put it back). Off: the ground is shattered only "
-                + "visually and the world is left untouched").translation(LANG + "destructive").define("destructive_terrain", false);
+        DESTRUCTIVE = b.comment("Powers blow up terrain: craters, fissures, flung blocks that land where they fall (every change is "
+                + "logged, so Rewind puts it back; claims, spawn protection and block entities such as chests are always spared). "
+                + "Off: the ground shatters only visually").translation(LANG + "destructive").define("destructive", true);
         AFFECT_PLAYERS = b.comment("Powers hit other players when the server allows PvP").translation(LANG + "affect_players")
                 .define("affect_players", true);
         DAMAGE_SCALE = b.comment("Multiplier on all power damage").translation(LANG + "damage_scale")
