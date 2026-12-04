@@ -183,6 +183,12 @@ public final class PowerTerrain {
 
     /** Sets a block, logging the original state the first time a power touches this position. */
     static void set(ServerLevel level, BlockPos pos, BlockState to) {
+        note(level, pos, to);
+        level.setBlock(pos, to, FLAGS);
+    }
+
+    /** Logs that {@code pos} is about to become {@code to} (its original state only the first time). */
+    private static void note(ServerLevel level, BlockPos pos, BlockState to) {
         Long2ObjectLinkedOpenHashMap<Entry> log = log(level);
         long key = pos.asLong();
         Entry e = log.get(key);
@@ -192,7 +198,35 @@ public final class PowerTerrain {
         } else {
             log.put(key, new Entry(e.state(), to, e.at()));
         }
-        level.setBlock(pos, to, FLAGS);
+    }
+
+    // ------------------------------------------------------------------ fire the powers started
+
+    /** Whether the fire block now ticking stands on a logged spot, so what it burns and spreads to is logged too. */
+    private static boolean powerFire;
+
+    /**
+     * A fire block is about to tick (called from {@code PowerFireMixin}). Fire a power set is logged, and so is every
+     * spot fire spreading from it reaches, so fire lit by a power carries the log with it however far it spreads.
+     */
+    public static void fireTick(ServerLevel level, BlockPos pos) {
+        Long2ObjectLinkedOpenHashMap<Entry> log = LOG.get(level.dimension());
+        powerFire = log != null && log.containsKey(pos.asLong());
+    }
+
+    public static void fireTickDone() {
+        powerFire = false;
+    }
+
+    /**
+     * The ticking fire is about to change {@code pos} (burn a block away, catch it alight, spread into the air beside
+     * it, or burn out). Under a power's fire the spot is logged first, so Rewind restores what the fire took. TNT is
+     * left out: fire primes it as it takes it, so restoring it would make a second one.
+     */
+    public static void fireChanges(Level level, BlockPos pos, BlockState to) {
+        if (!powerFire || !(level instanceof ServerLevel server)) return;
+        if (level.getBlockState(pos).is(Blocks.TNT)) return;
+        note(server, pos, to);
     }
 
     /** The ground itself (rock, soil, sand, ore, water): what a shock wave scours but does not tear away. */
@@ -204,25 +238,6 @@ public final class PowerTerrain {
                 || s.is(Blocks.BEDROCK) || s.is(Blocks.MAGMA_BLOCK) || s.is(Blocks.OBSIDIAN) || s.is(Blocks.CALCITE)
                 || s.is(Blocks.END_STONE) || s.is(Blocks.SOUL_SAND) || s.is(Blocks.SOUL_SOIL) || s.is(BlockTags.NYLIUM)
                 || s.is(Blocks.BASALT) || s.is(Blocks.BLACKSTONE) || s.is(Blocks.DRIPSTONE_BLOCK) || s.is(Blocks.SMOOTH_BASALT);
-    }
-
-    /**
-     * Whether anything that burns stands near {@code pos}. Fire a power sets is logged and Rewind puts it out, but what
-     * fire spreading from it burns is lost; so fire is only set where it has nothing near to spread to. Vanilla fire
-     * lights new fire up to one block across and four up, beside fuel, so fuel is looked for two across and five up.
-     */
-    private static boolean nearFuel(ServerLevel level, BlockPos pos) {
-        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                for (int dy = -2; dy <= 5; dy++) {
-                    m.set(pos.getX() + dx, pos.getY() + dy, pos.getZ() + dz);
-                    BlockState s = level.getBlockState(m);
-                    if (!s.isAir() && s.isFlammable(level, m, Direction.UP)) return true;
-                }
-            }
-        }
-        return false;
     }
 
     // ------------------------------------------------------------------ craters
@@ -432,7 +447,7 @@ public final class PowerTerrain {
             if (spec.fire > 0 && random.nextFloat() < spec.fire * k) {
                 BlockPos above = m.above();
                 if (level.getBlockState(above).isAir() && level.getBlockState(m).isFaceSturdy(level, m, Direction.UP)
-                        && !nearFuel(level, above) && (caster == null || mayPlace(level, above, caster))) {
+                        && (caster == null || mayPlace(level, above, caster))) {
                     set(level, above, Blocks.FIRE.defaultBlockState());
                 }
             }
@@ -647,14 +662,20 @@ public final class PowerTerrain {
         return keys.toLongArray();
     }
 
-    /** Rewind's work: every logged spot near its caster, put back a share each tick. */
+    /**
+     * Rewind's work: every logged spot near its caster, put back a share each tick. Fire still burning while it works
+     * may take more, so when a pass is done the log is read again and anything new is put back too.
+     */
     static final class Restore extends Job {
+        private static final int PASSES = 8;
         final @Nullable ServerPlayer caster;
-        final long[] keys;
-        int next, done, landingsNext;
+        final double radius;
+        long[] keys;
+        int next, done, landingsNext, passes;
 
-        Restore(ServerLevel level, Vec3 center, long[] keys, @Nullable ServerPlayer caster) {
+        Restore(ServerLevel level, Vec3 center, double radius, long[] keys, @Nullable ServerPlayer caster) {
             super(level, center, false);
+            this.radius = radius;
             this.keys = keys;
             this.caster = caster;
         }
@@ -676,6 +697,15 @@ public final class PowerTerrain {
                 if (restoreOne(level, log, keys[next++], caster)) done++;
                 steps++;
             }
+            // every spot it read has left the log, so whatever is logged in reach now is new
+            if (passes++ < PASSES) {
+                long[] more = loggedNear(log, center, radius);
+                if (more.length > 0) {
+                    keys = more;
+                    next = landingsNext = 0;
+                    return false;
+                }
+            }
             return true;
         }
 
@@ -695,7 +725,7 @@ public final class PowerTerrain {
      */
     static Restore rewind(ServerLevel level, Vec3 center, double radius, @Nullable ServerPlayer caster) {
         Long2ObjectLinkedOpenHashMap<Entry> log = log(level);
-        Restore job = new Restore(level, center, loggedNear(log, center, radius), caster);
+        Restore job = new Restore(level, center, radius, loggedNear(log, center, radius), caster);
         if (!job.step(System.nanoTime() + BUDGET_NS / 4)) JOBS.add(job);
         return job;
     }
@@ -715,7 +745,7 @@ public final class PowerTerrain {
         return done;
     }
 
-    /** Putting out fire column by column, where the caster may build (fire a power set is logged and stays so). */
+    /** Putting out fire column by column, where the caster may build (fire from a power is logged and stays so). */
     private static final class Extinguish extends Job {
         final @Nullable ServerPlayer caster;
         final int[] columns;
@@ -746,7 +776,7 @@ public final class PowerTerrain {
                     if (!state.is(BlockTags.FIRE)) continue;
                     if (caster != null && (!level.mayInteract(caster, m)
                             || NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, m, state, caster)).isCanceled())) continue;
-                    // fire a power set is logged (Rewind restores what was there); fire that spread is simply put out
+                    // fire from a power (and all it spread to) is logged, so Rewind restores what was there; other fire is put out
                     if (log.containsKey(m.asLong())) set(level, m, Blocks.AIR.defaultBlockState());
                     else level.setBlock(m, Blocks.AIR.defaultBlockState(), FLAGS);
                 }

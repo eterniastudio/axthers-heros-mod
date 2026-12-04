@@ -19,6 +19,11 @@ public final class PowerTestAccess {
         return PowerTerrain.restore(level, center, radius, 10_000, null);
     }
 
+    /** Lights fire at {@code pos} as a power does (logged). */
+    public static void fire(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos) {
+        PowerTerrain.set(level, pos, net.minecraft.world.level.block.Blocks.FIRE.defaultBlockState());
+    }
+
     /** Stops a spell before its big moment, so it cannot land on the next test. */
     public static void cancel(ServerSpell spell) {
         PowerManager.INSTANCE.cancel(spell);

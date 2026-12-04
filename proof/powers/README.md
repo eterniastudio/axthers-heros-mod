@@ -16,8 +16,16 @@ Everything here comes from automated runs of the packaged `axthers_heros-0.13.0+
   - at full charge, a pillar of light and a heartbeat, and the meter reads LIMIT BREAK.
 - **Letting go:** the rocks are thrown out in a ring of force, the lens kicks open, and an impact frame plays. `sheet-51-overcharge.jpg` shows the ×2.5 Detonation: ink frames, then a fireball that becomes a mushroom cloud filling the sky.
 - **Fixes found on the way:**
-  - Fire is now only set where no fuel is within five blocks above. Vanilla fire climbs four up, and in one run it burnt a single village leaf that Rewind could not restore.
+  - In one run, fire spreading from the blast burnt a single village leaf that Rewind could not restore. Fixed in 0.13.1 (below).
   - The Singularity and overcharge GameTests cancel their spells before ending, so a late implosion can no longer land on the next test.
+
+## 0.13.1: Rewind restores fire damage
+
+- Fire a power sets is no longer held back from fuel. Instead, while a fire block on a logged spot ticks, everything it burns away, catches alight or spreads into is logged first (a mixin on vanilla `FireBlock`), so the log follows the fire as far as it spreads and Rewind puts it all back. TNT the fire primes is left out, so it is never doubled.
+- Rewind's restore reads the log again when it finishes, and restores anything fire took while it worked.
+- **Checked:**
+  - GameTest `rewind_restores_what_power_fire_burnt`: power fire in a wooden box, ticked until it burns into it; every burnt plank is back and no fire is left. GameTests 70 of 70, three runs.
+  - Course legs `power-destruction-and-rewind` and `power-overcharge`, run twice: 186 fires were burning in the village before Rewind and none after; the village was rebuilt 624 of 624, and the ×2.5 Detonation's 10,251 changes were all put back.
 
 ## Results
 

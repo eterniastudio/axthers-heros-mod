@@ -728,6 +728,7 @@ public final class FlightCourse {
                 expect(broken > 20, "with destruction on, Detonation blasts a real crater (" + broken + " blocks logged)");
                 int standing = villageLeft(srv.overworld());
                 expect(standing < villageBlocks / 3, "the shock wave flattens the village: " + standing + " of " + villageBlocks + " blocks still stand");
+                firesBefore = firesNear(srv.overworld(), player().blockPosition(), 48);
                 com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.REWIND);
             }
             if (t == 76) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
@@ -740,6 +741,8 @@ public final class FlightCourse {
                 expect(left == 0, "Rewind puts every broken block back (" + left + " of " + broken + " left)");
                 int back = villageLeft(srv.overworld());
                 expect(back == villageBlocks, "Rewind rebuilds the village: " + back + " of " + villageBlocks + " blocks");
+                int fires = firesNear(srv.overworld(), player().blockPosition(), 48);
+                expect(fires == 0, "Rewind puts out the blast's fire and all it spread to (" + firesBefore + " burning before, " + fires + " after)");
             }
         }));
         // limit break: hold the cast key on Detonation to full charge, then let go; photographed from the front while it
@@ -843,6 +846,16 @@ public final class FlightCourse {
     }
 
     /** How many of the village's blocks stand as built. */
+    private int firesBefore;
+
+    private static int firesNear(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos c, int r) {
+        int n = 0;
+        for (var p : net.minecraft.core.BlockPos.betweenClosed(c.offset(-r, -16, -r), c.offset(r, 24, r))) {
+            if (level.getBlockState(p).is(net.minecraft.tags.BlockTags.FIRE)) n++;
+        }
+        return n;
+    }
+
     private int villageLeft(net.minecraft.server.level.ServerLevel level) {
         int n = 0;
         // by block: leaves settle their distance once placed, so the exact state is not compared

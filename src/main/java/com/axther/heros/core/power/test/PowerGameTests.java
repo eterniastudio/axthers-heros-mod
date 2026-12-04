@@ -25,6 +25,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -49,6 +50,7 @@ public final class PowerGameTests {
         HeroGameTests.register("powers/rewind_restores_destruction", 160, PowerGameTests::rewind, "hero_powers_destructive");
         HeroGameTests.register("powers/rewind_never_duplicates_a_landed_block", 20, PowerGameTests::noDupe, "hero_powers_destructive");
         HeroGameTests.register("powers/overcharge_grows_the_blast", 120, PowerGameTests::overcharge, "hero_powers_overcharge");
+        HeroGameTests.register("powers/rewind_restores_what_power_fire_burnt", 20, PowerGameTests::fireDamage, "hero_powers_fire");
     }
 
     private static ServerPlayer caster(GameTestHelper helper, Vec3 at, float yaw, float pitch) {
@@ -262,5 +264,54 @@ public final class PowerGameTests {
             if (left != 0) h.fail("Rewind left " + left + " of " + broken[0] + " changes unrestored");
             h.succeed();
         });
+    }
+
+    /**
+     * Fire a power lit inside a wooden box burns some of it and spreads; everything it burnt and every fire it spread
+     * to is logged, so Rewind puts the whole box back and leaves no fire.
+     */
+    private static void fireDamage(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        floor(h, 1, 5);
+        for (int x = 1; x <= 3; x++) for (int y = 2; y <= 4; y++) for (int z = 1; z <= 3; z++) {
+            h.setBlock(new BlockPos(x, y, z), Blocks.OAK_PLANKS);
+        }
+        BlockPos fire = h.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlock(fire, Blocks.AIR.defaultBlockState(), 3);
+        PowerTestAccess.fire(level, fire);
+        GameRules.BooleanValue rule = level.getGameRules().getRule(GameRules.RULE_DOFIRETICK);
+        boolean was = rule.get();
+        rule.set(true, level.getServer());
+        int burnt = 0;
+        try {
+            // fire ticks by hand until it has eaten into the box
+            for (int round = 0; round < 600 && burnt < 6; round++) {
+                for (BlockPos p : BlockPos.betweenClosed(h.absolutePos(new BlockPos(0, 2, 0)), h.absolutePos(new BlockPos(4, 6, 4)))) {
+                    var state = level.getBlockState(p);
+                    if (state.is(Blocks.FIRE)) state.tick(level, p.immutable(), level.random);
+                }
+                burnt = 0;
+                for (int x = 1; x <= 3; x++) for (int y = 2; y <= 4; y++) for (int z = 1; z <= 3; z++) {
+                    if ((x != 2 || y != 2 || z != 2) && !level.getBlockState(h.absolutePos(new BlockPos(x, y, z))).is(Blocks.OAK_PLANKS)) burnt++;
+                }
+            }
+        } finally {
+            rule.set(was, level.getServer());
+        }
+        if (burnt == 0) h.fail("the fire burnt nothing in 600 ticks");
+        Vec3 center = h.absoluteVec(new Vec3(2.5, 3, 2.5));
+        int logged = PowerTerrain.logged(level, center, 10);
+        if (logged < burnt + 1) h.fail("fire burnt " + burnt + " planks but only " + logged + " changes were logged");
+        PowerTestAccess.restore(level, center, 10);
+        for (int x = 1; x <= 3; x++) for (int y = 2; y <= 4; y++) for (int z = 1; z <= 3; z++) {
+            if (x == 2 && y == 2 && z == 2) continue;
+            h.assertBlockPresent(Blocks.OAK_PLANKS, new BlockPos(x, y, z));
+        }
+        for (BlockPos p : BlockPos.betweenClosed(h.absolutePos(new BlockPos(0, 2, 0)), h.absolutePos(new BlockPos(4, 6, 4)))) {
+            if (level.getBlockState(p).is(Blocks.FIRE)) h.fail("fire left burning at " + p);
+        }
+        int left = PowerTerrain.logged(level, center, 10);
+        if (left != 0) h.fail("Rewind left " + left + " fire changes unrestored");
+        h.succeed();
     }
 }
