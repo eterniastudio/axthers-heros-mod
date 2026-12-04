@@ -188,7 +188,7 @@ public final class FlightCourse {
             if (t == 6) hold(true, false);
             mouse(t >= 10 ? 110f * Mth.sin(t * Mth.TWO_PI / 36f) : 0f, t >= 10 ? 14f * Mth.sin(t * Mth.TWO_PI / 23f) : 0f);
             if (t == 20) sequence("freestyle-water", 20, 80, 2);
-            if (t == 159) { mouse(0, 0); freestyleChecks(-1); }
+            if (t == 159) { mouse(0, 0); freestyleChecks(3); }
         }));
         legs.add(new Leg("freestyle-hover", 100, t -> {
             if (t == 0) { release(); mouse(0, 0); teleport(24, SEA + 6, -150, 0, 0); third(); }
@@ -651,8 +651,8 @@ public final class FlightCourse {
             if (t == 0) { release(); teleport(24, SEA + 7, -240, 0, pitch); third(); resetSkim(); }
             if (t == 6) hold(true, sprint);
             // a carve along the surface near the end: the skim must hold through the bank
-            if (sprint && t == duration - 50) mc().options.keyRight.setDown(true);
-            if (sprint && t == duration - 25) { mc().options.keyRight.setDown(false); shot("03b-skim-carve"); }
+            if (sprint && t == duration - 58) mc().options.keyRight.setDown(true);
+            if (sprint && t == duration - 22) { mc().options.keyRight.setDown(false); shot("03b-skim-carve"); }
             if (t > 6) sampleSkim();
             if (t == duration - 30) shot(shotName);
             if (t == duration - 1) {

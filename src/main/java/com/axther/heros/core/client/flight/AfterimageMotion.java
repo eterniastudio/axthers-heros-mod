@@ -20,7 +20,9 @@ final class AfterimageMotion {
     /** Bank (degrees) that starts a carve once held, and the lower bank that ends it. */
     private static final float CARVE_ENTER = 28f, CARVE_EXIT = 18f;
     /** Ticks the bank must hold past a carve threshold on one side before the carve clip is taken. */
-    private static final int CARVE_SUSTAIN = 6, HARD_SUSTAIN = 4;
+    private static final int CARVE_SUSTAIN = 10, HARD_SUSTAIN = 4, KEYED_SUSTAIN = 2;
+    /** Bank a carve held on A or D keeps down to (a keyboard carve settles well below the entry bank). */
+    private static final float KEYED_CARVE_EXIT = 6f;
     /** Path angle (degrees below level) of a dive, and above level of a climb. */
     private static final float DIVE_PATH = 25f, CLIMB_PATH = -23f, SKIM_PATH = 18f;
 
@@ -118,7 +120,7 @@ final class AfterimageMotion {
         if (pulloutTicks > 0) return "afterimage_pullout";
         if (FlightSpace.tight(pilot)) return "afterimage_squeeze";
         boolean skimming = Math.abs(track.path) < SKIM_PATH && WaterWake.skimming(pilot);
-        String carve = carve(track, skimming);
+        String carve = carve(pilot, track, skimming);
         if (carve != null) return carve;
         if (skimming) {
             if (skimEntryTicks > 0) return "afterimage_skim_entry";
@@ -154,19 +156,20 @@ final class AfterimageMotion {
      * The carve for a held turn (hard carves only in the air). A carve clip is a committed silhouette, so it waits for
      * the bank to hold past its threshold on one side for a moment; a mouse swept back and forth only leans the travel
      * pose (the renderer's bank layer follows the bank continuously). A carve ends as soon as the bank eases off or
-     * swings to the other side, so the pose never shows the old side while the body banks the new way.
+     * swings to the other side, so the pose never shows the old side while the body banks the new way. The local pilot
+     * holding A or D toward the turn is carving on purpose: the carve comes at once and holds while the key does.
      */
-    private String carve(FlightPoses.Track track, boolean skimming) {
+    private String carve(Player pilot, FlightPoses.Track track, boolean skimming) {
         float bank = Math.abs(track.bank);
         String side = track.bank > 0 ? "right" : "left";
         boolean carving = clip.contains("carve") && clip.endsWith(side);
-        if (skimming) {
-            boolean keep = carving && bank > CARVE_EXIT;
-            return keep || bankHold >= CARVE_SUSTAIN ? "afterimage_skim_carve_" + side : null;
-        }
+        float strafe = pilot.isLocalPlayer() ? FlightController.lastInput().strafe() : 0f;
+        boolean keyed = strafe != 0f && (strafe > 0) == (track.bank > 0);
+        boolean keep = carving && bank > (keyed ? KEYED_CARVE_EXIT : CARVE_EXIT);
+        boolean enter = keyed ? bankHold >= KEYED_SUSTAIN : bankHold >= CARVE_SUSTAIN;
+        if (skimming) return keep || enter ? "afterimage_skim_carve_" + side : null;
         boolean hard = clip.contains("carve_hard_" + side) ? bank > HARD_CARVE_EXIT : hardHold >= HARD_SUSTAIN;
         if (hard) return "afterimage_carve_hard_" + side;
-        boolean keep = carving && bank > CARVE_EXIT;
-        return keep || bankHold >= CARVE_SUSTAIN ? "afterimage_carve_" + side : null;
+        return keep || enter ? "afterimage_carve_" + side : null;
     }
 }
