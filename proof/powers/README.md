@@ -1,4 +1,4 @@
-# Proof: Super Human Era 0.11.0, powers
+# Proof: Super Human Era 0.11.x, powers
 
 Everything here comes from automated runs of the packaged `axthers_heros-0.11.0+1.21.1.jar`, loaded from the game's `mods` folder in a hidden window that never takes focus. The same JAR is in `releases/`.
 
@@ -19,14 +19,20 @@ Everything here comes from automated runs of the packaged `axthers_heros-0.11.0+
   - the speed lines then fade over the real picture.
 
   The frames and the freeze can each be switched off on the client.
-- **Security review fixes:** Rewind's restores now ask the placement event, and putting out fire asks the break event, as any block a power changes does.
+- **Security review fixes:**
+  - Rewind's restores now ask the placement event, and putting out fire asks the break event, as any block a power changes does.
+  - **0.11.1** closes two duplication exploits:
+    - A landed chunk is linked to the spot it was torn from. Rewind restores that spot only while the chunk still lies where it fell, and removes the chunk as it does. Mining landed chunks and rewinding therefore never makes blocks from nothing.
+    - Blocks a power placed (ice, snow, magma) are undone only while still there.
+    - Frost no longer turns lava to obsidian.
+    - New GameTest: `powers/rewind_never_duplicates_a_landed_block`.
 
 ## Results
 
 - **Full course** (every flight leg plus every power): **COURSE_RESULT PASS, 155 of 155**. The power checks are in `power-checks.txt`.
   - Destruction on, then Rewind: Detonation logged 1,289 changed blocks, and Rewind restored all of them (0 left).
   - No "Can't keep up" server warnings during the run, including Zenith's 22-block crater.
-- **GameTests:** **all 67 required tests passed**. Tests that reach far (Stasis, Singularity, destruction) run in their own batches so they cannot touch their neighbours.
+- **GameTests:** **all 68 required tests passed** on 0.11.1 (twice in a row). Tests that reach far (Stasis, Singularity, destruction) run in their own batches so they cannot touch their neighbours.
 - **Two players** (direct connection): host and guest PASS. This checks flight only.
 
 ## Screenshots

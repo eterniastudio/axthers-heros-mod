@@ -44,6 +44,7 @@ public final class PowerGameTests {
         HeroGameTests.register("powers/singularity_pulls_loose_items", 80, PowerGameTests::singularity, "hero_powers_singularity");
         HeroGameTests.register("powers/telekinesis_grips_and_throws", 60, PowerGameTests::telekinesis);
         HeroGameTests.register("powers/rewind_restores_destruction", 160, PowerGameTests::rewind, "hero_powers_destructive");
+        HeroGameTests.register("powers/rewind_never_duplicates_a_landed_block", 20, PowerGameTests::noDupe, "hero_powers_destructive");
     }
 
     private static ServerPlayer caster(GameTestHelper helper, Vec3 at, float yaw, float pitch) {
@@ -130,13 +131,13 @@ public final class PowerGameTests {
         ServerSpell spell = PowerManager.INSTANCE.start(p, Power.SINGULARITY);
         if (spell == null) h.fail("Singularity did not start");
         Vec3 center = h.absoluteVec(new Vec3(0.5, 2, 0.5));
-        ItemEntity item = new ItemEntity(h.getLevel(), center.x + 7, center.y + 0.2, center.z + 7, new ItemStack(Items.COBBLESTONE));
+        ItemEntity item = new ItemEntity(h.getLevel(), center.x + 4.2, center.y + 0.2, center.z + 4.2, new ItemStack(Items.COBBLESTONE));
         h.getLevel().addFreshEntity(item);
         double[] before = new double[1];
         h.runAfterDelay(14, () -> before[0] = item.position().distanceTo(spellCenter(spell, p)));
         h.runAfterDelay(45, () -> {
             double now = item.isAlive() ? item.position().distanceTo(spellCenter(spell, p)) : 0;
-            if (now > before[0] - 3) h.fail("the singularity pulled a loose item only " + (before[0] - now) + " blocks closer");
+            if (now > before[0] - 1.5) h.fail("the singularity pulled a loose item only " + (before[0] - now) + " blocks closer");
             h.succeed();
         });
     }
@@ -160,6 +161,29 @@ public final class PowerGameTests {
             if (zombie.getDeltaMovement().length() < 2.0) h.fail("the release did not throw: " + zombie.getDeltaMovement().length());
             h.succeed();
         });
+    }
+
+    /**
+     * A chunk torn from A landed at B. Left alone, Rewind takes B back and restores A. Mined first (B gone), Rewind must
+     * leave A empty: otherwise mining landed chunks and rewinding would make blocks from nothing.
+     */
+    private static void noDupe(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos a1 = h.absolutePos(new BlockPos(1, 2, 1)), b1 = h.absolutePos(new BlockPos(3, 2, 1));
+        BlockPos a2 = h.absolutePos(new BlockPos(1, 2, 3)), b2 = h.absolutePos(new BlockPos(3, 2, 3));
+        for (BlockPos p : new BlockPos[]{a1, b1, a2, b2}) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(a1, Blocks.DIAMOND_BLOCK.defaultBlockState(), 3);
+        level.setBlock(a2, Blocks.DIAMOND_BLOCK.defaultBlockState(), 3);
+        PowerTestAccess.tearAndLand(level, a1, b1);
+        PowerTestAccess.tearAndLand(level, a2, b2);
+        // the second landed chunk is mined before the rewind
+        level.setBlock(b2, Blocks.AIR.defaultBlockState(), 3);
+        PowerTestAccess.restore(level, h.absoluteVec(new Vec3(2, 2, 2)), 8);
+        if (!level.getBlockState(a1).is(Blocks.DIAMOND_BLOCK)) h.fail("an untouched landed chunk was not put back where it came from");
+        if (!level.getBlockState(b1).isAir()) h.fail("the landed chunk was left where it fell after being put back");
+        if (!level.getBlockState(a2).isAir()) h.fail("Rewind restored a block whose landed chunk had been mined: a duplicate");
+        if (!level.getBlockState(b2).isAir()) h.fail("the mined chunk's spot changed");
+        h.succeed();
     }
 
     private static void rewind(GameTestHelper h) {

@@ -325,7 +325,7 @@ public final class ServerSpell {
             PowerTerrain.set(level, top, Blocks.AIR.defaultBlockState());
             Vec3 tangent = new Vec3(-Math.sin(a), 0, Math.cos(a));
             Vec3 v = tangent.scale(0.9 + random.nextDouble() * 0.6).add(Math.cos(a) * 0.3, 1.1 + random.nextDouble() * 0.8, Math.sin(a) * 0.3);
-            PowerTerrain.throwChunk(level, Vec3.atCenterOf(top), v, state, null, random, caster, true);
+            PowerTerrain.throwChunk(level, Vec3.atCenterOf(top), v, state, null, random, caster, top);
         }
     }
 
@@ -446,7 +446,7 @@ public final class ServerSpell {
                     PowerTerrain.set(level, above, Blocks.AIR.defaultBlockState());
                     cutBlocks++;
                     if (random.nextFloat() < 0.6f) PowerTerrain.throwChunk(level, Vec3.atCenterOf(above),
-                            out.scale(0.35 + random.nextDouble() * 0.3).add(0, 0.15, 0), s, null, random, caster, true);
+                            out.scale(0.35 + random.nextDouble() * 0.3).add(0, 0.15, 0), s, null, random, caster, above);
                 }
             }
         }
