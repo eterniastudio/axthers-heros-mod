@@ -1,0 +1,5 @@
+{
+  "stages": [
+    { "type": "veil:blit", "shader": "axthers_heros:power_post", "in": "minecraft:main", "out": "veil:post" }
+  ]
+}

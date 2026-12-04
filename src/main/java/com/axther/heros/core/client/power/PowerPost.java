@@ -1,0 +1,164 @@
+package com.axther.heros.core.client.power;
+
+import com.axther.heros.AxthersHeros;
+import com.axther.heros.core.client.fx.FlightPost;
+import foundry.veil.api.client.render.VeilRenderSystem;
+import foundry.veil.api.client.render.post.PostPipeline;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * Owns {@code axthers_heros:powers}, the post pipeline that draws every power's set piece. Each frame the running
+ * spells describe what is on screen ({@link #add}, {@link #domain}, {@link #whiteout}, {@link #rune}); this sends the
+ * eight that matter most to the shader and keeps the pipeline attached only while something shows.
+ */
+public final class PowerPost {
+    private static final ResourceLocation PIPELINE = AxthersHeros.id("powers");
+    private static final int SLOTS = 8;
+
+    /** What the shader draws; the ordinal plus one is its kind. */
+    public enum Kind { SIGIL, HOLE, SUN, BOULDER, PILLAR, TORNADO, SHELL, BLADE, BUBBLE, CAGE }
+
+    record Obj(Kind kind, Vec3 at, float size, float amount, float a, float b, int rgb, float c) {}
+
+    private static final List<Obj> FRAME = new ArrayList<>();
+    private static int domainMode;
+    private static float domainAmount, shimmer;
+    private static float whiteR, whiteG, whiteB, whiteAmount;
+    private static float runeAmount, runeSlash, runeSplit, runeAngle;
+    private static boolean attached, broken;
+
+    private PowerPost() {}
+
+    static boolean enabled() {
+        return !broken && FlightPost.enabled();
+    }
+
+    /** Starts a frame's description. */
+    static void begin() {
+        FRAME.clear();
+        domainMode = 0;
+        domainAmount = shimmer = whiteAmount = runeAmount = runeSlash = runeSplit = 0;
+    }
+
+    static void add(Kind kind, Vec3 at, float size, float amount, float a, float b, int rgb, float c) {
+        if (amount <= 0.002f || size <= 0.001f) return;
+        FRAME.add(new Obj(kind, at, size, amount, a, b, rgb, c));
+    }
+
+    /** The world recoloured: the strongest domain this frame wins. */
+    static void domain(int mode, float amount) {
+        if (amount > domainAmount) {
+            domainMode = mode;
+            domainAmount = Mth.clamp(amount, 0, 1);
+        }
+    }
+
+    static void whiteout(int rgb, float amount) {
+        if (amount <= whiteAmount) return;
+        whiteAmount = Mth.clamp(amount, 0, 1);
+        whiteR = ((rgb >> 16) & 255) / 255f;
+        whiteG = ((rgb >> 8) & 255) / 255f;
+        whiteB = (rgb & 255) / 255f;
+    }
+
+    static void shimmer(float amount) {
+        shimmer = Math.max(shimmer, amount);
+    }
+
+    static void rune(float amount, float slash, float split, float angle) {
+        if (amount <= runeAmount) return;
+        runeAmount = amount;
+        runeSlash = slash;
+        runeSplit = split;
+        runeAngle = angle;
+    }
+
+    static boolean active() {
+        return !FRAME.isEmpty() || domainAmount > 0.001f || whiteAmount > 0.001f || runeAmount > 0.001f || shimmer > 0.001f;
+    }
+
+    /** Pushes this frame to the pipeline, attaching or detaching it as needed. */
+    static void render(float partialTick) {
+        boolean wanted = enabled() && Minecraft.getInstance().level != null && active();
+        try {
+            var manager = VeilRenderSystem.renderer().getPostProcessingManager();
+            if (wanted != attached) {
+                if (wanted) {
+                    attached = manager.add(PIPELINE);
+                } else {
+                    manager.remove(PIPELINE);
+                    attached = false;
+                }
+            }
+            if (!attached) return;
+            PostPipeline pipeline = manager.getPipeline(PIPELINE);
+            if (pipeline == null) return;
+            upload(pipeline, partialTick);
+        } catch (RuntimeException e) {
+            AxthersHeros.LOGGER.error("Power post pipeline failed; power set pieces disabled for this session", e);
+            broken = true;
+            detach();
+        }
+    }
+
+    private static void upload(PostPipeline p, float partialTick) {
+        Minecraft mc = Minecraft.getInstance();
+        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+        List<Obj> live = new ArrayList<>(FRAME);
+        // the most visible ones win: big, bright and near
+        live.sort(Comparator.comparingDouble(o -> -o.amount() * (o.size() + 2) / (2 + Math.sqrt(o.at().distanceToSqr(cam)))));
+        int n = Math.min(SLOTS, live.size());
+        for (int i = 0; i < SLOTS; i++) {
+            if (i < n) {
+                Obj o = live.get(i);
+                Vec3 rel = o.at().subtract(cam);
+                p.getUniformSafe("P" + i).setVector((float) rel.x, (float) rel.y, (float) rel.z, o.size());
+                p.getUniformSafe("D" + i).setVector(o.kind().ordinal() + 1, o.amount(), o.a(), o.b());
+                p.getUniformSafe("C" + i).setVector(((o.rgb() >> 16) & 255) / 255f, ((o.rgb() >> 8) & 255) / 255f, (o.rgb() & 255) / 255f, o.c());
+            } else {
+                p.getUniformSafe("D" + i).setVector(0, 0, 0, 0);
+            }
+        }
+        p.getUniformSafe("ObjCount").setInt(n);
+        p.getUniformSafe("Domain").setVector(domainMode, domainAmount, 0, 0);
+        p.getUniformSafe("Whiteout").setVector(whiteR, whiteG, whiteB, whiteAmount);
+        p.getUniformSafe("ScreenRune").setVector(runeAmount, runeSlash, runeSplit, runeAngle);
+        var level = mc.level;
+        float t = level == null ? 0 : ((level.getGameTime() % 24000L) + partialTick) / 20f;
+        p.getUniformSafe("PowerTime").setFloat(t);
+        p.getUniformSafe("Shimmer").setFloat(shimmer);
+        p.getUniformSafe("ScreenHeight").setFloat(mc.getWindow().getHeight());
+    }
+
+    /** Whether the pipeline is on screen now (for the test harness). */
+    public static boolean attached() {
+        return attached;
+    }
+
+    /** How many set pieces the last frame described (for the test harness). */
+    public static int described() {
+        return FRAME.size();
+    }
+
+    private static void detach() {
+        if (!attached) return;
+        try {
+            VeilRenderSystem.renderer().getPostProcessingManager().remove(PIPELINE);
+        } catch (RuntimeException ignored) {
+            // Veil already torn down
+        }
+        attached = false;
+    }
+
+    static void reset() {
+        begin();
+        detach();
+    }
+}

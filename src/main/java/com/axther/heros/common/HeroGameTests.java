@@ -25,8 +25,13 @@ public final class HeroGameTests {
 
     /** Registers a test; {@code name} may carry a {@code group/} prefix, which is dropped from the test's id. */
     public static void register(String name, int maxTicks, Consumer<GameTestHelper> test) {
+        register(name, maxTicks, test, BATCH);
+    }
+
+    /** Registers a test in its own batch (batches run one after another, so a test that flips a global runs alone). */
+    public static void register(String name, int maxTicks, Consumer<GameTestHelper> test, String batch) {
         String id = AxthersHeros.MODID + "." + name.substring(name.indexOf('/') + 1);
-        TESTS.add(new TestFunction(BATCH, id, STRUCTURE, maxTicks, 0, true, test));
+        TESTS.add(new TestFunction(batch, id, STRUCTURE, maxTicks, 0, true, test));
     }
 
     @GameTestGenerator

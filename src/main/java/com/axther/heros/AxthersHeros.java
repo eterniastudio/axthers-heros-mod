@@ -19,6 +19,7 @@ public final class AxthersHeros {
         CoreParticles.init(modBus);
         HeroGameTests.init(modBus);
         FlightModule.init(modBus, container);
+        com.axther.heros.core.power.PowerModule.init(modBus, container);
     }
 
     public static ResourceLocation id(String path) {

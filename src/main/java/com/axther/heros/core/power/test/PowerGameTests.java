@@ -1,0 +1,180 @@
+package com.axther.heros.core.power.test;
+
+import com.axther.heros.common.HeroGameTests;
+import com.axther.heros.core.power.Power;
+import com.axther.heros.core.power.PowerManager;
+import com.axther.heros.core.power.PowerTerrain;
+import com.axther.heros.core.power.PowerTestAccess;
+import com.axther.heros.core.power.ServerSpell;
+import com.mojang.authlib.GameProfile;
+import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.UUID;
+
+/**
+ * GameTests for powers: the default leaves terrain alone, the caster is never hit by their own spell, cooldowns hold,
+ * Stasis freezes and releases, Singularity pulls, telekinesis grips and throws, and with destruction switched on Rewind
+ * puts every broken block back.
+ */
+public final class PowerGameTests {
+    private PowerGameTests() {}
+
+    public static void register() {
+        HeroGameTests.register("powers/detonation_spares_terrain_and_caster", 80, PowerGameTests::detonationSparesTerrain);
+        HeroGameTests.register("powers/cooldown_blocks_recast", 20, PowerGameTests::cooldown);
+        HeroGameTests.register("powers/stasis_freezes_then_releases", 200, PowerGameTests::stasis);
+        HeroGameTests.register("powers/singularity_pulls_loose_items", 80, PowerGameTests::singularity);
+        HeroGameTests.register("powers/telekinesis_grips_and_throws", 60, PowerGameTests::telekinesis);
+        HeroGameTests.register("powers/rewind_restores_destruction", 160, PowerGameTests::rewind, "hero_powers_destructive");
+    }
+
+    private static ServerPlayer caster(GameTestHelper helper, Vec3 at, float yaw, float pitch) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer p = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "power-caster"), ClientInformation.createDefault());
+        GameType.SURVIVAL.updatePlayerAbilities(p.getAbilities());
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        new ServerGamePacketListenerImpl(level.getServer(), connection, p, CommonListenerCookie.createInitial(p.getGameProfile(), false));
+        p.setPos(helper.absoluteVec(at));
+        p.setYRot(yaw);
+        p.setXRot(pitch);
+        p.yHeadRot = yaw;
+        return p;
+    }
+
+    private static void floor(GameTestHelper h, int y, int size) {
+        for (int x = 0; x < size; x++) {
+            for (int z = 0; z < size; z++) {
+                h.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+                // open sky above the floor, whatever the shared test structure holds there
+                for (int up = y + 1; up < y + 10; up++) h.setBlock(new BlockPos(x, up, z), Blocks.AIR);
+            }
+        }
+    }
+
+    private static void detonationSparesTerrain(GameTestHelper h) {
+        floor(h, 1, 5);
+        ServerPlayer p = caster(h, new Vec3(2.5, 2, 2.5), 0, 90);
+        Zombie zombie = h.spawn(EntityType.ZOMBIE, new BlockPos(3, 2, 2));
+        float health = p.getHealth(), zombieHealth = zombie.getHealth();
+        ServerSpell spell = PowerManager.INSTANCE.start(p, Power.DETONATION);
+        if (spell == null) h.fail("Detonation did not start");
+        h.runAfterDelay(ServerSpell.DETONATE + 4, () -> {
+            for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) h.assertBlockPresent(Blocks.STONE, new BlockPos(x, 1, z));
+            if (PowerTerrain.logged(h.getLevel(), h.absoluteVec(new Vec3(2.5, 2, 2.5)), 20) != 0) h.fail("Detonation logged terrain changes with destruction off");
+            if (!(zombie.getHealth() < zombieHealth || !zombie.isAlive())) h.fail("Detonation did not hurt the zombie beside it");
+            if (p.getHealth() < health) h.fail("Detonation hurt its own caster");
+            h.succeed();
+        });
+    }
+
+    private static void cooldown(GameTestHelper h) {
+        ServerPlayer p = caster(h, new Vec3(2.5, 3, 2.5), 0, 0);
+        if (PowerManager.INSTANCE.start(p, Power.FROST) == null) h.fail("Frost did not start");
+        h.runAfterDelay(3, () -> {
+            if (PowerManager.INSTANCE.start(p, Power.FROST) != null) h.fail("Frost started again inside its cooldown");
+            if (PowerManager.INSTANCE.readyAt(p, Power.FROST) <= h.getLevel().getGameTime()) h.fail("Frost's cooldown is not running");
+        });
+        h.runAfterDelay(6, () -> {
+            if (PowerManager.INSTANCE.start(p, Power.EMBER) == null) h.fail("one power's cooldown blocked another");
+            h.succeed();
+        });
+    }
+
+    private static void stasis(GameTestHelper h) {
+        ServerPlayer p = caster(h, new Vec3(0.5, 2, 0.5), 0, 0);
+        Zombie zombie = h.spawn(EntityType.ZOMBIE, new BlockPos(3, 16, 3));
+        ServerSpell spell = PowerManager.INSTANCE.start(p, Power.STASIS);
+        if (spell == null) h.fail("Stasis did not start");
+        double[] heldAt = new double[1];
+        h.runAfterDelay(ServerSpell.STASIS_FROM + 3, () -> heldAt[0] = zombie.getY());
+        h.runAfterDelay(ServerSpell.STASIS_FROM + 30, () -> {
+            if (spell.frozenCount() < 1) h.fail("Stasis holds nothing");
+            if (Math.abs(zombie.getY() - heldAt[0]) > 0.05) h.fail("a frozen zombie fell " + (heldAt[0] - zombie.getY()) + " blocks");
+        });
+        h.runAfterDelay(ServerSpell.STASIS_TO + 20, () -> {
+            if (zombie.isNoGravity() || zombie.isNoAi()) h.fail("the zombie was not released");
+            if (zombie.getY() >= heldAt[0] - 0.5) h.fail("the released zombie did not fall");
+            h.succeed();
+        });
+    }
+
+    private static void singularity(GameTestHelper h) {
+        floor(h, 1, 5);
+        ServerPlayer p = caster(h, new Vec3(0.5, 2, 0.5), -45, 30);
+        ServerSpell spell = PowerManager.INSTANCE.start(p, Power.SINGULARITY);
+        if (spell == null) h.fail("Singularity did not start");
+        Vec3 center = h.absoluteVec(new Vec3(0.5, 2, 0.5));
+        ItemEntity item = new ItemEntity(h.getLevel(), center.x + 7, center.y + 0.2, center.z + 7, new ItemStack(Items.COBBLESTONE));
+        h.getLevel().addFreshEntity(item);
+        double[] before = new double[1];
+        h.runAfterDelay(14, () -> before[0] = item.position().distanceTo(spellCenter(spell, p)));
+        h.runAfterDelay(45, () -> {
+            double now = item.isAlive() ? item.position().distanceTo(spellCenter(spell, p)) : 0;
+            if (now > before[0] - 3) h.fail("the singularity pulled a loose item only " + (before[0] - now) + " blocks closer");
+            h.succeed();
+        });
+    }
+
+    private static Vec3 spellCenter(ServerSpell spell, ServerPlayer p) {
+        return PowerTestAccess.target(spell);
+    }
+
+    private static void telekinesis(GameTestHelper h) {
+        floor(h, 1, 5);
+        ServerPlayer p = caster(h, new Vec3(0.5, 2, 2.5), -90, 10);
+        Zombie zombie = h.spawn(EntityType.ZOMBIE, new BlockPos(4, 2, 2));
+        PowerManager.INSTANCE.cast(p, Power.TELEKINESIS, true);
+        if (PowerManager.INSTANCE.held(p) != zombie) h.fail("telekinesis did not grip the zombie in front of the caster");
+        // the caster looks up while holding it: it rises to where they look
+        h.runAfterDelay(2, () -> p.setXRot(-25));
+        h.runAfterDelay(20, () -> {
+            if (zombie.getY() < h.absoluteVec(new Vec3(0, 3.2, 0)).y) h.fail("the gripped zombie was not lifted: y " + (zombie.getY() - h.absoluteVec(Vec3.ZERO).y));
+            PowerManager.INSTANCE.cast(p, Power.TELEKINESIS, false);
+            if (PowerManager.INSTANCE.held(p) != null) h.fail("releasing the key did not let go");
+            if (zombie.getDeltaMovement().length() < 2.0) h.fail("the release did not throw: " + zombie.getDeltaMovement().length());
+            h.succeed();
+        });
+    }
+
+    private static void rewind(GameTestHelper h) {
+        PowerTestAccess.destructive(true);
+        floor(h, 1, 5);
+        ServerPlayer p = caster(h, new Vec3(2.5, 2, 2.5), 0, 90);
+        if (PowerManager.INSTANCE.start(p, Power.DETONATION) == null) {
+            PowerTestAccess.destructive(null);
+            h.fail("Detonation did not start");
+        }
+        Vec3 center = h.absoluteVec(new Vec3(2.5, 2, 2.5));
+        int[] broken = new int[1];
+        h.runAfterDelay(ServerSpell.DETONATE + 2, () -> {
+            broken[0] = PowerTerrain.logged(h.getLevel(), center, 20);
+            PowerTestAccess.destructive(null);
+            if (broken[0] == 0) h.fail("destructive Detonation broke nothing");
+            if (PowerManager.INSTANCE.start(p, Power.REWIND) == null) h.fail("Rewind did not start");
+        });
+        h.runAfterDelay(ServerSpell.DETONATE + 2 + ServerSpell.REWIND_TO + 4, () -> {
+            for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) h.assertBlockPresent(Blocks.STONE, new BlockPos(x, 1, z));
+            int left = PowerTerrain.logged(h.getLevel(), center, 20);
+            if (left != 0) h.fail("Rewind left " + left + " of " + broken[0] + " changes unrestored");
+            h.succeed();
+        });
+    }
+}

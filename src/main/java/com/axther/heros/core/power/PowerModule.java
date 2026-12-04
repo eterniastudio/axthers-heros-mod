@@ -1,0 +1,37 @@
+package com.axther.heros.core.power;
+
+import com.axther.heros.core.client.power.SpellFx;
+import com.axther.heros.core.power.test.PowerGameTests;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+/** Entry point of powers (common side). The client half is {@code core.client.power.PowerClient}. */
+public final class PowerModule {
+    /** Bump when any power payload's wire format changes. */
+    private static final String PROTOCOL = "1";
+
+    private PowerModule() {}
+
+    public static void init(IEventBus modBus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.SERVER, PowerConfig.SPEC, "axthers_heros-powers-server.toml");
+        modBus.addListener(PowerModule::registerPayloads);
+        PowerManager.init();
+        PowerGameTests.register();
+    }
+
+    // Client handlers run only on a client, so the client classes they name never load on a dedicated server.
+    private static void registerPayloads(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar(PROTOCOL);
+        registrar.playToServer(PowerPayloads.Cast.TYPE, PowerPayloads.Cast.CODEC, (msg, ctx) -> {
+            if (ctx.player() instanceof ServerPlayer p) PowerManager.INSTANCE.cast(p, msg.power(), msg.pressed());
+        });
+        registrar.playToClient(PowerPayloads.Spell.TYPE, PowerPayloads.Spell.CODEC, (msg, ctx) -> SpellFx.onSpell(msg));
+        registrar.playToClient(PowerPayloads.Beat.TYPE, PowerPayloads.Beat.CODEC, (msg, ctx) -> SpellFx.onBeat(msg));
+        registrar.playToClient(PowerPayloads.Grip.TYPE, PowerPayloads.Grip.CODEC, (msg, ctx) -> SpellFx.onGrip(msg));
+        registrar.playToClient(PowerPayloads.Cooldown.TYPE, PowerPayloads.Cooldown.CODEC, (msg, ctx) -> SpellFx.onCooldown(msg));
+    }
+}

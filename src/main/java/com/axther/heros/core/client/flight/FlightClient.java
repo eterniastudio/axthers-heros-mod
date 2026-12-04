@@ -61,6 +61,7 @@ public final class FlightClient {
         container.registerConfig(ModConfig.Type.CLIENT, FlightClientConfig.SPEC, "axthers_heros-flight-client.toml");
         container.registerConfig(ModConfig.Type.CLIENT, VisualConfig.SPEC, "axthers_heros-visuals-client.toml");
         FlightView.install(FlightPoses.INSTANCE);
+        com.axther.heros.core.client.power.PowerClient.init(modBus, container);
 
         modBus.addListener(CoreParticleProviders::register);
         modBus.addListener(FlightClient::keys);

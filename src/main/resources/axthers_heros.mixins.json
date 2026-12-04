@@ -4,7 +4,7 @@
   "package": "com.axther.heros.core.client.flight.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "TakeoffMixin", "FlightLookMixin", "PlayerRendererAccess", "LivingRendererAccess"
+    "TakeoffMixin", "FlightLookMixin", "PlayerRendererAccess", "LivingRendererAccess", "WheelMouseMixin"
   ],
   "injectors": {
     "defaultRequire": 1

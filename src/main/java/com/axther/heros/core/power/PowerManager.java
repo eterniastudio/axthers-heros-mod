@@ -1,0 +1,379 @@
+package com.axther.heros.core.power;
+
+import com.axther.heros.common.security.RateLimiter;
+import com.axther.heros.core.CoreNet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * The server half of powers: who may cast what and when, where each cast lands (the server aims every cast from the
+ * player's own look), the telekinetic grips, and every running spell. Spells run their gameplay here tick by tick;
+ * their look runs on each client from the same start time ({@link PowerPayloads.Spell}).
+ */
+public final class PowerManager {
+    public static final PowerManager INSTANCE = new PowerManager();
+
+    /** How far around a spell its look is sent. */
+    private static final double VIEW = 192;
+    /** Telekinesis: reach, how long a grip may last, and how hard a throw flings. */
+    static final double GRIP_REACH = 48, THROW_SPEED = 2.6;
+    static final int GRIP_TICKS = 400, THROWN_TICKS = 40;
+
+    private final Map<UUID, long[]> readyAt = new HashMap<>();
+    private final List<ServerSpell> spells = new ArrayList<>();
+    private final Map<UUID, Grip> grips = new HashMap<>();
+    private final Map<Entity, Thrown> thrown = new IdentityHashMap<>();
+    private int nextId = 1;
+
+    private static final class Grip {
+        final ServerPlayer caster;
+        final Entity target;
+        double hold;
+        int ticks;
+
+        Grip(ServerPlayer caster, Entity target, double hold) {
+            this.caster = caster;
+            this.target = target;
+            this.hold = hold;
+        }
+    }
+
+    private record Thrown(ServerPlayer caster, long until, double speed) {}
+
+    private PowerManager() {}
+
+    public static void init() {
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> INSTANCE.tick(e.getServer().getTickCount()));
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
+            if (e.getEntity() instanceof ServerPlayer p) INSTANCE.forget(p);
+        });
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> INSTANCE.clear());
+    }
+
+    // ------------------------------------------------------------------ casting
+
+    /** A cast key went down or up. */
+    public void cast(ServerPlayer p, Power power, boolean pressed) {
+        if (power == Power.TELEKINESIS) {
+            if (pressed) grip(p);
+            else release(p, true);
+            return;
+        }
+        if (!pressed) return;
+        start(p, power);
+    }
+
+    /** Starts {@code power} for {@code p} now if allowed; returns the spell or null. */
+    public @Nullable ServerSpell start(ServerPlayer p, Power power) {
+        if (!allowed(p, power)) return null;
+        if (!RateLimiter.tryAcquire(p, "power_cast", 2)) return null;
+        ServerLevel level = p.serverLevel();
+        long now = level.getGameTime();
+        long[] ready = readyAt.computeIfAbsent(p.getUUID(), k -> new long[Power.values().length]);
+        if (now < ready[power.ordinal()]) {
+            CoreNet.send(p, new PowerPayloads.Cooldown(power, (int) (ready[power.ordinal()] - now)));
+            return null;
+        }
+        int cooldown = (int) Math.round(power.cooldown * PowerConfig.get(PowerConfig.COOLDOWN_SCALE));
+        ready[power.ordinal()] = now + cooldown;
+        CoreNet.send(p, new PowerPayloads.Cooldown(power, cooldown));
+
+        Vec3 eye = p.getEyePosition();
+        Vec3 aim = p.getLookAngle();
+        Vec3 origin = eye;
+        Vec3 target = switch (power) {
+            case EMBER -> eye.add(aim.scale(power.range));
+            case FROST -> eye.add(aim.scale(power.range));
+            case SINGULARITY -> {
+                Vec3 hit = aimPoint(p, power.range);
+                yield hit.subtract(aim.scale(1.5)).add(0, 1.5, 0);
+            }
+            case REWIND, STASIS -> p.position();
+            case HORIZON_CLEAVE -> p.position().add(0, p.getBbHeight() * 0.55, 0);
+            case ZENITH -> {
+                origin = p.position().add(0, 30, 0);
+                yield groundAim(p, power.range);
+            }
+            default -> groundAim(p, power.range);
+        };
+        ServerSpell spell = new ServerSpell(this, nextId++, power, p, origin, target, aim, now, level.random.nextInt());
+        spells.add(spell);
+        broadcast(level, target, new PowerPayloads.Spell(spell.id, power, p.getId(), origin, target, aim, now, spell.seed, PowerConfig.destructive()));
+        return spell;
+    }
+
+    private boolean allowed(ServerPlayer p, Power power) {
+        if (!p.isAlive() || p.isSpectator() || !PowerConfig.get(PowerConfig.ENABLED)) return false;
+        if (power.ultimate && !PowerConfig.get(PowerConfig.ULTIMATES)) {
+            p.displayClientMessage(Component.translatable("axthers_heros.power.ultimates_off"), true);
+            return false;
+        }
+        return true;
+    }
+
+    /** Ready again at (game time), per power, for the tests. */
+    public long readyAt(ServerPlayer p, Power power) {
+        long[] ready = readyAt.get(p.getUUID());
+        return ready == null ? 0 : ready[power.ordinal()];
+    }
+
+    // ------------------------------------------------------------------ aiming
+
+    /** Where the player's look first meets a block or an entity, or the end of its reach. */
+    static Vec3 aimPoint(ServerPlayer p, double range) {
+        Vec3 eye = p.getEyePosition();
+        Vec3 end = eye.add(p.getLookAngle().scale(range));
+        BlockHitResult block = p.level().clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, p));
+        Vec3 reach = block.getType() == HitResult.Type.MISS ? end : block.getLocation();
+        EntityHitResult entity = ProjectileUtil.getEntityHitResult(p.level(), p, eye, reach,
+                new AABB(eye, reach).inflate(1.0), e -> affectable(p, e) && !(e instanceof ItemEntity), 0.3f);
+        return entity != null ? entity.getLocation() : reach;
+    }
+
+    /** The aim brought down to the ground beneath it (top surface), for spells that strike the ground. */
+    static Vec3 groundAim(ServerPlayer p, double range) {
+        Vec3 at = aimPoint(p, range);
+        BlockPos top = PowerTerrain.surface(p.serverLevel(), BlockPos.containing(at.x, at.y + 0.5, at.z), 64);
+        return top == null ? at : new Vec3(at.x, top.getY() + 1, at.z);
+    }
+
+    // ------------------------------------------------------------------ who powers touch
+
+    /** Whether a power of {@code caster} may move or hurt {@code e}. */
+    public static boolean affectable(@Nullable Entity caster, Entity e) {
+        if (e == caster || !e.isAlive() || e.isSpectator() || e instanceof Display) return false;
+        if (e instanceof Player target) {
+            if (target.isCreative() || !PowerConfig.get(PowerConfig.AFFECT_PLAYERS)) return false;
+            if (caster instanceof Player c && !c.canHarmPlayer(target)) return false;
+        }
+        if (caster != null && e instanceof OwnableEntity pet && caster.getUUID().equals(pet.getOwnerUUID())) return false;
+        return !(caster != null && e instanceof Projectile shot && shot.getOwner() == caster);
+    }
+
+    /** Living things, loose items, orbs and projectiles within {@code radius} of {@code center} a power may move. */
+    static List<Entity> around(ServerLevel level, Entity caster, Vec3 center, double radius, boolean loose) {
+        double r2 = radius * radius;
+        return level.getEntities((Entity) null, new AABB(center, center).inflate(radius), e -> {
+            if (!affectable(caster, e)) return false;
+            boolean kind = e instanceof LivingEntity || (loose && (e instanceof ItemEntity || e instanceof ExperienceOrb || e instanceof Projectile));
+            return kind && e.position().add(0, e.getBbHeight() * 0.5, 0).distanceToSqr(center) <= r2;
+        });
+    }
+
+    static void hurt(Entity caster, Entity e, float amount, boolean blast) {
+        if (!(e instanceof LivingEntity) || amount <= 0) return;
+        ServerLevel level = (ServerLevel) e.level();
+        DamageSource source = blast ? level.damageSources().explosion(caster, caster) : level.damageSources().indirectMagic(caster, caster);
+        e.hurt(source, amount * (float) PowerConfig.get(PowerConfig.DAMAGE_SCALE));
+    }
+
+    static void push(Entity e, Vec3 velocity) {
+        e.setDeltaMovement(velocity);
+        e.hurtMarked = true;
+        e.hasImpulse = true;
+    }
+
+    // ------------------------------------------------------------------ telekinesis
+
+    private void grip(ServerPlayer p) {
+        if (!allowed(p, Power.TELEKINESIS) || grips.containsKey(p.getUUID())) return;
+        if (!RateLimiter.tryAcquire(p, "power_grip", 4)) return;
+        long now = p.serverLevel().getGameTime();
+        long[] ready = readyAt.computeIfAbsent(p.getUUID(), k -> new long[Power.values().length]);
+        if (now < ready[Power.TELEKINESIS.ordinal()]) return;
+        Entity target = gripTarget(p);
+        if (target == null) {
+            forcePush(p);
+            return;
+        }
+        double dist = target.position().distanceTo(p.getEyePosition());
+        grips.put(p.getUUID(), new Grip(p, target, Mth.clamp(dist, 3.5, 8.0)));
+        thrown.remove(target);
+        if (target instanceof Mob mob) mob.getNavigation().stop();
+        broadcast(p.serverLevel(), p.position(), new PowerPayloads.Grip(p.getId(), target.getId(), false));
+    }
+
+    /** The entity the player looks at, or failing that the one closest to the aim within a narrow cone. */
+    private static @Nullable Entity gripTarget(ServerPlayer p) {
+        Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+        Vec3 end = eye.add(look.scale(GRIP_REACH));
+        BlockHitResult block = p.level().clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+        Vec3 reach = block.getType() == HitResult.Type.MISS ? end : block.getLocation();
+        EntityHitResult hit = ProjectileUtil.getEntityHitResult(p.level(), p, eye, reach, new AABB(eye, reach).inflate(1.5),
+                e -> affectable(p, e), 0.6f);
+        if (hit != null) return hit.getEntity();
+        Entity best = null;
+        double bestAngle = Math.toRadians(9);
+        for (Entity e : around(p.serverLevel(), p, eye, GRIP_REACH, true)) {
+            Vec3 to = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(eye);
+            double angle = Math.acos(Mth.clamp(to.normalize().dot(look), -1, 1));
+            if (angle < bestAngle && p.hasLineOfSight(e)) {
+                bestAngle = angle;
+                best = e;
+            }
+        }
+        return best;
+    }
+
+    /** Nothing to grab: a shove of force down the aim. */
+    private void forcePush(ServerPlayer p) {
+        ServerLevel level = p.serverLevel();
+        long now = level.getGameTime();
+        readyAt.computeIfAbsent(p.getUUID(), k -> new long[Power.values().length])[Power.TELEKINESIS.ordinal()] = now + Power.TELEKINESIS.cooldown;
+        Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+        for (Entity e : around(level, p, eye, 11, true)) {
+            Vec3 to = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(eye);
+            if (to.normalize().dot(look) < 0.7) continue;
+            double k = 1 - to.length() / 11;
+            push(e, look.scale(0.8 + 1.4 * k).add(0, 0.35, 0));
+            hurt(p, e, 3, false);
+        }
+        int id = nextId++;
+        broadcast(level, eye, new PowerPayloads.Spell(id, Power.TELEKINESIS, p.getId(), eye, eye.add(look.scale(11)), look, now, level.random.nextInt(), false));
+    }
+
+    /** Lets go of whatever {@code p} holds; {@code fling} throws it down the aim. */
+    public void release(ServerPlayer p, boolean fling) {
+        Grip g = grips.remove(p.getUUID());
+        if (g == null) return;
+        readyAt.computeIfAbsent(p.getUUID(), k -> new long[Power.values().length])[Power.TELEKINESIS.ordinal()] =
+                p.serverLevel().getGameTime() + Power.TELEKINESIS.cooldown;
+        Entity t = g.target;
+        boolean flung = fling && t.isAlive();
+        if (flung) {
+            Vec3 v = p.getLookAngle().scale(THROW_SPEED);
+            push(t, v);
+            thrown.put(t, new Thrown(p, p.serverLevel().getGameTime() + THROWN_TICKS, v.length()));
+        }
+        broadcast(p.serverLevel(), p.position(), new PowerPayloads.Grip(p.getId(), -1, flung));
+    }
+
+    /** The entity {@code p} holds, or null. */
+    public @Nullable Entity held(ServerPlayer p) {
+        Grip g = grips.get(p.getUUID());
+        return g == null ? null : g.target;
+    }
+
+    private void tickGrips() {
+        grips.entrySet().removeIf(entry -> {
+            Grip g = entry.getValue();
+            ServerPlayer p = g.caster.isRemoved() && !g.caster.isAlive() ? null : g.caster;
+            Entity t = g.target;
+            if (p == null || !p.isAlive() || !t.isAlive() || t.level() != p.level() || t.distanceTo(p) > 64 || ++g.ticks > GRIP_TICKS) {
+                if (p != null) broadcast(p.serverLevel(), p.position(), new PowerPayloads.Grip(p.getId(), -1, false));
+                return true;
+            }
+            g.hold = Mth.lerp(0.08, g.hold, 4.5 + t.getBbWidth() * 1.5);
+            Vec3 want = p.getEyePosition().add(p.getLookAngle().scale(g.hold)).add(0, -0.3, 0);
+            Vec3 at = t.position().add(0, t.getBbHeight() * 0.5, 0);
+            Vec3 v = want.subtract(at).scale(0.32);
+            if (v.length() > 1.3) v = v.normalize().scale(1.3);
+            push(t, v);
+            t.resetFallDistance();
+            if (t instanceof Mob mob) mob.getNavigation().stop();
+            return false;
+        });
+    }
+
+    private void tickThrown(long now) {
+        thrown.entrySet().removeIf(entry -> {
+            Entity t = entry.getKey();
+            Thrown th = entry.getValue();
+            if (!t.isAlive() || now > th.until()) return true;
+            boolean hitWall = t.horizontalCollision || (t.verticalCollision && t.getDeltaMovement().y < 0 && now > th.until() - THROWN_TICKS + 3);
+            List<Entity> struck = t.level().getEntities(t, t.getBoundingBox().inflate(0.4), e -> affectable(th.caster(), e) && e instanceof LivingEntity);
+            if (!hitWall && struck.isEmpty()) return false;
+            float impact = (float) (3 + th.speed() * 3);
+            hurt(th.caster(), t, impact, false);
+            for (Entity e : struck) {
+                hurt(th.caster(), e, impact, false);
+                push(e, t.getDeltaMovement().scale(0.8).add(0, 0.4, 0));
+            }
+            if (t.level() instanceof ServerLevel level) {
+                broadcast(level, t.position(), new PowerPayloads.Beat(0, PowerPayloads.Beat.IMPACT, t.position(), impact));
+            }
+            return true;
+        });
+    }
+
+    // ------------------------------------------------------------------ ticking
+
+    private void tick(int serverTick) {
+        if (spells.isEmpty() && grips.isEmpty() && thrown.isEmpty()) {
+            PowerTerrain.tick();
+            return;
+        }
+        net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
+        tickGrips();
+        tickThrown(server.overworld().getGameTime());
+        spells.removeIf(s -> {
+            boolean done = s.tick();
+            if (done) s.end();
+            return done;
+        });
+        PowerTerrain.tick();
+        if (serverTick % 1200 == 0) server.getAllLevels().forEach(PowerTerrain::prune);
+    }
+
+    /** Runs every live spell to its end now (tests). */
+    public List<ServerSpell> running() {
+        return spells;
+    }
+
+    void broadcast(ServerLevel level, Vec3 center, CustomPacketPayload payload) {
+        CoreNet.forPlayersNear(level, center, VIEW, p -> CoreNet.send(p, payload));
+    }
+
+    private void forget(ServerPlayer p) {
+        release(p, false);
+        readyAt.remove(p.getUUID());
+        spells.removeIf(s -> {
+            if (s.caster != p) return false;
+            s.end();
+            return true;
+        });
+    }
+
+    private void clear() {
+        for (ServerSpell s : spells) s.end();
+        spells.clear();
+        grips.clear();
+        thrown.clear();
+        readyAt.clear();
+        PowerTerrain.clear();
+    }
+}

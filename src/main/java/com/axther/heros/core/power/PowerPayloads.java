@@ -1,0 +1,100 @@
+package com.axther.heros.core.power;
+
+import com.axther.heros.AxthersHeros;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.phys.Vec3;
+
+/** Power payloads. The server aims every cast itself; the client only says which power and when. */
+public final class PowerPayloads {
+    private PowerPayloads() {}
+
+    static final StreamCodec<ByteBuf, Vec3> VEC3 = StreamCodec.composite(
+            ByteBufCodecs.DOUBLE, Vec3::x, ByteBufCodecs.DOUBLE, Vec3::y, ByteBufCodecs.DOUBLE, Vec3::z, Vec3::new);
+
+    /** Client to server: the cast key went down ({@code pressed}) or up, with the power selected on the wheel. */
+    public record Cast(Power power, boolean pressed) implements CustomPacketPayload {
+        public static final Type<Cast> TYPE = new Type<>(AxthersHeros.id("power_cast"));
+        public static final StreamCodec<ByteBuf, Cast> CODEC = StreamCodec.composite(
+                Power.CODEC, Cast::power, ByteBufCodecs.BOOL, Cast::pressed, Cast::new);
+
+        @Override
+        public Type<Cast> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * Server to clients nearby: a spell began. Its look runs on the clients from {@code start} (game time), so every
+     * viewer sees the same beat at the same moment. {@code target} is where it lands; {@code aim} the caster's look; {@code real}: the server is breaking
+     * terrain itself (clients then add no stand-in debris).
+     */
+    public record Spell(int id, Power power, int caster, Vec3 origin, Vec3 target, Vec3 aim, long start, int seed, boolean real)
+            implements CustomPacketPayload {
+        public static final Type<Spell> TYPE = new Type<>(AxthersHeros.id("power_spell"));
+        public static final StreamCodec<ByteBuf, Spell> CODEC = new StreamCodec<>() {
+            @Override
+            public Spell decode(ByteBuf buf) {
+                return new Spell(ByteBufCodecs.VAR_INT.decode(buf), Power.CODEC.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
+                        VEC3.decode(buf), VEC3.decode(buf), VEC3.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf), buf.readInt(), buf.readBoolean());
+            }
+
+            @Override
+            public void encode(ByteBuf buf, Spell s) {
+                ByteBufCodecs.VAR_INT.encode(buf, s.id);
+                Power.CODEC.encode(buf, s.power);
+                ByteBufCodecs.VAR_INT.encode(buf, s.caster);
+                VEC3.encode(buf, s.origin);
+                VEC3.encode(buf, s.target);
+                VEC3.encode(buf, s.aim);
+                ByteBufCodecs.VAR_LONG.encode(buf, s.start);
+                buf.writeInt(s.seed);
+                buf.writeBoolean(s.real);
+            }
+        };
+
+        @Override
+        public Type<Spell> type() {
+            return TYPE;
+        }
+    }
+
+    /** Server to clients: a moment inside a running spell that only the server knows (where a bolt struck). */
+    public record Beat(int id, int beat, Vec3 at, float value) implements CustomPacketPayload {
+        public static final int IMPACT = 1, RESTORED = 2, END = 3, MOVE = 4;
+        public static final Type<Beat> TYPE = new Type<>(AxthersHeros.id("power_beat"));
+        public static final StreamCodec<ByteBuf, Beat> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Beat::id, ByteBufCodecs.VAR_INT, Beat::beat, VEC3, Beat::at, ByteBufCodecs.FLOAT, Beat::value, Beat::new);
+
+        @Override
+        public Type<Beat> type() {
+            return TYPE;
+        }
+    }
+
+    /** Server to clients: a telekinetic grip took hold of {@code target} (-1: let go; {@code thrown}: flung). */
+    public record Grip(int caster, int target, boolean thrown) implements CustomPacketPayload {
+        public static final Type<Grip> TYPE = new Type<>(AxthersHeros.id("power_grip"));
+        public static final StreamCodec<ByteBuf, Grip> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Grip::caster, ByteBufCodecs.VAR_INT, Grip::target, ByteBufCodecs.BOOL, Grip::thrown, Grip::new);
+
+        @Override
+        public Type<Grip> type() {
+            return TYPE;
+        }
+    }
+
+    /** Server to the caster: a power is cooling down for {@code ticks} more ticks (0: ready; refused casts resend it). */
+    public record Cooldown(Power power, int ticks) implements CustomPacketPayload {
+        public static final Type<Cooldown> TYPE = new Type<>(AxthersHeros.id("power_cooldown"));
+        public static final StreamCodec<ByteBuf, Cooldown> CODEC = StreamCodec.composite(
+                Power.CODEC, Cooldown::power, ByteBufCodecs.VAR_INT, Cooldown::ticks, Cooldown::new);
+
+        @Override
+        public Type<Cooldown> type() {
+            return TYPE;
+        }
+    }
+}
