@@ -1,4 +1,4 @@
-#include veil:space_helper
+#include axthers_heros:hero_space
 
 // One pass for everything flight does to the image: shockwave refraction, the HDR glow composite,
 // radial speed blur, chromatic aberration, wind streaks, exposure flash and the speed/dive grade.
@@ -46,7 +46,7 @@ const float TAU = 6.2831853;
 
 float hash1(float n) { return fract(sin(n * 91.73 + 2.13) * 4375.37); }
 
-float aspect() { return VeilCamera.ProjMat[1][1] / VeilCamera.ProjMat[0][0]; }
+float aspect() { return heroAspect(); }
 
 vec3 sampleScene(vec2 uv, vec2 caDir, float ca) {
     return vec3(
@@ -62,8 +62,7 @@ void applyWave(vec4 w, vec4 d, vec2 uv, vec3 ray, vec3 local, float sceneDist, b
     vec3 c = w.xyz;
     float radius = max(w.w, 0.05);
     float thick = max(d.z, 0.05);
-    vec4 cv = VeilCamera.ViewMat * vec4(c, 1.0);
-    vec2 cs = viewToScreenSpace(cv).xy;
+    vec2 cs = heroViewToScreen(heroToView(c));
     vec2 away = (uv - cs) * vec2(aspect(), 1.0);
     float len = length(away);
     vec2 dir = len > 1e-4 ? (away / len) * vec2(1.0 / aspect(), 1.0) : vec2(0.0);
@@ -125,9 +124,9 @@ void main() {
     vec2 uv = texCoord;
     float depth = texture(DiffuseDepthSampler, uv).r;
     bool sky = depth >= 0.99999;
-    vec3 local = screenToLocalSpace(uv, depth).xyz;
+    vec3 local = heroLocal(uv, depth);
     float sceneDist = sky ? 1e6 : length(local);
-    vec3 ray = normalize(screenToLocalSpace(uv, 0.5).xyz);
+    vec3 ray = heroRay(uv);
 
     vec2 offset = vec2(0.0);
     vec3 rim = vec3(0.0);

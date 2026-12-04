@@ -23,7 +23,7 @@ public final class PowerPost {
     private static final int SLOTS = 8;
 
     /** What the shader draws; the ordinal plus one is its kind. */
-    public enum Kind { SIGIL, HOLE, SUN, BOULDER, PILLAR, TORNADO, SHELL, BLADE, BUBBLE, CAGE }
+    public enum Kind { SIGIL, HOLE, SUN, BOULDER, PILLAR, TORNADO, SHELL, BLADE, BUBBLE, CAGE, NUKE }
 
     record Obj(Kind kind, Vec3 at, float size, float amount, float a, float b, int rgb, float c) {}
 
@@ -33,6 +33,11 @@ public final class PowerPost {
     private static float whiteR, whiteG, whiteB, whiteAmount;
     private static float runeAmount, runeSlash, runeSplit, runeAngle;
     private static boolean attached, broken;
+
+    /** The frame's strongest blast light: where, how bright, its colour and reach. And the exposure flash. */
+    private static Vec3 lightAt = Vec3.ZERO;
+    private static float lightPower, lightReach, exposure;
+    private static int lightRgb;
 
     /** The latest impact frame: where, how hard, its colour, and when (real time, so a hit-stop does not hold it). */
     private static Vec3 impactAt = Vec3.ZERO;
@@ -52,6 +57,7 @@ public final class PowerPost {
         FRAME.clear();
         domainMode = 0;
         domainAmount = shimmer = whiteAmount = runeAmount = runeSlash = runeSplit = 0;
+        lightPower = exposure = 0;
     }
 
     private static final java.util.Set<Integer> SKIP = skipped();
@@ -82,6 +88,20 @@ public final class PowerPost {
         whiteR = ((rgb >> 16) & 255) / 255f;
         whiteG = ((rgb >> 8) & 255) / 255f;
         whiteB = (rgb & 255) / 255f;
+    }
+
+    /** A blast's light thrown across the world (with shadows and god rays); the brightest this frame wins. */
+    static void light(Vec3 at, int rgb, float power, float reach) {
+        if (power <= lightPower || power <= 0.001f) return;
+        lightAt = at;
+        lightRgb = rgb;
+        lightPower = power;
+        lightReach = reach;
+    }
+
+    /** A blinding flash: the whole picture overexposed (0..1). */
+    static void exposure(float amount) {
+        exposure = Math.max(exposure, Mth.clamp(amount, 0, 1.5f));
     }
 
     static void shimmer(float amount) {
@@ -116,7 +136,8 @@ public final class PowerPost {
     }
 
     static boolean active() {
-        return impactLive() || !FRAME.isEmpty() || domainAmount > 0.001f || whiteAmount > 0.001f || runeAmount > 0.001f || shimmer > 0.001f;
+        return impactLive() || !FRAME.isEmpty() || domainAmount > 0.001f || whiteAmount > 0.001f || runeAmount > 0.001f || shimmer > 0.001f
+                || lightPower > 0.001f || exposure > 0.001f;
     }
 
     /** Pushes this frame to the pipeline, attaching or detaching it as needed. */
@@ -145,10 +166,11 @@ public final class PowerPost {
 
     private static void upload(PostPipeline p, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
+        com.axther.heros.core.client.fx.HeroCamera.upload(p);
         Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
         List<Obj> live = new ArrayList<>(FRAME);
-        // the most visible ones win: big, bright and near
-        live.sort(Comparator.comparingDouble(o -> -o.amount() * (o.size() + 2) / (2 + Math.sqrt(o.at().distanceToSqr(cam)))));
+        // the most visible ones win: big, bright and near (a mushroom cloud always)
+        live.sort(Comparator.comparingDouble(o -> -o.amount() * (o.kind() == Kind.NUKE ? 1e6 : 1) * (o.size() + 2) / (2 + Math.sqrt(o.at().distanceToSqr(cam)))));
         int n = Math.min(SLOTS, live.size());
         for (int i = 0; i < SLOTS; i++) {
             if (i < n) {
@@ -170,6 +192,15 @@ public final class PowerPost {
         p.getUniformSafe("PowerTime").setFloat(t);
         p.getUniformSafe("Shimmer").setFloat(shimmer);
         p.getUniformSafe("ScreenHeight").setFloat(mc.getWindow().getHeight());
+        p.getUniformSafe("Exposure").setFloat(exposure);
+        p.getUniformSafe("Ambient").setFloat(level == null ? 1f : level.getSkyDarken(partialTick));
+        if (lightPower > 0.001f) {
+            Vec3 rel = lightAt.subtract(cam);
+            p.getUniformSafe("BlastLight").setVector((float) rel.x, (float) rel.y, (float) rel.z, lightPower);
+            p.getUniformSafe("BlastTint").setVector(((lightRgb >> 16) & 255) / 255f, ((lightRgb >> 8) & 255) / 255f, (lightRgb & 255) / 255f, lightReach);
+        } else {
+            p.getUniformSafe("BlastLight").setVector(0, 0, 0, 0);
+        }
         if (impactLive()) {
             Vec3 rel = impactAt.subtract(cam);
             p.getUniformSafe("ImpactPos").setVector((float) rel.x, (float) rel.y, (float) rel.z, impactStrength);

@@ -4,6 +4,7 @@ import com.axther.heros.core.client.flight.FlightPoses;
 import com.axther.heros.core.client.fx.ClientFx;
 import com.axther.heros.core.client.fx.FlightLights;
 import com.axther.heros.core.client.power.PowerPost.Kind;
+import com.axther.heros.core.power.Blast;
 import com.axther.heros.core.power.Power;
 import com.axther.heros.core.power.PowerPayloads;
 import com.axther.heros.core.power.ServerSpell;
@@ -256,19 +257,9 @@ public final class SpellFx {
         }
     }
 
-    /** A blast's light, flash, shake, rings and fire, sized by {@code scale}. */
-    private static void boom(ClientLevel level, Vec3 at, int rgb, float scale, int whiteRgb) {
-        FlightLights.flash(at.add(0, 1.5, 0), rgb, 3f + scale, 5f, 16f + 14f * scale, 20 + Math.round(12 * scale));
-        shake(at, 0.8f + 0.6f * scale, 22 + Math.round(18 * scale), 60 + 50 * scale);
-        RandomSource r = level.random;
-        int n = count(10 + 14 * scale);
-        for (int i = 0; i < n; i++) particle(level, ParticleTypes.EXPLOSION_EMITTER, at.add(rand(r, 2 + 4 * scale)), Vec3.ZERO);
-        for (int i = 0; i < count(60 * scale); i++) {
-            particle(level, ParticleTypes.FLAME, at.add(0, 1, 0), rand(r, 0.6 + 0.4 * scale).add(0, 0.3, 0));
-        }
-        for (int i = 0; i < count(40 * scale); i++) {
-            particle(level, ParticleTypes.LARGE_SMOKE, at.add(rand(r, 2 * scale)), rand(r, 0.25).add(0, 0.2, 0));
-        }
+    /** A big hit: the fireball or mushroom cloud, its light and flash, the shock wave and its delayed boom. */
+    private static void blast(ClientLevel level, Cast c, Vec3 at, Blast spec) {
+        Nukes.detonate(level, at, spec, c.msg.seed());
     }
 
     // ------------------------------------------------------------------ tick
@@ -288,6 +279,7 @@ public final class SpellFx {
             return false;
         });
         tickGrips(level);
+        Nukes.tick(level);
         ShardField.tick(level);
     }
 
@@ -309,17 +301,14 @@ public final class SpellFx {
                 Vec3 head = emberHead(c, a);
                 if (c.impactAt < 0) {
                     if (c.once(0)) play(level, c.msg.origin(), SoundEvents.BLAZE_SHOOT, 1f, 0.8f);
-                    for (int i = 0; i < count(5); i++) particle(level, ParticleTypes.FLAME, head.add(rand(r, 0.25)), rand(r, 0.04));
-                    particle(level, ParticleTypes.LARGE_SMOKE, head, Vec3.ZERO);
+                    for (int i = 0; i < count(12); i++) particle(level, ParticleTypes.FLAME, head.add(rand(r, 0.6)), rand(r, 0.06));
+                    for (int i = 0; i < count(3); i++) particle(level, ParticleTypes.LARGE_SMOKE, head.add(rand(r, 0.4)), rand(r, 0.03));
+                    if (r.nextFloat() < 0.5f) particle(level, ParticleTypes.LAVA, head, Vec3.ZERO);
                 } else if (c.once(1)) {
-                    play(level, c.impact, SoundEvents.GENERIC_EXPLODE, 1.2f, 1.3f);
-                    play(level, c.impact, SoundEvents.FIRECHARGE_USE, 1f, 0.6f);
-                    FlightLights.flash(c.impact, color, 3f, 2f, 9f, 12);
-                    shake(c.impact, 0.45f, 12, 24);
-                    impact(level, c.impact, 0.38f, 0xFF7A2E, 1);
-                    for (int i = 0; i < count(40); i++) particle(level, ParticleTypes.FLAME, c.impact, rand(r, 0.3));
-                    for (int i = 0; i < count(10); i++) particle(level, ParticleTypes.LARGE_SMOKE, c.impact, rand(r, 0.12));
-                    shards(level, c, ShardField.Mode.BURST, c.impact, 1.5f, 6, 0.5f, c.impact, 24);
+                    play(level, c.impact, SoundEvents.FIRECHARGE_USE, 1.4f, 0.5f);
+                    shake(c.impact, 0.7f, 16, 34);
+                    impact(level, c.impact, 0.6f, 0xFF7A2E, 2);
+                    blast(level, c, c.impact, Blast.EMBER);
                 }
             }
             case FROST -> {
@@ -327,10 +316,13 @@ public final class SpellFx {
                     play(level, c.msg.origin(), SoundEvents.PLAYER_HURT_FREEZE, 1f, 0.6f);
                     play(level, c.msg.origin(), SoundEvents.GLASS_BREAK, 1f, 1.6f);
                     play(level, c.msg.origin(), SoundEvents.AMETHYST_BLOCK_CHIME, 1.5f, 0.5f);
-                    impact(level, c.msg.origin().add(c.msg.aim().scale(4)), 0.5f, 0x9FE8FF, 1);
+                    impact(level, c.msg.origin().add(c.msg.aim().scale(4)), 0.7f, 0x9FE8FF, 2);
+                    shake(c.msg.origin(), 0.5f, 12, 20);
+                    // the cone's ground bursts into ice shards
+                    shards(level, c, ShardField.Mode.BURST, c.msg.origin().add(c.msg.aim().scale(10)), 7, 22, 0.7f, c.msg.origin(), 30);
                 }
-                if (a < 6) {
-                    for (int i = 0; i < count(30); i++) {
+                if (a < 8) {
+                    for (int i = 0; i < count(60); i++) {
                         Vec3 dir = c.msg.aim().add(rand(r, 0.45)).normalize();
                         Vec3 v = dir.scale(0.6 + r.nextDouble() * 0.8);
                         particle(level, i % 3 == 0 ? ParticleTypes.SNOWFLAKE : dust(0xCFF4FF, 1.2f), c.msg.origin().add(dir), v);
@@ -352,10 +344,8 @@ public final class SpellFx {
                 if (a >= ServerSpell.RIFT_SLASH - 4 && c.once(1)) play(level, t, SoundEvents.PLAYER_ATTACK_SWEEP, 3f, 0.5f);
                 if (a >= ServerSpell.RIFT_SLASH && c.once(2)) {
                     play(level, t, SoundEvents.TRIDENT_THUNDER, 4f, 0.6f);
-                    play(level, t, SoundEvents.WARDEN_SONIC_BOOM, 3f, 0.7f);
-                    boom(level, t, 0xFF2030, 1.4f, 0xFF3040);
-                    impact(level, t, 1f, 0xFF1A30, 4);
-                    shards(level, c, ShardField.Mode.BURST, t, 7, 46, 1.2f, t, 60);
+                    impact(level, t, 1.1f, 0xFF1A30, 5);
+                    blast(level, c, t, Blast.CRIMSON_RIFT);
                     for (int i = 0; i < count(60); i++) {
                         Vec3 v = new Vec3(r.nextDouble() - 0.5, r.nextDouble() * 0.9, r.nextDouble() - 0.5).scale(1.6);
                         particle(level, dust(0xFF1A30, 2.4f), t.add(0, 0.5, 0), v);
@@ -379,10 +369,9 @@ public final class SpellFx {
                     }
                 }
                 if (a >= ServerSpell.SUN_COLLAPSE && c.once(2)) {
-                    play(level, orb, SoundEvents.GENERIC_EXPLODE, 4f, 0.5f);
                     play(level, orb, SoundEvents.WARDEN_SONIC_BOOM, 4f, 0.5f);
-                    boom(level, orb, 0xFF2A6A, 1.8f, 0xFFFFFF);
-                    impact(level, orb, 1f, 0xFF2A6A, 4);
+                    impact(level, orb, 1.15f, 0xFF2A6A, 5);
+                    blast(level, c, t, Blast.BLACK_SUN);
                 }
             }
             case DETONATION -> {
@@ -395,26 +384,8 @@ public final class SpellFx {
                     for (int i = 0; i < count(4); i++) particle(level, ParticleTypes.END_ROD, t.add(rand(r, 6).multiply(1, 0.02, 1)), new Vec3(0, 0.3, 0));
                 }
                 if (a >= ServerSpell.DETONATE && c.once(2)) {
-                    play(level, t, SoundEvents.GENERIC_EXPLODE, 6f, 0.55f);
-                    play(level, t, SoundEvents.LIGHTNING_BOLT_THUNDER, 4f, 0.7f);
-                    play(level, t, SoundEvents.DRAGON_FIREBALL_EXPLODE, 4f, 0.6f);
-                    boom(level, t, 0xFF9A3A, 2.6f, 0xFFE7C0);
-                    impact(level, t, 1f, 0xFFB040, 5);
-                    shards(level, c, ShardField.Mode.BURST, t, 6, 50, 1.4f, t, 60);
-                    for (int i = 0; i < count(80); i++) particle(level, ParticleTypes.FLAME, t.add(0, 1, 0), rand(r, 0.8).add(0, 0.3, 0));
-                }
-                if (a > ServerSpell.DETONATE && a < ServerSpell.DETONATE + 60) {
-                    // the mushroom: a rising column, then a spreading cap
-                    float k = (a - ServerSpell.DETONATE) / 60f;
-                    for (int i = 0; i < count(5); i++) {
-                        Vec3 p = t.add(rand(r, 1.6).multiply(1, 0, 1)).add(0, 2 + k * 20, 0);
-                        particle(level, ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, p, new Vec3(0, 0.12, 0));
-                    }
-                    for (int i = 0; i < count(3); i++) {
-                        Vec3 p = t.add(rand(r, 4 + 8 * k).multiply(1, 0, 1)).add(0, 18 + k * 6, 0);
-                        particle(level, ParticleTypes.LARGE_SMOKE, p, rand(r, 0.05));
-                    }
-                    if (a % 3 == 0) particle(level, ParticleTypes.LAVA, t.add(rand(r, 3)), Vec3.ZERO);
+                    impact(level, t, 1.2f, 0xFFB040, 6);
+                    blast(level, c, t, Blast.DETONATION);
                 }
             }
             case SINGULARITY -> {
@@ -433,10 +404,9 @@ public final class SpellFx {
                     }
                 }
                 if (a >= ServerSpell.SINGULARITY_IMPLODE && c.once(1)) {
-                    play(level, t, SoundEvents.GENERIC_EXPLODE, 4f, 1.4f);
                     play(level, t, SoundEvents.END_PORTAL_SPAWN, 1.5f, 1.2f);
-                    boom(level, t, 0xB45CFF, 1.6f, 0xF0E0FF);
-                    impact(level, t, 0.9f, 0xB45CFF, 3);
+                    impact(level, t, 1.05f, 0xB45CFF, 4);
+                    blast(level, c, groundUnder(t), Blast.SINGULARITY);
                     for (int i = 0; i < count(70); i++) particle(level, dust(0xD8A8FF, 2f), t, rand(r, 1.2));
                 }
             }
@@ -445,7 +415,8 @@ public final class SpellFx {
                 if (c.once(0)) play(level, b, SoundEvents.ILLUSIONER_CAST_SPELL, 2f, 0.6f);
                 if (a >= ServerSpell.TEMPEST_END && c.once(5)) {
                     play(level, b, SoundEvents.BREEZE_WIND_CHARGE_BURST, 4f, 0.5f);
-                    impact(level, b.add(0, 8, 0), 0.6f, 0xD8E4F4, 2);
+                    impact(level, b.add(0, 8, 0), 0.8f, 0xD8E4F4, 3);
+                    shake(b, 1.0f, 30, 60);
                 }
                 if (a >= ServerSpell.TEMPEST_RISE && a < ServerSpell.TEMPEST_END) {
                     if (c.once(1)) play(level, b, SoundEvents.LIGHTNING_BOLT_THUNDER, 2f, 1.3f);
@@ -453,10 +424,11 @@ public final class SpellFx {
                         play(level, b, SoundEvents.ELYTRA_FLYING, 3f, 0.5f);
                         play(level, b, SoundEvents.BREEZE_IDLE_AIR, 3f, 0.6f);
                     }
-                    if (a % 6 == 0) shards(level, c, ShardField.Mode.ORBIT, b, 6, 1, 0, b, 70);
-                    for (int i = 0; i < count(6); i++) {
-                        double ang = r.nextDouble() * Math.PI * 2, h = r.nextDouble() * 18;
-                        double rad = 1 + h * 0.3;
+                    if (a % 3 == 0) shards(level, c, ShardField.Mode.ORBIT, b, 9, 1, 0, b, 70);
+                    if (a % 8 == 0) shake(b, 0.35f, 10, 40);
+                    for (int i = 0; i < count(10); i++) {
+                        double ang = r.nextDouble() * Math.PI * 2, h = r.nextDouble() * 26;
+                        double rad = 1.5 + h * 0.4;
                         Vec3 p = b.add(Math.cos(ang) * rad, h, Math.sin(ang) * rad);
                         particle(level, i % 2 == 0 ? ParticleTypes.CLOUD : ParticleTypes.POOF, p,
                                 new Vec3(-Math.sin(ang), 0.15, Math.cos(ang)).scale(0.5));
@@ -538,16 +510,8 @@ public final class SpellFx {
                     for (int i = 0; i < count(10); i++) particle(level, i % 2 == 0 ? ParticleTypes.FLAME : ParticleTypes.LARGE_SMOKE, rock.add(rand(r, 4)), new Vec3(0, 0.6, 0));
                 }
                 if (a >= ServerSpell.STARFALL_IMPACT && c.once(2)) {
-                    play(level, t, SoundEvents.GENERIC_EXPLODE, 8f, 0.45f);
-                    play(level, t, SoundEvents.LIGHTNING_BOLT_THUNDER, 6f, 0.5f);
-                    play(level, t, SoundEvents.WARDEN_SONIC_BOOM, 5f, 0.5f);
-                    boom(level, t, 0xFF7A2A, 3.4f, 0xFFD8A0);
-                    impact(level, t, 1f, 0xFF6A1A, 6);
-                    shards(level, c, ShardField.Mode.BURST, t, 8, 70, 1.7f, t, 70);
-                    for (int i = 0; i < count(90); i++) particle(level, ParticleTypes.LAVA, t.add(rand(r, 4)), Vec3.ZERO);
-                }
-                if (a > ServerSpell.STARFALL_IMPACT && a % 2 == 0) {
-                    for (int i = 0; i < count(4); i++) particle(level, ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, t.add(rand(r, 6).multiply(1, 0, 1)), new Vec3(0, 0.1, 0));
+                    impact(level, t, 1.3f, 0xFF6A1A, 7);
+                    blast(level, c, t, Blast.STARFALL);
                 }
             }
             case ZENITH -> {
@@ -567,14 +531,8 @@ public final class SpellFx {
                 }
                 if (a >= ServerSpell.ZENITH_DESCEND && c.once(1)) play(level, sun, SoundEvents.ENDER_DRAGON_GROWL, 5f, 0.4f);
                 if (a >= ServerSpell.ZENITH_IMPACT && c.once(2)) {
-                    play(level, t, SoundEvents.GENERIC_EXPLODE, 10f, 0.4f);
-                    play(level, t, SoundEvents.LIGHTNING_BOLT_THUNDER, 8f, 0.4f);
-                    play(level, t, SoundEvents.WARDEN_SONIC_BOOM, 6f, 0.4f);
-                    play(level, t, SoundEvents.DRAGON_FIREBALL_EXPLODE, 6f, 0.4f);
-                    boom(level, t, 0xFFB030, 4.5f, 0xFFF2C0);
-                    impact(level, t, 1.2f, 0xFFC233, 7);
-                    shards(level, c, ShardField.Mode.BURST, t, 10, 90, 2f, t, 80);
-                    for (int i = 0; i < count(120); i++) particle(level, ParticleTypes.FLAME, t.add(0, 2, 0), rand(r, 1.4).add(0, 0.5, 0));
+                    impact(level, t, 1.4f, 0xFFC233, 8);
+                    blast(level, c, t, Blast.ZENITH);
                 }
             }
         }
@@ -616,7 +574,8 @@ public final class SpellFx {
 
     private static void thrownImpact(ClientLevel level, Vec3 at, float strength) {
         play(level, at, SoundEvents.GENERIC_EXPLODE, 1.2f, 1.1f);
-        impact(level, at, Math.min(0.75f, 0.3f + strength * 0.03f), Power.TELEKINESIS.color, 2);
+        impact(level, at, Math.min(0.85f, 0.35f + strength * 0.03f), Power.TELEKINESIS.color, 2);
+        Nukes.detonate(level, at, Blast.THROWN, (int) (at.x * 31 + at.z * 17));
         FlightLights.flash(at, Power.TELEKINESIS.color, 1.5f, 1f, 6f, 8);
         shake(at, 0.25f, 8, 18);
         for (int i = 0; i < count(24); i++) particle(level, dust(Power.TELEKINESIS.color, 1.8f), at, rand(level.random, 0.4));
@@ -651,6 +610,7 @@ public final class SpellFx {
         if (level == null) return;
         long now = level.getGameTime();
         for (Cast c : CASTS) frameCast(c, now - c.msg.start() + pt, now, pt);
+        Nukes.frame(now, pt);
         for (Map.Entry<Integer, Integer> e : GRIPS.entrySet()) {
             Entity held = level.getEntity(e.getValue());
             if (held == null) continue;
@@ -678,11 +638,8 @@ public final class SpellFx {
             case EMBER -> {
                 if (c.impact == null) {
                     Vec3 head = emberHead(c, a);
-                    PowerPost.add(Kind.SUN, head, 0.38f, 1f, 3f, 0.5f, color, 0.8f);
-                } else {
-                    float k = ramp(now + pt - c.impactAt, 0, 8);
-                    PowerPost.add(Kind.SUN, c.impact, 0.5f + 2.2f * smooth(k), 1 - k, 4f, 0.6f, color, 1f);
-                    PowerPost.add(Kind.SHELL, c.impact, 1 + 5 * k, (1 - k) * 0.8f, 0.4f, 0, 0xFFC080, 0);
+                    PowerPost.add(Kind.SUN, head, 0.85f, 1f, 3f, 1.2f, color, 1.2f);
+                    PowerPost.light(head, color, 1.2f, 10f);
                 }
             }
             case FROST -> {
@@ -699,7 +656,6 @@ public final class SpellFx {
                 PowerPost.rune(window(a, 4, 14, 46, 58) * near(t, 40), slash, split, 0.62f + (c.msg.seed() & 7) * 0.06f);
                 PowerPost.add(Kind.SIGIL, t.add(0, 0.06, 0), 11, window(a, 2, 12, 44, 56), time * 0.25f, 0, 0xFF1A30, 0);
                 PowerPost.add(Kind.CAGE, t.add(0, 3, 0), 13, window(a, ServerSpell.RIFT_SLASH, 44, 52, 60), 0.006f, 0, 0xFF2840, 0);
-                PowerPost.add(Kind.SHELL, t.add(0, 1, 0), 2 + 22 * ramp(a, 40, 52), window(a, 40, 41, 46, 52), 0.8f, 0, 0xFF3040, 0);
                 if (a >= ServerSpell.RIFT_SLASH) PowerPost.whiteout(0xFF2030, 0.45f * (1 - ramp(a, 40, 47)) * near(t, 40));
             }
             case BLACK_SUN -> {
@@ -711,9 +667,7 @@ public final class SpellFx {
                 float amt = ramp(a, 6, 14) * (1 - ramp(a, ServerSpell.SUN_COLLAPSE, ServerSpell.SUN_COLLAPSE + 4));
                 PowerPost.add(Kind.HOLE, orb, radius, amt, 0.9f, 0.4f, 0xFF2A6A, 1.1f * ramp(a, 30, 60));
                 PowerPost.add(Kind.SIGIL, t.add(0, 0.06, 0), 12, window(a, 0, 20, 100, 115), -time * 0.2f, 2, 0xFF2A6A, 0);
-                float s = ramp(a, ServerSpell.SUN_COLLAPSE, ServerSpell.SUN_COLLAPSE + 16);
-                PowerPost.add(Kind.SHELL, orb, 1 + 30 * s, (1 - s) * (a >= ServerSpell.SUN_COLLAPSE ? 1 : 0), 1.2f, 0, 0xFFC0D0, 0);
-                if (a >= ServerSpell.SUN_COLLAPSE) PowerPost.whiteout(0xFFFFFF, 0.9f * (1 - ramp(a, 110, 118)) * near(orb, 48));
+                if (a >= ServerSpell.SUN_COLLAPSE) PowerPost.whiteout(0xFFFFFF, 0.5f * (1 - ramp(a, 110, 114)) * near(orb, 48));
             }
             case DETONATION -> {
                 float[] rings = {0.06f, 10f, 18f};
@@ -725,15 +679,9 @@ public final class SpellFx {
                 }
                 float beam = window(a, 24, 30, ServerSpell.DETONATE, ServerSpell.DETONATE + 3);
                 PowerPost.add(Kind.PILLAR, t, 0.3f + 0.9f * ramp(a, 24, ServerSpell.DETONATE), beam * 1.4f, 44f, 0, 0xFFD27A, 0);
-                if (a >= ServerSpell.DETONATE) {
-                    float k = ramp(a, ServerSpell.DETONATE, ServerSpell.DETONATE + 10);
-                    float fade = 1 - ramp(a, ServerSpell.DETONATE + 16, ServerSpell.DETONATE + 34);
-                    PowerPost.add(Kind.SUN, t.add(0, 1 + 4 * k, 0), 1 + 9 * smooth(k), fade, 2.5f, 1f, 0xFF6A1A, 1.2f * fade);
-                    float s = ramp(a, ServerSpell.DETONATE, ServerSpell.DETONATE + 14);
-                    PowerPost.add(Kind.SHELL, t.add(0, 1, 0), 2 + 34 * s, 1 - s, 1.4f, 0, 0xFFE0B0, 0);
-                    PowerPost.whiteout(0xFFE7C0, 0.95f * (1 - ramp(a, ServerSpell.DETONATE, ServerSpell.DETONATE + 10)) * near(t, 60));
-                    PowerPost.domain(5, (1 - ramp(a, ServerSpell.DETONATE, ServerSpell.DETONATE + 36)) * 0.8f * near(t, 40));
-                    PowerPost.shimmer((1 - ramp(a, ServerSpell.DETONATE, ServerSpell.DETONATE + 30)) * near(t, 30));
+                if (a < ServerSpell.DETONATE) {
+                    // the charge: the ground under the circles glows hotter and hotter
+                    PowerPost.light(t.add(0, 3, 0), 0xFFC060, 0.4f + 2.2f * ramp(a, 10, ServerSpell.DETONATE), 22f);
                 }
             }
             case SINGULARITY -> {
@@ -744,9 +692,7 @@ public final class SpellFx {
                 PowerPost.add(Kind.HOLE, t, radius, amt, 0.8f, 1f, 0xA24BFF, 0.35f + 0.25f * Mth.sin(time * 0.6f));
                 PowerPost.add(Kind.SIGIL, groundUnder(t), 6, window(a, 4, 16, 94, 104), time * 0.5f, 0, 0xB45CFF, 0);
                 if (a >= ServerSpell.SINGULARITY_IMPLODE) {
-                    float s = ramp(a, ServerSpell.SINGULARITY_IMPLODE, ServerSpell.SINGULARITY_IMPLODE + 12);
-                    PowerPost.add(Kind.SHELL, t, 1 + 24 * s, 1 - s, 1f, 0, 0xE0C0FF, 0);
-                    PowerPost.whiteout(0xF0E0FF, 0.55f * (1 - ramp(a, 100, 106)) * near(t, 30));
+                    PowerPost.whiteout(0xF0E0FF, 0.4f * (1 - ramp(a, 100, 104)) * near(t, 30));
                 }
             }
             case TEMPEST -> {
@@ -755,7 +701,7 @@ public final class SpellFx {
                 float fade = 1 - ramp(a, ServerSpell.TEMPEST_END - 6, ServerSpell.TEMPEST_END + 8);
                 PowerPost.add(Kind.SIGIL, b.add(0, 22, 0), 10, window(a, 0, 15, 40, 70), time * 0.3f, 0, 0xDDE8FF, 0);
                 PowerPost.add(Kind.SIGIL, b.add(0, 16, 0), 6.5f, window(a, 5, 18, 40, 70), -time * 0.5f, 2, 0xDDE8FF, 0);
-                PowerPost.add(Kind.TORNADO, b, 3.4f, rise * fade, 24 * Math.max(rise, 0.15f), 2.2f, 0xD8DCE4, 0);
+                PowerPost.add(Kind.TORNADO, b, 4.8f, rise * fade, 34 * Math.max(rise, 0.15f), 2.4f, 0xD8DCE4, 0);
             }
             case REWIND -> {
                 Vec3 at = c.msg.origin().subtract(0, 1.6, 0);
@@ -802,15 +748,8 @@ public final class SpellFx {
                     Vec3 rock = a < ServerSpell.STARFALL_FALL ? sky : starfallRock(c, a);
                     float heat = ramp(a, 70, ServerSpell.STARFALL_FALL);
                     PowerPost.add(Kind.BOULDER, rock, 0.5f + 4.6f * gather, gather > 0.01f ? 1f : 0f, heat, 0, 0xFF6A1A, 0);
-                } else {
-                    float k = ramp(a, ServerSpell.STARFALL_IMPACT, ServerSpell.STARFALL_IMPACT + 10);
-                    float fade = 1 - ramp(a, ServerSpell.STARFALL_IMPACT + 12, ServerSpell.STARFALL_IMPACT + 27);
-                    PowerPost.add(Kind.SUN, t.add(0, 2 + 4 * k, 0), 2 + 10 * smooth(k), fade, 2.5f, 1f, 0xFF5A14, 1.3f * fade);
-                    float s = ramp(a, ServerSpell.STARFALL_IMPACT, ServerSpell.STARFALL_IMPACT + 16);
-                    PowerPost.add(Kind.SHELL, t.add(0, 1, 0), 2 + 40 * s, 1 - s, 1.6f, 0, 0xFFD0A0, 0);
-                    PowerPost.whiteout(0xFFD8A0, 0.9f * (1 - ramp(a, ServerSpell.STARFALL_IMPACT, ServerSpell.STARFALL_IMPACT + 12)) * near(t, 80));
-                    PowerPost.domain(5, (1 - ramp(a, ServerSpell.STARFALL_IMPACT, ServerSpell.STARFALL_IMPACT + 27)) * near(t, 50));
-                    PowerPost.shimmer((1 - ramp(a, ServerSpell.STARFALL_IMPACT, ServerSpell.STARFALL_IMPACT + 27)) * near(t, 40));
+                    // the falling star lights the land under it, brighter as it comes
+                    if (heat > 0) PowerPost.light(rock, 0xFF8A3A, 0.5f + 3.5f * heat * heat, 40f);
                 }
             }
             case ZENITH -> {
@@ -819,18 +758,11 @@ public final class SpellFx {
                 if (a < ServerSpell.ZENITH_IMPACT) {
                     float heat = 0.3f + 0.7f * ramp(a, 0, ServerSpell.ZENITH_IMPACT);
                     PowerPost.add(Kind.SUN, sun, radius, ramp(a, 0, 6), 0.7f, 0.9f, 0xFF8A10, heat);
+                    // a second sun in the sky: it lights the land, with shadows, ever brighter as it falls
+                    PowerPost.light(sun, 0xFFB040, (1.2f + 4f * heat * heat) * ramp(a, 0, 10), radius * 6f + 30f);
                     PowerPost.add(Kind.SIGIL, c.msg.origin().subtract(0, 30, 0).add(0, 0.06, 0), 9, window(a, 0, 15, 90, 120), time * 0.4f, 0, 0xFFC233, 0);
                     PowerPost.domain(5, ramp(a, 20, ServerSpell.ZENITH_IMPACT) * 0.5f * near(sun, 60));
                     PowerPost.shimmer(ramp(a, 40, ServerSpell.ZENITH_IMPACT) * 0.8f * near(sun, 40));
-                } else {
-                    float k = ramp(a, ServerSpell.ZENITH_IMPACT, ServerSpell.ZENITH_IMPACT + 14);
-                    float fade = 1 - ramp(a, ServerSpell.ZENITH_IMPACT + 14, ServerSpell.ZENITH_IMPACT + 40);
-                    PowerPost.add(Kind.SUN, t.add(0, 4 + 6 * k, 0), 12 + 14 * smooth(k), fade, 2f, 1.2f, 0xFF7010, 1.5f * fade);
-                    float s = ramp(a, ServerSpell.ZENITH_IMPACT, ServerSpell.ZENITH_IMPACT + 18);
-                    PowerPost.add(Kind.SHELL, t.add(0, 2, 0), 4 + 56 * s, 1 - s, 2f, 0, 0xFFE0A0, 0);
-                    PowerPost.whiteout(0xFFF2C0, (1 - ramp(a, ServerSpell.ZENITH_IMPACT, ServerSpell.ZENITH_IMPACT + 20)) * near(t, 120));
-                    PowerPost.domain(5, fade * near(t, 70));
-                    PowerPost.shimmer(fade * near(t, 50));
                 }
             }
         }
@@ -865,6 +797,7 @@ public final class SpellFx {
         THROWN.clear();
         POPS.clear();
         ShardField.clear();
+        Nukes.clear();
         java.util.Arrays.fill(READY, 0);
         PowerPost.reset();
     }

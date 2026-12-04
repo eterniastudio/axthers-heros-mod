@@ -580,6 +580,7 @@ public final class FlightFx {
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             FlightTrails.render(e.getPoseStack(), e.getCamera().getPosition(), pt);
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+            com.axther.heros.core.client.fx.HeroCamera.capture(e);
             FlightPost.render(feel(mc, e, pt), pt);
             FlightGlow.endFrame();
         }

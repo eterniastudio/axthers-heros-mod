@@ -28,7 +28,7 @@ import java.util.List;
 final class ShardField {
     private ShardField() {}
 
-    private static final int LIMIT = 260;
+    private static final int LIMIT = 520;
     private static int nextId = -0x520000;
 
     enum Mode { BURST, PULL, ORBIT, RETURN }
@@ -79,6 +79,12 @@ final class ShardField {
      * RETURN starts them flung out and flies them back home.
      */
     static void spawn(ClientLevel level, Mode mode, Vec3 center, float radius, int count, float speed, Vec3 into, int life, RandomSource random) {
+        spawn(level, mode, center, radius, count, speed, into, life, random, 1f);
+    }
+
+    /** As above, with chunks {@code scale} times the usual size. */
+    static void spawn(ClientLevel level, Mode mode, Vec3 center, float radius, int count, float speed, Vec3 into, int life, RandomSource random,
+                      float scale) {
         if (owner != level) clear();
         owner = level;
         for (int i = 0; i < count && SHARDS.size() < LIMIT; i++) {
@@ -103,7 +109,7 @@ final class ShardField {
             display.setPos(start);
             display.setOldPosAndRot();
             display.setTransformationInterpolationDuration(1);
-            float size = 0.35f + random.nextFloat() * 0.45f;
+            float size = (0.35f + random.nextFloat() * 0.45f) * scale;
             display.setTransformation(transform(0.01f, new Quaternionf()));
             level.addEntity(display);
             Vector3f axis = new Vector3f(random.nextFloat() - 0.5f, random.nextFloat() - 0.5f, random.nextFloat() - 0.5f).normalize();
@@ -143,6 +149,10 @@ final class ShardField {
                         s.vel = new Vec3(s.vel.x * 0.4, -s.vel.y * 0.25, s.vel.z * 0.4);
                     } else {
                         s.pos = next;
+                    }
+                    // big fast chunks trail smoke
+                    if (s.size > 0.6f && s.age % 3 == 0 && s.vel.lengthSqr() > 0.3) {
+                        level.addParticle(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE, s.pos.x, s.pos.y, s.pos.z, 0, 0.02, 0);
                     }
                 }
                 case PULL -> {

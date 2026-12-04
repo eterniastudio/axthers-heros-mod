@@ -129,6 +129,7 @@ public final class FlightPost {
     }
 
     private static void upload(PostPipeline p, Feel feel, float t, float partialTick, float flashValue, boolean glow) {
+        HeroCamera.upload(p);
         Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         List<Wave> live = new ArrayList<>(WAVES);
         // the strongest waves win when more are alive than the shader takes

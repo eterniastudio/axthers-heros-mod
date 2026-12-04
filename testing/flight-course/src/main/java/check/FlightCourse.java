@@ -673,23 +673,50 @@ public final class FlightCourse {
             if (t == 43) shot("p02-telekinesis-throw");
         }));
         // after each cast the camera turns aside (yaw, pitch) so the hero does not hide the set piece
-        castLeg("power-ember", com.axther.heros.core.power.Power.EMBER, 60, 4, new int[]{5, 9}, 2, 14, 2);
+        castLeg("power-ember", com.axther.heros.core.power.Power.EMBER, 90, 4, new int[]{5, 9, 14, 20, 30, 50, 80}, 2, 14, 2);
         castLeg("power-frost", com.axther.heros.core.power.Power.FROST, 40, 4, new int[]{3}, 1, 24, 6);
         castLeg("power-crimson-rift", com.axther.heros.core.power.Power.CRIMSON_RIFT, 90, 14, new int[]{20, 38, 40, 41, 42, 46, 54}, 3, 24, 8);
         castLeg("power-black-sun", com.axther.heros.core.power.Power.BLACK_SUN, 150, 6, new int[]{24, 60, 100, 112}, 2, 22, -10);
-        castLeg("power-detonation", com.axther.heros.core.power.Power.DETONATION, 90, 10, new int[]{18, 31, 34, 35, 36, 37, 44, 60}, 3, 26, -6);
+        castLeg("power-detonation", com.axther.heros.core.power.Power.DETONATION, 320, 10, new int[]{18, 31, 34, 35, 36, 37, 44, 60, 80, 110, 160, 230, 300}, 3, 26, -10);
         castLeg("power-singularity", com.axther.heros.core.power.Power.SINGULARITY, 130, 10, new int[]{30, 70, 101}, 2, 22, 2);
         castLeg("power-tempest", com.axther.heros.core.power.Power.TEMPEST, 190, 8, new int[]{14, 50, 110}, 2, 24, -8);
         castLeg("power-rewind", com.axther.heros.core.power.Power.REWIND, 80, 30, new int[]{10, 34}, 2, 0, 38);
         castLeg("power-stasis", com.axther.heros.core.power.Power.STASIS, 160, 26, new int[]{30, 128, 133}, 2, 0, 30);
         castLeg("power-horizon-cleave", com.axther.heros.core.power.Power.HORIZON_CLEAVE, 60, 24, new int[]{10, 19, 24}, 2, 0, 34);
-        castLeg("power-starfall", com.axther.heros.core.power.Power.STARFALL, 170, 4, new int[]{14, 40, 66, 92, 112, 125, 126, 127, 140}, 2, 22, -14);
-        castLeg("power-zenith", com.axther.heros.core.power.Power.ZENITH, 230, 2, new int[]{40, 100, 140, 165, 170, 171, 172, 173, 185, 210}, 2, 18, -24);
+        castLeg("power-starfall", com.axther.heros.core.power.Power.STARFALL, 420, 4, new int[]{14, 40, 66, 92, 112, 125, 126, 127, 140, 160, 200, 260, 330, 400}, 2, 22, -18);
+        castLeg("power-zenith", com.axther.heros.core.power.Power.ZENITH, 560, 2, new int[]{40, 100, 140, 165, 170, 171, 172, 173, 176, 185, 200, 210, 240, 300, 380, 460, 540}, 2, 18, -26);
+        // view bobbing: walking on the ground beside a set piece, the effects must stay put on the world
+        legs.add(new Leg("power-bob-walk", 80, t -> {
+            if (t == 0) {
+                release(); teleport(POWER_X + 40, GROUND + 0.1, -60, 0, 55);
+                mc().options.setCameraType(CameraType.FIRST_PERSON);
+                mc().options.bobView().set(true);
+                com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.STASIS);
+                bobDrift = 0;
+                bobMax = 0;
+                bobPoint = null;
+            }
+            if (t == 4 && FlightController.powered()) click(FlightClient.TOGGLE);
+            if (t == 10) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
+            if (t == 11) {
+                com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+                bobPoint = player().position();
+            }
+            if (t == 22) { mc().options.keyDown.setDown(true); sequence("bob-walk", 26, 62, 1); }
+            if (t == 64) mc().options.keyDown.setDown(false);
+            if (t == 79) {
+                third();
+                expect(bobMax > 0.01, "walking on the ground bobs the view (bob " + fmt(bobMax) + ")");
+                expect(bobDrift > 2, "walking, 0.11's near-plane view ray swung up to " + fmt(bobDrift)
+                        + " px off the true one (why every effect bobbed); the rays now run through the far plane");
+            }
+        }));
         legs.add(new Leg("power-destruction-and-rewind", 160, t -> {
             if (t == 0) {
                 release(); teleport(POWER_X + 90, GROUND + 6, 0, 0, 22); third();
                 com.axther.heros.core.power.PowerTestAccess.destructive(true);
                 com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.DETONATION);
+                buildVillage(POWER_X + 90, 16);
             }
             if (t == 8) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
             if (t == 9) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
@@ -699,6 +726,8 @@ public final class FlightCourse {
                 broken = com.axther.heros.core.power.PowerTerrain.logged(srv.overworld(), player().position(), 48);
                 com.axther.heros.core.power.PowerTestAccess.destructive(null);
                 expect(broken > 20, "with destruction on, Detonation blasts a real crater (" + broken + " blocks logged)");
+                int standing = villageLeft(srv.overworld());
+                expect(standing < villageBlocks / 3, "the shock wave flattens the village: " + standing + " of " + villageBlocks + " blocks still stand");
                 com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.REWIND);
             }
             if (t == 76) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
@@ -709,6 +738,8 @@ public final class FlightCourse {
                 var srv = mc().getSingleplayerServer();
                 int left = com.axther.heros.core.power.PowerTerrain.logged(srv.overworld(), player().position(), 48);
                 expect(left == 0, "Rewind puts every broken block back (" + left + " of " + broken + " left)");
+                int back = villageLeft(srv.overworld());
+                expect(back == villageBlocks, "Rewind rebuilds the village: " + back + " of " + villageBlocks + " blocks");
             }
         }));
         legs.add(new Leg("power-summary", 5, t -> {
@@ -722,6 +753,51 @@ public final class FlightCourse {
     }
 
     private int broken;
+    private double bobDrift, bobMax;
+    private net.minecraft.world.phys.Vec3 bobPoint;
+    private final java.util.Map<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState> village = new java.util.HashMap<>();
+    private int villageBlocks;
+
+    /** Trees and a hut around a point ahead, on the server (the destruction leg's target lands among them). */
+    private void buildVillage(double x, double z) {
+        var srv = mc().getSingleplayerServer();
+        village.clear();
+        srv.execute(() -> {
+            var level = srv.overworld();
+            int gy = (int) Math.floor(GROUND);
+            java.util.function.BiConsumer<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState> put = (p, st) -> {
+                level.setBlock(p, st, 3);
+                village.put(p.immutable(), st);
+            };
+            int[][] trees = {{14, 8}, {-12, 18}, {22, -10}, {-26, -6}, {6, 34}, {32, 20}, {-8, -30}, {40, 2}};
+            for (int[] tr : trees) {
+                int tx = (int) Math.floor(x) + tr[0], tz = (int) Math.floor(z) + tr[1];
+                for (int h = 0; h < 5; h++) put.accept(new net.minecraft.core.BlockPos(tx, gy + h, tz), net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState());
+                for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 3; dy <= 5; dy++) {
+                    if ((dx == 0 && dz == 0 && dy < 5) || Math.abs(dx) + Math.abs(dz) > 3) continue;
+                    put.accept(new net.minecraft.core.BlockPos(tx + dx, gy + dy, tz + dz),
+                            net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+                }
+            }
+            // a hut of planks with a cobblestone floor ring
+            int hx = (int) Math.floor(x) - 18, hz = (int) Math.floor(z) + 6;
+            for (int dx = 0; dx < 6; dx++) for (int dz = 0; dz < 6; dz++) for (int dy = 0; dy < 4; dy++) {
+                boolean wall = dx == 0 || dz == 0 || dx == 5 || dz == 5;
+                if (!wall && dy < 3) continue;
+                put.accept(new net.minecraft.core.BlockPos(hx + dx, gy + dy, hz + dz),
+                        dy == 3 ? net.minecraft.world.level.block.Blocks.SPRUCE_PLANKS.defaultBlockState() : net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState());
+            }
+            villageBlocks = village.size();
+        });
+    }
+
+    /** How many of the village's blocks stand as built. */
+    private int villageLeft(net.minecraft.server.level.ServerLevel level) {
+        int n = 0;
+        // by block: leaves settle their distance once placed, so the exact state is not compared
+        for (var e : village.entrySet()) if (level.getBlockState(e.getKey()).is(e.getValue().getBlock())) n++;
+        return n;
+    }
 
     /** Hover, aim, cast once and photograph the spell at the given ages (ticks after the cast). */
     private void castLeg(String name, com.axther.heros.core.power.Power power, int length, float pitch, int[] shots, int minObjects,
@@ -769,6 +845,27 @@ public final class FlightCourse {
         int flying = 0;
         for (var e : mc().level.entitiesForRendering()) if (e instanceof net.minecraft.world.entity.Display.BlockDisplay) flying++;
         mostShards = Math.max(mostShards, flying);
+        if (legName().equals("power-bob-walk")) bobMax = Math.max(bobMax, Math.abs(player().bob));
+        if (legName().equals("power-bob-walk") && bobPoint != null && com.axther.heros.core.client.fx.HeroCamera.valid()) {
+            // the view ray through the middle of the screen, rebuilt as 0.11 did (through a point a tenth of a block in
+            // front, with Veil's camera, whose view matrix carries the bob) and as now (through the far plane)
+            var veil = foundry.veil.api.client.render.VeilRenderSystem.renderer().getCameraMatrices();
+            org.joml.Vector4f oldP = veil.getInverseProjectionMatrix().transform(new org.joml.Vector4f(0, 0, 0, 1));
+            oldP.div(oldP.w);
+            oldP.w = 1;
+            veil.getInverseViewMatrix().transform(oldP);
+            org.joml.Matrix4f iproj = new org.joml.Matrix4f(com.axther.heros.core.client.fx.HeroCamera.projection()).invert();
+            org.joml.Matrix4f iview = new org.joml.Matrix4f(com.axther.heros.core.client.fx.HeroCamera.view()).invert();
+            org.joml.Vector4f newP = iproj.transform(new org.joml.Vector4f(0, 0, 0.9998f, 1));
+            newP.div(newP.w);
+            newP.w = 1;
+            iview.transform(newP);
+            org.joml.Vector3f a = new org.joml.Vector3f(oldP.x, oldP.y, oldP.z).normalize();
+            org.joml.Vector3f b = new org.joml.Vector3f(newP.x, newP.y, newP.z).normalize();
+            double angle = Math.acos(Math.min(1, a.dot(b)));
+            double fovY = 2 * Math.atan(1 / com.axther.heros.core.client.fx.HeroCamera.projection().m11());
+            bobDrift = Math.max(bobDrift, angle / fovY * mc().getWindow().getHeight());
+        }
     }
 
     /** Puts on (or takes off) armor and the two hands' items, on the server. */

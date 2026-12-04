@@ -1,8 +1,10 @@
-#include veil:space_helper
+#include axthers_heros:hero_space
 
-// Every power's set piece, drawn analytically over the scene and tested against its depth: magic circles, black
-// holes (lensing the world behind them), suns, molten boulders, light pillars, a raymarched tornado, the stasis
-// bubble, a geodesic cage, a horizon blade, and the domain grades that recolour the whole world.
+// Stage one of the powers pipeline, in HDR: every power's set piece drawn analytically over the scene and tested
+// against its depth (magic circles, black holes lensing the world behind them, suns, molten boulders, light pillars, a
+// raymarched tornado, the stasis bubble, a geodesic cage, a horizon blade, raymarched fireballs and mushroom clouds),
+// the domain grades that recolour the whole world, and a blast's light thrown across the terrain with its shadows.
+// Bloom, god rays, the tonemap, flashes and the impact frames follow in power_final.
 
 uniform sampler2D DiffuseSampler0;
 uniform sampler2D DiffuseDepthSampler;
@@ -20,23 +22,22 @@ uniform vec4 P7; uniform vec4 D7; uniform vec4 C7;
 uniform int ObjCount;
 
 uniform vec4 Domain;      // x mode (1 rift, 2 crimson, 4 gold, 5 heat, 6 frost), y amount
-uniform vec4 Whiteout;    // rgb, amount
 uniform vec4 ScreenRune;  // x amount, y slash progress, z split, w slash angle
 uniform float PowerTime;  // seconds
 uniform float Shimmer;    // heat haze
 uniform float ScreenHeight;
-uniform vec4 ImpactPos;   // xyz: where the hit landed, relative to the camera; w: strength (0: none)
-uniform vec4 ImpactData;  // x: seconds since the hit (real time, so a hit-stop does not hold it)
-uniform vec3 ImpactTint;
+uniform vec4 BlastLight;  // xyz: a blast's fireball relative to the camera, w: its light (0: none)
+uniform vec4 BlastTint;   // rgb: its colour, w: how far the light reaches in blocks
+uniform float Ambient;    // daylight 0..1, for the smoke of the clouds
 
 in vec2 texCoord;
 out vec4 fragColor;
 
 const float TAU = 6.2831853;
 const float PI = 3.1415927;
-const int SIGIL = 1, HOLE = 2, SUN = 3, BOULDER = 4, PILLAR = 5, TORNADO = 6, SHELL = 7, BLADE = 8, BUBBLE = 9, CAGE = 10;
+const int SIGIL = 1, HOLE = 2, SUN = 3, BOULDER = 4, PILLAR = 5, TORNADO = 6, SHELL = 7, BLADE = 8, BUBBLE = 9, CAGE = 10, NUKE = 11;
 
-float aspect() { return VeilCamera.ProjMat[1][1] / VeilCamera.ProjMat[0][0]; }
+float aspect() { return heroAspect(); }
 
 float hash3(vec3 p) {
     p = fract(p * 0.3183099 + 0.1);
@@ -81,13 +82,13 @@ void getObj(int i, out vec4 p, out vec4 d, out vec4 c) {
 
 // Screen position of a camera-relative point; false when behind the camera. depthV: distance along the view.
 bool project(vec3 c, out vec2 cs, out float depthV) {
-    vec4 cv = VeilCamera.ViewMat * vec4(c, 1.0);
+    vec4 cv = heroToView(c);
     depthV = -cv.z;
-    cs = viewToScreenSpace(cv).xy;
+    cs = heroViewToScreen(cv);
     return depthV > 0.05;
 }
 
-float screenRadius(float r, float depthV) { return r / depthV * VeilCamera.ProjMat[1][1] * 0.5; }
+float screenRadius(float r, float depthV) { return r / depthV * HeroProj[1][1] * 0.5; }
 
 vec2 sphereHit(vec3 rd, vec3 c, float r) {
     float b = dot(c, rd);
@@ -144,37 +145,206 @@ float bubbleAt(vec3 rd, float t, vec4 p, float sceneDist, float time) {
     return fres * 0.9 + grid * 0.18 * (0.4 + fres);
 }
 
-float distAt(vec2 p) {
-    float dd = texture(DiffuseDepthSampler, clamp(p, 0.0, 1.0)).r;
-    return dd >= 0.99999 ? 1e4 : length(screenToLocalSpace(p, dd).xyz);
+// ---------------------------------------------------------------- fireballs and mushroom clouds
+
+// Heat to light: deep red through orange and yellow to white, past 1 brighter than white.
+vec3 fireRamp(float t) {
+    vec3 c = mix(vec3(0.0), vec3(0.6, 0.05, 0.0), smoothstep(0.0, 0.2, t));
+    c = mix(c, vec3(1.0, 0.28, 0.02), smoothstep(0.18, 0.45, t));
+    c = mix(c, vec3(1.0, 0.58, 0.1), smoothstep(0.42, 0.72, t));
+    c = mix(c, vec3(1.0, 0.86, 0.5), smoothstep(0.7, 0.98, t));
+    c = mix(c, vec3(1.0, 0.98, 0.9), smoothstep(0.95, 1.25, t));
+    return c * (1.0 + 4.0 * smoothstep(0.85, 1.7, t));
 }
 
-// Ink for an impact frame: silhouettes (depth edges and dark areas) as solid black.
-float inkAt(vec2 p, vec3 c) {
-    vec2 px = vec2(1.0 / (max(ScreenHeight, 1.0) * aspect()), 1.0 / max(ScreenHeight, 1.0)) * 2.0;
-    float d0 = distAt(p);
-    float dx = abs(distAt(p + vec2(px.x, 0.0)) - d0) + abs(distAt(p - vec2(px.x, 0.0)) - d0);
-    float dy = abs(distAt(p + vec2(0.0, px.y)) - d0) + abs(distAt(p - vec2(0.0, px.y)) - d0);
-    float edge = smoothstep(0.05, 0.14, (dx + dy) / max(min(d0, 1e3), 0.5));
-    float dark = 1.0 - smoothstep(0.30, 0.42, luminance(c));
-    return max(edge, dark);
+float smin(float a, float b, float k) {
+    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+    return mix(b, a, h) - k * h * (1.0 - h);
 }
 
-// Manga focus lines radiating from the hit (0..1 coverage), redrawn every frame of animation.
-float focusLines(vec2 uv, vec2 ic, float t, float inner) {
-    vec2 rel = (uv - ic) * vec2(aspect(), 1.0);
-    float r = length(rel);
-    float ang = atan(rel.y, rel.x);
-    float lane = (ang / TAU + 0.5) * 150.0;
-    float cell = floor(lane);
-    float frame = floor(t * 24.0);
-    float seed = hash2(vec2(cell, frame));
-    if (seed < 0.42) return 0.0;
-    float w = 0.12 + 0.45 * hash2(vec2(cell * 1.7, frame + 3.0));
-    float across = abs(fract(lane) - 0.5) * 2.0;
-    float start = inner + 0.35 * hash2(vec2(cell, frame * 1.3 + 7.0));
-    float taper = smoothstep(start, start + 0.3, r);
-    return (1.0 - smoothstep(w * taper, w * taper + 0.08, across)) * step(start, r);
+// The cloud's shape at normalised time u (see Nukes.java, which mirrors fireballHeight for the light).
+struct Cloud { float rf, hc, m, rt, rT, rb, rB, dome; };
+
+Cloud cloudAt(float s, float u, float style) {
+    Cloud k;
+    k.rf = s * 0.5 * (1.0 - exp(-u * 3.0));
+    float mush = step(1.5, style);
+    k.hc = k.rf * 0.55 + s * mix(0.35 * smoothstep(0.3, 3.0, u), 2.1 * smoothstep(0.4, 7.0, u), mush);
+    k.m = mush * smoothstep(0.8, 3.5, u);
+    k.rT = s * (0.42 * k.m + 0.25 * mush * smoothstep(3.0, 12.0, u));
+    k.rt = mix(k.rf, s * 0.42 * (1.0 + 0.15 * smoothstep(4.0, 14.0, u)), k.m);
+    k.dome = k.m * (k.rT * 0.85 + k.rt * 0.55);
+    k.rB = s * mix(0.6, 1.0, mush) * (0.35 + 1.9 * (1.0 - exp(-u * 0.45)));
+    k.rb = s * (0.09 + 0.08 * smoothstep(0.0, 6.0, u)) * mix(0.7, 1.0, mush);
+    return k;
+}
+
+float fbm2(vec3 p) {
+    return 0.62 * noise3(p) + 0.38 * noise3(p * 2.07 + vec3(4.1, 1.3, 7.7));
+}
+
+// Signed distance in blocks to the cloud's billowing surface at q (relative to ground zero). part: 0 the cap (or the
+// fireball), 1 the stem, 2 the dust skirt; core: how deep into the cap; n: its billow noise. fine adds the small billows
+// (the shadow probe leaves them out). Far from the cloud no noise is taken at all, and a safe distance comes back.
+float cloudSD(vec3 q, Cloud k, float s, float u, float style, bool fine, out float part, out float core, out float n) {
+    vec3 c = q - vec3(0.0, k.hc, 0.0);
+    float rr = length(c.xz);
+    // the cap: a rolling torus under a dome (a plain sphere while the fireball is young)
+    float dCap = length(vec2(rr - k.rT, c.y * 1.15)) - k.rt;
+    if (k.m > 0.01) dCap = smin(dCap, length(vec3(c.x, (c.y - k.rt * 0.35) * 1.5, c.z)) - k.dome, k.rt * 0.5);
+    // the stem, flaring at its foot
+    float stemR = s * 0.13 * (1.0 + 1.8 * exp(-max(q.y, 0.0) / (s * 0.3))) * k.m;
+    float dS = 1e4;
+    if (k.m > 0.01 && q.y > -s * 0.1 && q.y < k.hc - k.rt * 0.3) dS = length(q.xz) - stemR;
+    // the skirt of dust rolling out along the ground
+    float dK = length(vec2(length(q.xz) - k.rB, (q.y - k.rb * 0.4) * 1.6)) - k.rb;
+    float reach = s * 0.36;
+    float dMin = min(dCap, min(dS, dK));
+    part = dCap <= min(dS, dK) ? 0.0 : (dS <= dK ? 1.0 : 2.0);
+    core = 0.0;
+    n = 0.5;
+    if (dMin > reach) return dMin - reach;
+    float dCapN = 1e4, dSN = 1e4, dKN = 1e4;
+    if (dCap < dMin + reach * 2.0) {
+        // the cap rolls: its billows turn round the tube, up the middle and down the outside
+        float th = atan(c.z, c.x);
+        vec2 tube = rot2(u * 0.55) * vec2(rr - k.rT, c.y);
+        vec3 rolled = vec3(cos(th) * (k.rT + tube.x), tube.y, sin(th) * (k.rT + tube.x));
+        vec3 np = mix(c, rolled, k.m) / s * 2.3 + vec3(style * 7.1, -u * 0.2, 0.0);
+        n = fbm(np);
+        float bil = n - 0.5;
+        if (fine) bil += (fbm2(np * 3.3 + 5.3) - 0.5) * 0.42;
+        dCapN = dCap + bil * s * 0.62;
+        core = clamp(-dCapN / (k.rt * 0.7 + 0.01), 0.0, 1.0);
+    }
+    if (dS < dMin + reach * 2.0) {
+        float sn = fbm2(q / s * vec3(3.2, 1.1, 3.2) + vec3(0.0, -u * 0.9, 0.0));
+        if (fine) sn += (noise3(q / s * 9.0 + vec3(0.0, -u * 2.0, 0.0)) - 0.5) * 0.3;
+        dSN = dS + (sn - 0.5) * s * 0.24;
+    }
+    if (dK < dMin + reach * 2.0) {
+        float kn = fbm2(q / s * 2.1 + vec3(u * 0.15, 0.0, 0.0) + 11.0);
+        if (fine) kn += (noise3(q / s * 7.0 + 3.0) - 0.5) * 0.35;
+        dKN = dK + (kn - 0.5) * s * 0.42;
+    }
+    float d = min(dCapN, min(dSN, dKN));
+    part = dCapN <= min(dSN, dKN) ? 0.0 : (dSN <= dKN ? 1.0 : 2.0);
+    return d;
+}
+
+// Marches a fireball or mushroom cloud: p (ground zero, size), d (kind, amount, seconds, style), tint, heat scale.
+vec4 nukeMarch(vec3 rd, vec4 p, vec4 d, vec3 tint, float heatK, float sceneDist, vec2 uv) {
+    float s = max(p.w, 0.5);
+    float u = d.z / (0.6 + s / 40.0);
+    Cloud k = cloudAt(s, u, d.w);
+    float rad = max(max(k.rT + k.rt * 1.4, k.rB + k.rb * 2.0), max(k.rf * 1.3, k.dome * 1.2)) + s * 0.4;
+    float top = k.hc + k.rt * 1.6 + k.dome + s * 0.4;
+    float bottom = -s * 0.3;
+    // the vertical cylinder that holds it, cut by its floor and ceiling
+    vec2 o = -p.xz;
+    float qa = dot(rd.xz, rd.xz);
+    if (qa < 1e-6) return vec4(0.0, 0.0, 0.0, 1.0);
+    float qb = 2.0 * dot(o, rd.xz);
+    float qc = dot(o, o) - rad * rad;
+    float disc = qb * qb - 4.0 * qa * qc;
+    if (disc < 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
+    disc = sqrt(disc);
+    float t0 = (-qb - disc) / (2.0 * qa);
+    float t1 = (-qb + disc) / (2.0 * qa);
+    if (abs(rd.y) > 1e-5) {
+        float ya = (p.y + bottom) / rd.y, yb = (p.y + top) / rd.y;
+        t0 = max(t0, min(ya, yb));
+        t1 = min(t1, max(ya, yb));
+    } else if (-p.y < bottom || -p.y > top) {
+        return vec4(0.0, 0.0, 0.0, 1.0);
+    }
+    t0 = max(t0, 0.0);
+    t1 = min(t1, sceneDist);
+    if (t1 <= t0) return vec4(0.0, 0.0, 0.0, 1.0);
+    // through empty air the march leaps (the distance is safe there); inside the cloud it takes even steps
+    float stepIn = clamp((t1 - t0) / 56.0, s * 0.025, s * 0.14);
+    float t = t0 + hash2(uv * 1733.0 + fract(PowerTime * 7.0)) * stepIn;
+    float sigma = 7.0 / s;
+    float trans = 1.0;
+    vec3 acc = vec3(0.0);
+    vec3 warm = mix(vec3(1.0), tint * 1.2, 0.3);
+    float day = clamp(Ambient, 0.06, 1.0);
+    vec3 sunDir = normalize(vec3(0.4, 0.85, 0.3));
+    float cool = exp(-u * 0.22), young = exp(-u * 1.1), flash = 1.6 * exp(-u * 9.0);
+    for (int i = 0; i < 72; i++) {
+        if (t > t1 || trans < 0.02) break;
+        vec3 q = rd * t - p.xyz;
+        float part, core, n;
+        float sd = cloudSD(q, k, s, u, d.w, true, part, core, n);
+        if (sd > stepIn) {
+            t += sd * 0.8;
+        } else {
+            float dens = clamp(-sd / (s * 0.045), 0.0, 1.0);
+            if (part > 1.5) dens *= 0.45 * (1.0 - 0.7 * smoothstep(5.0, 14.0, u));
+            if (dens > 0.002) {
+                float alpha = 1.0 - exp(-dens * sigma * stepIn);
+                // how hot: the cap burns white then orange then out; the stem and skirt barely glow
+                float T = part < 0.5 ? cool * (0.3 + 0.95 * core) * (0.35 + 1.3 * n) + 0.5 * young * (0.6 + 0.8 * n)
+                        : (part < 1.5 ? cool * 0.28 : cool * 0.08);
+                T = (T + flash) * heatK;
+                // sunlight: how much cloud lies between here and the sky
+                float pl, pc, pn;
+                float ahead = cloudSD(q + sunDir * s * 0.22, k, s, u, d.w, false, pl, pc, pn);
+                float lit = exp(-clamp(-ahead / (s * 0.1), 0.0, 2.0) * 0.85);
+                float up = clamp((q.y - k.hc) / max(k.rt, 0.5) * 0.5 + 0.5, 0.0, 1.0);
+                vec3 albedo = part > 1.5 ? vec3(0.7, 0.62, 0.5) : vec3(0.74, 0.7, 0.66);
+                vec3 smoke = albedo * (0.34 + 0.26 * up + 0.8 * lit) * (0.2 + 0.8 * day);
+                // the fire inside lights the smoke round it from below
+                smoke += fireRamp(T * 0.85) * smoothstep(0.12, 0.45, T) * (1.0 - up * 0.6) * 0.55;
+                vec3 emit = fireRamp(T) * smoothstep(0.25, 0.6, T) * 1.7 * warm;
+                float smokeShare = 1.0 - smoothstep(0.2, 0.5, T);
+                vec3 c = smoke * smokeShare + emit;
+                acc += c * alpha * trans;
+                trans *= 1.0 - alpha;
+            }
+            t += stepIn;
+        }
+    }
+    return vec4(acc, trans);
+}
+
+// ---------------------------------------------------------------- the blast's light on the world
+
+vec3 sceneNormal(vec2 uv, vec3 local) {
+    vec2 px = vec2(1.0 / (max(ScreenHeight, 1.0) * aspect()), 1.0 / max(ScreenHeight, 1.0));
+    vec3 px1 = heroLocal(uv + vec2(px.x, 0.0), texture(DiffuseDepthSampler, uv + vec2(px.x, 0.0)).r);
+    vec3 py1 = heroLocal(uv + vec2(0.0, px.y), texture(DiffuseDepthSampler, uv + vec2(0.0, px.y)).r);
+    vec3 px0 = heroLocal(uv - vec2(px.x, 0.0), texture(DiffuseDepthSampler, uv - vec2(px.x, 0.0)).r);
+    vec3 py0 = heroLocal(uv - vec2(0.0, px.y), texture(DiffuseDepthSampler, uv - vec2(0.0, px.y)).r);
+    // the shorter difference on each side keeps edges from smearing across silhouettes
+    vec3 dx = length(px1 - local) < length(local - px0) ? px1 - local : local - px0;
+    vec3 dy = length(py1 - local) < length(local - py0) ? py1 - local : local - py0;
+    vec3 n = normalize(cross(dx, dy));
+    return dot(n, local) > 0.0 ? -n : n;
+}
+
+// Whether the light reaches a point: a short march toward it through the depth buffer.
+float blastShadow(vec3 local, vec3 light, vec2 uv) {
+    vec3 dir = light - local;
+    float len = length(dir);
+    dir /= len;
+    float reach = min(len * 0.9, 64.0);
+    float jitter = hash2(uv * 977.0 + fract(PowerTime * 3.0));
+    for (int i = 1; i <= 14; i++) {
+        float f = (float(i) - jitter) / 14.0;
+        float t = reach * f * f + 0.35;
+        vec3 q = local + dir * t;
+        vec4 v = heroToView(q);
+        if (-v.z < 0.1) break;
+        vec2 sp = heroViewToScreen(v);
+        if (sp.x < 0.0 || sp.y < 0.0 || sp.x > 1.0 || sp.y > 1.0) break;
+        float sd = texture(DiffuseDepthSampler, sp).r;
+        if (sd >= 0.99999) continue;
+        float sceneZ = -heroViewPos(sp, sd).z;
+        float rayZ = -v.z;
+        if (sceneZ < rayZ - 0.3 && sceneZ > rayZ - 4.0 - t * 0.15) return 0.0;
+    }
+    return 1.0;
 }
 
 float sdHexagram(vec2 p, float r) {
@@ -238,7 +408,8 @@ float sigilPattern(vec2 q, float style, float aa, float t) {
         v += lineAA(rr - 0.5, 0.006, aa);
         v += lineAA(rr - 0.1, 0.012, aa);
         for (int h = 0; h < 2; h++) {
-            float a = (h == 0 ? -t * 0.35 : -t * 2.4) + PI * 0.5;
+            float hand = h == 0 ? -t * 0.35 : -t * 2.4;
+            float a = hand + PI * 0.5;
             float len = h == 0 ? 0.45 : 0.66;
             v += lineAA(segment(q, vec2(0.0), vec2(cos(a), sin(a)) * len), 0.01 - float(h) * 0.003, aa) * 1.2;
         }
@@ -254,10 +425,10 @@ void main() {
     vec2 uv = texCoord;
     float depth = texture(DiffuseDepthSampler, uv).r;
     bool sky = depth >= 0.99999;
-    vec3 local = screenToLocalSpace(uv, depth).xyz;
+    vec3 local = heroLocal(uv, depth);
     float sceneDist = sky ? 1e6 : length(local);
-    vec3 rd = normalize(screenToLocalSpace(uv, 0.5).xyz);
-    float pixAng = 2.0 / (VeilCamera.ProjMat[1][1] * max(ScreenHeight, 1.0));
+    vec3 rd = heroRay(uv);
+    float pixAng = 2.0 / (HeroProj[1][1] * max(ScreenHeight, 1.0));
     vec2 asp = vec2(aspect(), 1.0);
 
     // ---------------------------------------------------------------- pass A: where to read the scene from
@@ -324,29 +495,7 @@ void main() {
         suv += dir / asp * side * ScreenRune.z * 0.012;
     }
 
-    vec3 col;
-    float impactK = ImpactPos.w * (1.0 - smoothstep(0.15, 0.7, ImpactData.x));
-    vec2 ic = vec2(0.5);
-    if (ImpactPos.w > 0.001) {
-        vec2 cs; float dv;
-        if (project(ImpactPos.xyz, cs, dv)) ic = clamp(cs, vec2(-0.3), vec2(1.3));
-    }
-    if (impactK > 0.01) {
-        // a punch of zoom toward the hit, its colours split along the blur
-        vec2 dir = suv - ic;
-        float zoom = impactK * 0.09;
-        vec3 acc = vec3(0.0);
-        for (int k = 0; k < 8; k++) {
-            float f = float(k) / 8.0;
-            vec2 s0 = ic + dir * (1.0 - zoom * f);
-            acc.r += texture(DiffuseSampler0, clamp(s0 + dir * impactK * 0.014, 0.0, 1.0)).r;
-            acc.g += texture(DiffuseSampler0, clamp(s0, 0.0, 1.0)).g;
-            acc.b += texture(DiffuseSampler0, clamp(s0 - dir * impactK * 0.014, 0.0, 1.0)).b;
-        }
-        col = acc / 8.0;
-    } else {
-        col = texture(DiffuseSampler0, clamp(suv, 0.0, 1.0)).rgb;
-    }
+    vec3 col = texture(DiffuseSampler0, clamp(suv, 0.0, 1.0)).rgb;
     float lum = luminance(col);
 
     // ---------------------------------------------------------------- domains: the world recoloured
@@ -383,6 +532,22 @@ void main() {
         col = mix(col, graded, clamp(dom, 0.0, 1.0));
         float edgeLen = length((uv - 0.5) * asp);
         col *= 1.0 - smoothstep(0.45, 1.1, edgeLen) * 0.45 * dom;
+    }
+
+    // ---------------------------------------------------------------- the blast lights the world, with shadows
+    if (BlastLight.w > 0.001 && !sky) {
+        vec3 toL = BlastLight.xyz - local;
+        float dist = length(toL);
+        float fall = 1.0 / (1.0 + sq(dist / max(BlastTint.w, 1.0)));
+        float power = BlastLight.w * fall;
+        if (power > 0.004) {
+            vec3 n = sceneNormal(uv, local);
+            float ndl = max(dot(n, toL / dist), 0.0);
+            float lit = ndl > 0.0 ? ndl * blastShadow(local, BlastLight.xyz, uv) : 0.0;
+            // the world's own colour, lifted so a night scene still catches the light
+            vec3 albedo = mix(col, vec3(luminance(col)), 0.15) * 1.3 + 0.05;
+            col += albedo * BlastTint.rgb * (lit * 0.9 + 0.1) * power;
+        }
     }
 
     // ---------------------------------------------------------------- pass B: the objects
@@ -613,6 +778,10 @@ void main() {
             vec2 hit = sphereHit(rd, p.xyz, p.w);
             float rim = bubbleAt(rd, hit.x, p, sceneDist, PowerTime) + bubbleAt(rd, hit.y, p, sceneDist, PowerTime) * 0.5;
             col += tint * rim * amt;
+        } else if (kind == NUKE) {
+            vec4 cloud = nukeMarch(rd, p, d, tint, max(c.w, 0.05), sceneDist, uv);
+            float a = clamp(amt, 0.0, 1.0);
+            col = col * mix(1.0, cloud.a, a) + cloud.rgb * a;
         } else if (kind == CAGE) {
             vec2 hit = sphereHit(rd, p.xyz, p.w);
             float width = clamp(d.z, 0.002, 0.05);
@@ -638,34 +807,6 @@ void main() {
         }
     }
 
-    // bright light keeps its hue, only whitening a little past full
-    float peak = max(col.r, max(col.g, col.b));
-    if (peak > 1.0) col = mix(col / peak, vec3(1.0), clamp((peak - 1.0) * 0.2, 0.0, 0.5));
-
-    if (Whiteout.w > 0.001) col = mix(col, Whiteout.rgb, clamp(Whiteout.w, 0.0, 1.0));
-
-    // ---------------------------------------------------------------- the impact frame
-    if (ImpactPos.w > 0.001) {
-        float t = ImpactData.x;
-        float k = ImpactPos.w;
-        if (k > 0.45 && t < 0.24) {
-            // a few frames of flat ink, flipping: white paper, black paper, the power's colour, white again, black
-            int phase = int(floor(t / 0.048));
-            float ink = inkAt(uv, col);
-            float lines = focusLines(uv, ic, t, 0.12);
-            vec3 paper = vec3(1.0), inkCol = vec3(0.0);
-            if (phase == 1) { paper = vec3(0.0); inkCol = vec3(1.0); }
-            else if (phase == 2) { paper = ImpactTint; inkCol = vec3(0.02, 0.0, 0.02); }
-            else if (phase >= 4) { paper = vec3(0.0); inkCol = ImpactTint; }
-            float burst = 1.0 - smoothstep(0.04, 0.2 + 0.12 * k, length((uv - ic) * asp));
-            col = mix(paper, inkCol, max(ink, lines) * (1.0 - burst));
-        } else {
-            float fade = (1.0 - smoothstep(0.2, 0.75, t)) * min(k, 1.0);
-            float lines = focusLines(uv, ic, t, 0.25) * fade;
-            col = mix(col, vec3(0.0), lines * 0.6) + ImpactTint * lines * 0.12;
-        }
-    }
-
     if (any(isnan(col)) || any(isinf(col))) col = texture(DiffuseSampler0, uv).rgb;
-    fragColor = vec4(col, texture(DiffuseSampler0, uv).a);
+    fragColor = vec4(clamp(col, 0.0, 60.0), 1.0);
 }

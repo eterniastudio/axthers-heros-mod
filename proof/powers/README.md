@@ -1,59 +1,51 @@
-# Proof: Super Human Era 0.11.x, powers
+# Proof: Super Human Era 0.12.0, powers
 
-Everything here comes from automated runs of the packaged `axthers_heros-0.11.0+1.21.1.jar`, loaded from the game's `mods` folder in a hidden window that never takes focus. The same JAR is in `releases/`.
+Everything here comes from automated runs of the packaged `axthers_heros-0.12.0+1.21.1.jar`, loaded from the game's `mods` folder in a hidden window that never takes focus. The same JAR is in `releases/`.
 
-## What changed in 0.11.0
+## What changed in 0.12.0
 
-- **Destruction is on by default**, and much bigger:
-  - Craters open outward over a few ticks. The bowl is 22 blocks across for Zenith, 15 for Starfall, 12 for Detonation and 9 for Crimson Rift.
-  - Fissures crack out across the ground, fire scorches a wide ring, and Starfall and Zenith leave magma rims.
-  - Flung chunks trail smoke and come down as real blocks where they land.
-  - Tempest rips up the ground it crosses, Black Sun and Singularity swallow it, Frost freezes water and lays snow, and a thrown body punches a hole.
-  - Every change is logged. Rewind first stops anything still flying, then puts everything back within 64 blocks.
-  - Claims, spawn protection and block entities are always respected.
-- **Anime impact frames on every big hit:**
-  - about a quarter second of flat ink frames: black on white, white on black, the power's colour, then white and black again;
-  - manga speed lines from the hit;
-  - a hit-stop freeze and a lens slam with radial blur and split colour;
-  - shock rings through the air and over the ground, and a dust wave;
-  - the speed lines then fade over the real picture.
+- **View bobbing no longer moves the effects.**
+  - **The cause:** Veil puts the walking bob into its view matrix, which moves its camera origin a few centimetres off the eye. 0.11's shaders aimed every view ray through a point a tenth of a block in front of that origin, so each step swung every ray. While walking, the ray through the middle of the screen swung up to **694 px** off the true one (measured in the `power-bob-walk` leg).
+  - **The fix:** the shaders now use the matrices the world was actually drawn with (`HeroCamera`), and aim their rays at the far plane.
+  - `sheet-bob-walk.jpg` shows the Stasis circle holding still on the ground through a walk.
+- **Nuke-scale hits.** Ember, Black Sun and Singularity end in a fireball; Detonation, Starfall and Zenith in a mushroom cloud. Each is raymarched in the shader and has:
+  - a white-hot flash, then billows that roll as they climb;
+  - a fiery underside, then sunlit smoke;
+  - a stem and a skirt of dust.
 
-  The frames and the freeze can each be switched off on the client.
-- **Security review fixes:**
-  - Rewind's restores now ask the placement event, and putting out fire asks the break event, as any block a power changes does.
-  - **0.11.1** closes two duplication exploits:
-    - A landed chunk is linked to the spot it was torn from. Rewind restores that spot only while the chunk still lies where it fell, and removes the chunk as it does. Mining landed chunks and rewinding therefore never makes blocks from nothing.
-    - Blocks a power placed (ice, snow, magma) are undone only while still there.
-    - Frost no longer turns lava to obsidian.
-    - New GameTest: `powers/rewind_never_duplicates_a_landed_block`.
+  The blast lights the land around it, with shadows. God rays, a lens streak and real bloom come from an HDR pipeline (`power_post` → `power_bright` → blur chain → `power_final`). The nukes get eight impact frames, one of them a negative, then an overexposed flash.
+- **A shock wave you can outrun the sound of.** Every big hit sends a wave out at 60 blocks a second, on the server and on screen together.
+  - It throws and hurts what it passes, tears down trees and buildings, burns the ground black and sets it alight.
+  - Far off, the flash comes first; the boom, the shake and a gust of grit arrive with the wave.
+  - Smoke rises from the burning ground and ash falls.
+
+  | Power | Crater radius | Wave reach | Flattened within |
+  | --- | --- | --- | --- |
+  | Zenith | 42 | 176 | 100 |
+  | Starfall | 28 | 128 | 66 |
+  | Detonation | 20 | 96 | 48 |
+- **The server never stalls.** Craters, waves, fissures and Rewind run as jobs on a shared 16 ms budget each tick. The log holds up to 600,000 changes.
+  - Rewind puts back everything within 192 blocks, however much broke.
+  - It first takes every landed chunk home, so a chunk that fell into another torn spot can't block that spot's restore.
+  - Fire is only set where nothing flammable is near, so spreading fire cannot burn what Rewind could not restore.
 
 ## Results
 
-- **Full course** (every flight leg plus every power): **COURSE_RESULT PASS, 155 of 155**. The power checks are in `power-checks.txt`.
-  - Destruction on, then Rewind: Detonation logged 1,289 changed blocks, and Rewind restored all of them (0 left).
-  - No "Can't keep up" server warnings during the run, including Zenith's 22-block crater.
-- **GameTests:** **all 68 required tests passed** on 0.11.1 (twice in a row). Tests that reach far (Stasis, Singularity, destruction) run in their own batches so they cannot touch their neighbours.
-- **Two players** (direct connection): host and guest PASS. This checks flight only.
-
-## Screenshots
-
-`screenshots/` holds every frame, and each `sheet-*.jpg` is one power's frames side by side. The impact frames are the shots one to three ticks after each hit:
-
-| Sheet | Impact frames in shots |
-| --- | --- |
-| `sheet-06` (Crimson Rift) | `041`, `042` |
-| `sheet-08` (Detonation) | `035` to `037` |
-| `sheet-09` (Singularity) | `101` |
-| `sheet-14` (Starfall) | `125` to `127` |
-| `sheet-15` (Zenith) | `170` to `173` |
+- **Full course** (every flight leg, every power, the bob walk, and destruction with Rewind): **COURSE_RESULT PASS**. Details are in `power-checks.txt`.
+  - The destruction leg builds a little village (eight trees and a hut, 624 blocks) and detonates among them:
+    - the wave flattened most of it;
+    - Detonation logged about 5,100 changed blocks;
+    - Rewind left none of them, and rebuilt all 624 village blocks.
+  - No "Can't keep up" server warnings in the run.
+- **GameTests:** all 68 required tests passed on 0.12.0, including both Rewind tests and the duplication test.
 
 ## Frame times
 
-Across the power legs, averages were 1.0 to 1.6 ms and 99th percentiles under 3.8 ms. The worst single frames were 15.5 ms (Zenith's impact) and 14.2 ms (Crimson Rift's). These were measured in a hidden window on an RTX 5070 Ti, so read them as relative costs only.
+Averages across the power legs were 0.9 to 2.3 ms, with 99th percentiles under 7.6 ms. The worst single frames were 30 ms, as Detonation landed among the village in the destruction leg, and 19 ms as Zenith landed (hundreds of chunks and particles spawn at once). These were measured in a hidden window on an RTX 5070 Ti, so read them as relative costs. A mushroom cloud filling the screen costs about 1 ms more on average on this card.
 
 ## Not shown here
 
-- **Audio:** never listened to (vanilla sound events only).
+- **Audio:** never listened to. Only vanilla sound events are used, and far-off booms are timed to the wave.
 - **Iris:** the powers were not run under a shaderpack.
-- **Multiplayer and dedicated servers:** the powers were not run in the two-player test or on a dedicated server. Hundreds of flying chunks are server entities, so on a busy multiplayer server they cost bandwidth.
-- **Server tick time:** not measured directly. Only the absence of lag warnings was checked.
+- **Multiplayer and dedicated servers:** the powers were not run with two players or on a dedicated server. The flung chunks are server entities (at most 600), so on a busy server they cost bandwidth.
+- **Server tick time:** not measured directly. The jobs are budgeted, and only the absence of lag warnings was checked.

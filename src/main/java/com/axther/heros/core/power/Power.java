@@ -12,7 +12,7 @@ import net.minecraft.util.Mth;
 public enum Power {
     TELEKINESIS("telekinesis", 0xB57BFF, 8, 0, 48, false),
     EMBER("ember", 0xFF7A2E, 16, 44, 64, false),
-    FROST("frost", 0x8FE3FF, 30, 8, 14, false),
+    FROST("frost", 0x8FE3FF, 30, 8, 22, false),
     CRIMSON_RIFT("crimson_rift", 0xFF1E3C, 240, 72, 48, true),
     BLACK_SUN("black_sun", 0xFF2A6A, 400, 132, 56, true),
     DETONATION("detonation", 0xFFB347, 320, 70, 64, true),
@@ -20,7 +20,7 @@ public enum Power {
     TEMPEST("tempest", 0xC9D6E8, 300, 172, 44, true),
     REWIND("rewind", 0xFFD66B, 200, 64, 0, true),
     STASIS("stasis", 0x9C7BFF, 360, 142, 0, true),
-    HORIZON_CLEAVE("horizon_cleave", 0xFFF1C9, 240, 44, 0, true),
+    HORIZON_CLEAVE("horizon_cleave", 0xFFF1C9, 240, 60, 0, true),
     STARFALL("starfall", 0xFF8A3D, 440, 152, 80, true),
     ZENITH("zenith", 0xFFC233, 600, 212, 96, true);
 

@@ -53,6 +53,7 @@ public final class PowerClient {
         bus.addListener(PowerClient::tick);
         bus.addListener((RenderLevelStageEvent e) -> {
             if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+                com.axther.heros.core.client.fx.HeroCamera.capture(e);
                 SpellFx.frame(e.getPartialTick().getGameTimeDeltaPartialTick(false));
             }
         });

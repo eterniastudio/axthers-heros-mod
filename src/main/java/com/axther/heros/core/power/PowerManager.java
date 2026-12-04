@@ -325,8 +325,9 @@ public final class PowerManager {
             hurt(th.caster(), t, impact, false);
             // a body thrown hard enough punches a hole where it lands
             if (PowerConfig.destructive() && t.level() instanceof ServerLevel sl) {
-                PowerTerrain.crater(sl, t.position(), (float) (1.3 + th.speed() * 0.7), 8, 0.8f, th.caster(), sl.random, null);
+                PowerTerrain.crater(sl, t.position(), (float) (2 + th.speed() * 0.9), 12, 1.0f, th.caster(), sl.random, null);
             }
+            if (t.level() instanceof ServerLevel sl) PowerTerrain.shockwave(sl, t.position(), Blast.THROWN, th.caster(), sl.random, PowerConfig.destructive());
             for (Entity e : struck) {
                 hurt(th.caster(), e, impact, false);
                 push(e, t.getDeltaMovement().scale(0.8).add(0, 0.4, 0));

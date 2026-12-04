@@ -1,5 +1,32 @@
 {
   "stages": [
-    { "type": "veil:blit", "shader": "axthers_heros:power_post", "in": "minecraft:main", "out": "veil:post" }
-  ]
+    { "type": "veil:blit", "shader": "axthers_heros:power_post", "in": "minecraft:main", "out": "pw_hdr" },
+    { "type": "veil:blit", "shader": "axthers_heros:power_bright", "in": "pw_hdr", "out": "pw_half", "clear": false },
+    { "type": "veil:blit", "shader": "veil:core/blur", "in": "pw_half", "out": "pw_quarter", "clear": false },
+    { "type": "veil:blit", "shader": "veil:core/blur", "in": "pw_quarter", "out": "pw_eighth", "clear": false },
+    { "type": "veil:blit", "shader": "veil:core/blur", "in": "pw_eighth", "out": "pw_sixteenth", "clear": false },
+    { "type": "veil:blit", "shader": "veil:core/blur", "in": "pw_sixteenth", "out": "pw_32", "clear": false },
+    { "type": "veil:blit", "shader": "veil:core/unblur", "in": "pw_32", "out": "pw_sixteenth_up", "clear": false },
+    { "type": "veil:blit", "shader": "veil:core/unblur", "in": "pw_sixteenth_up", "out": "pw_eighth_up", "clear": false },
+    { "type": "veil:blit", "shader": "veil:core/unblur", "in": "pw_eighth_up", "out": "pw_quarter_up", "clear": false },
+    { "type": "veil:blit", "shader": "veil:core/unblur", "in": "pw_quarter_up", "out": "pw_bloom", "clear": false },
+    { "type": "veil:blit", "shader": "axthers_heros:power_final", "in": "pw_hdr", "out": "veil:post" }
+  ],
+  "framebuffers": {
+    "pw_hdr":          { "width": "q.screen_width",        "height": "q.screen_height",        "depth": false, "format": "R11F_G11F_B10F" },
+    "pw_half":         { "width": "q.screen_width / 2.0",  "height": "q.screen_height / 2.0",  "depth": false, "filter": { "blur": true }, "format": "R11F_G11F_B10F" },
+    "pw_quarter":      { "width": "q.screen_width / 4.0",  "height": "q.screen_height / 4.0",  "depth": false, "filter": { "blur": true }, "format": "R11F_G11F_B10F" },
+    "pw_eighth":       { "width": "q.screen_width / 8.0",  "height": "q.screen_height / 8.0",  "depth": false, "filter": { "blur": true }, "format": "R11F_G11F_B10F" },
+    "pw_sixteenth":    { "width": "q.screen_width / 16.0", "height": "q.screen_height / 16.0", "depth": false, "filter": { "blur": true }, "format": "R11F_G11F_B10F" },
+    "pw_32":           { "width": "q.screen_width / 32.0", "height": "q.screen_height / 32.0", "depth": false, "filter": { "blur": true }, "format": "R11F_G11F_B10F" },
+    "pw_sixteenth_up": { "width": "q.screen_width / 16.0", "height": "q.screen_height / 16.0", "depth": false, "filter": { "blur": true }, "format": "R11F_G11F_B10F" },
+    "pw_eighth_up":    { "width": "q.screen_width / 8.0",  "height": "q.screen_height / 8.0",  "depth": false, "filter": { "blur": true }, "format": "R11F_G11F_B10F" },
+    "pw_quarter_up":   { "width": "q.screen_width / 4.0",  "height": "q.screen_height / 4.0",  "depth": false, "filter": { "blur": true }, "format": "R11F_G11F_B10F" },
+    "pw_bloom":        { "width": "q.screen_width / 2.0",  "height": "q.screen_height / 2.0",  "depth": false, "filter": { "blur": true }, "format": "R11F_G11F_B10F" }
+  },
+  "textures": {
+    "BloomSampler": { "type": "framebuffer", "name": "pw_bloom" },
+    "RaySampler":   { "type": "framebuffer", "name": "pw_quarter" },
+    "SceneDepth":   { "type": "framebuffer", "name": "minecraft:main:depth" }
+  }
 }
