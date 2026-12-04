@@ -31,12 +31,23 @@ final class BodyAttitude {
     /** How far the aimed pose bends toward the actual path (the body never flies sideways through the air). */
     private static final float PATH_PULL = 0.68f;
     private static final int RECOVERY_TICKS = 8;
+    /**
+     * Ticks a steep pull must keep going one way before it reads as a loop. A mouse wiggled near the vertical turns
+     * back and forth faster than this, so it never flickers the loop clips on and off.
+     */
+    private static final int PULL_TICKS = 8;
+    /** Ticks a loop must have lasted for its recovery clip to play after it. */
+    private static final int LOOP_MIN_TICKS = 6;
+    /** Degrees between the body and its path below which a released hand-over is finished. */
+    private static final float SETTLED = 1.5f;
 
     private static final class State {
         final Quaternionf previous = new Quaternionf(), current = new Quaternionf();
         float weight, previousWeight, previousPitch;
-        int recovery;
+        int recovery, pull, pullSign, loopTicks;
         boolean looping;
+        /** Not flying freely any more (a beat or the ground took over): the body eases back onto its path. */
+        boolean releasing;
     }
 
     private static final Map<Player, State> STATES = new WeakHashMap<>();
@@ -45,12 +56,15 @@ final class BodyAttitude {
         STATES.keySet().removeIf(p -> p.level() != level || p.isRemoved());
         for (Player p : level.players()) {
             FlightView.Pose pose = FlightPoses.INSTANCE.pose(p.getId(), 1f);
-            if (!tracked(p, pose.mode())) {
-                STATES.remove(p);
-                continue;
-            }
             float heading = FlightPoses.INSTANCE.heading(p.getId(), 1f, p.yBodyRot);
             Quaternionf path = FlightView.orientation(heading, pose.pitch(), pose.bank()).rotateY(-heading * Mth.DEG_TO_RAD);
+            if (!tracked(p, pose.mode())) {
+                // a beat (a landing, a dive into water) or the ground takes over: ease back onto the path instead of
+                // snapping to it, then let go
+                State s = STATES.get(p);
+                if (s == null || pose.mode() == FlightView.Mode.NONE || release(s, path)) STATES.remove(p);
+                continue;
+            }
             FlightAim aim = Aerobatics.aim(p);
             State s = STATES.computeIfAbsent(p, k -> {
                 State fresh = new State();
@@ -59,8 +73,24 @@ final class BodyAttitude {
                 fresh.previousPitch = aim.pitch();
                 return fresh;
             });
+            s.releasing = false;
             step(p, s, path, aim);
         }
+    }
+
+    /** One step of the hand-back to the path; true once the body has arrived. */
+    private static boolean release(State s, Quaternionf path) {
+        s.releasing = true;
+        s.looping = false;
+        s.recovery = 0;
+        s.pull = 0;
+        s.loopTicks = 0;
+        s.previousWeight = s.weight;
+        s.weight *= 1f - WEIGHT_RATE;
+        s.previous.set(s.current);
+        s.current.slerp(path, SLERP_RATE);
+        float gap = 2f * (float) Math.acos(Math.min(1f, Math.abs(s.current.dot(path)))) * Mth.RAD_TO_DEG;
+        return gap < SETTLED;
     }
 
     private static boolean tracked(Player p, FlightView.Mode mode) {
@@ -81,11 +111,22 @@ final class BodyAttitude {
             float age = Aerobatics.trickAge(p, 1f);
             trickWeight = Math.min(Mth.clamp(age / 7f, 0f, 1f), Mth.clamp((AirAction.SPIN_TICKS - age) / 9f, 0f, 1f));
         }
-        float pitchRate = Math.abs(Mth.wrapDegrees(aim.pitch() - s.previousPitch));
+        float pitchStep = Mth.wrapDegrees(aim.pitch() - s.previousPitch);
         s.previousPitch = aim.pitch();
-        s.looping = guided && (Aerobatics.inverted(p) || (steep >= 0.45f && pitchRate > 1.2f));
-        if (s.looping) s.recovery = RECOVERY_TICKS;
-        else if (s.recovery > 0) s.recovery--;
+        // a pull counts while it keeps turning the same way; a reversal starts the count again
+        int sign = pitchStep > 0 ? 1 : -1;
+        boolean pulling = guided && steep >= 0.45f && Math.abs(pitchStep) > 1.2f;
+        s.pull = pulling ? (sign == s.pullSign ? s.pull + 1 : 1) : 0;
+        if (pulling) s.pullSign = sign;
+        boolean wasLooping = s.looping;
+        s.looping = guided && (Aerobatics.inverted(p) || s.pull >= PULL_TICKS || (wasLooping && s.pull > 0));
+        if (s.looping) {
+            s.loopTicks++;
+            if (s.loopTicks >= LOOP_MIN_TICKS) s.recovery = RECOVERY_TICKS;
+        } else {
+            s.loopTicks = 0;
+            if (s.recovery > 0) s.recovery--;
+        }
 
         s.previousWeight = s.weight;
         s.weight += (Math.max(steep, trickWeight) - s.weight) * WEIGHT_RATE;
@@ -124,7 +165,7 @@ final class BodyAttitude {
 
     static @Nullable String loopClip(Player p) {
         State s = STATES.get(p);
-        if (s == null || (p.isLocalPlayer() && FlightController.BODY.speed() < 0.16)) return null;
+        if (s == null || s.releasing || (p.isLocalPlayer() && FlightController.BODY.speed() < 0.16)) return null;
         if (s.looping) return Aerobatics.inverted(p) ? "loop_inverted" : "loop_entry";
         return s.recovery > 0 ? "loop_recover" : null;
     }

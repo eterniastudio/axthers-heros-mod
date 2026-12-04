@@ -28,14 +28,14 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 public final class FlightCamera {
     private FlightCamera() {}
 
-    /** Camera roll per degree of body bank at full comfort (at the default 0.6, a 55 degree carve rolls ~16). */
-    static final float ROLL_SHARE = 0.5f;
+    /** Camera roll per degree of body bank at full comfort (at the default 0.6, a 55 degree carve rolls ~10). */
+    static final float ROLL_SHARE = 0.3f;
     /** Per-tick velocity units of the old tick springs, to units per second. */
     private static final float PER_TICK = 20f;
     /** Turn load: blocks/tick² of sideways acceleration at which the load reads ~63%. */
     private static final double LOAD_SCALE = 0.09;
     /** Chase: share of a mouse turn the lens lags, its cap, and how fast the lag bleeds off (seconds). */
-    private static final float CHASE_YAW_SHARE = 0.30f, CHASE_PITCH_SHARE = 0.24f, CHASE_YAW_CAP = 12f, CHASE_PITCH_CAP = 8f;
+    private static final float CHASE_YAW_SHARE = 0.15f, CHASE_PITCH_SHARE = 0.12f, CHASE_YAW_CAP = 6f, CHASE_PITCH_CAP = 4f;
     private static final float CHASE_SETTLE = 0.13f;
     /** Chase: degrees of look-ahead per degree a tick of turning, and its cap. */
     private static final float LEAD_PER_TURN = 0.8f, LEAD_CAP = 6f;
@@ -49,7 +49,7 @@ public final class FlightCamera {
     // angles (per frame)
     private static final Spring.Clock ANGLE_CLOCK = new Spring.Clock();
     private static final Spring ROLL = new Spring(), BANK = new Spring(), LOAD = new Spring(), LEAD = new Spring();
-    private static final Spring KICK = new Spring(), DIP = new Spring();
+    private static final Spring KICK = new Spring(), DIP = new Spring(), RIGHTING = new Spring();
     private static float chaseYaw, chasePitch, buffetTime, appliedRoll;
 
     // field of view (per frame when ComputeFov is wired, else per tick)
@@ -82,6 +82,15 @@ public final class FlightCamera {
     }
 
     // ------------------------------------------------------------------ impulses
+
+    /**
+     * The pilot was rolled upright from inverted flight: the view starts half a turn rolled (the same picture as
+     * before) and rolls the rest of the way upright.
+     */
+    static void halfRoll() {
+        RIGHTING.value = RIGHTING.value > 0 ? RIGHTING.value - 180f : RIGHTING.value + 180f;
+        RIGHTING.velocity = 0f;
+    }
 
     /** A hard landing drives the view down by a few degrees, then it recovers. */
     public static void landingDip(float strength) {
@@ -186,7 +195,8 @@ public final class FlightCamera {
         float shakeRoll = buffet * 0.12f * Mth.sin(t * 0.83f + 1f);
         float shakeYaw = chase ? buffet * 0.14f * Mth.sin(t) : 0f;
 
-        float roll = ROLL.value + KICK.value + trickRoll + shakeRoll;
+        RIGHTING.follow(0f, 0.09f, dt);
+        float roll = ROLL.value + KICK.value + trickRoll + shakeRoll + RIGHTING.value;
         appliedRoll = roll;
         if (aim == null && Math.abs(roll) + Math.abs(DIP.value) + Math.abs(LEAD.value) + Math.abs(shakePitch) < 0.01f) return;
 
@@ -311,7 +321,7 @@ public final class FlightCamera {
     }
 
     public static void reset() {
-        for (Spring s : new Spring[]{ROLL, BANK, LOAD, LEAD, KICK, DIP, LENS, DIVE, PUNCH, PULL}) s.reset();
+        for (Spring s : new Spring[]{ROLL, BANK, LOAD, LEAD, KICK, DIP, RIGHTING, LENS, DIVE, PUNCH, PULL}) s.reset();
         load = loadO = 0f;
         lastVelocity = Vec3.ZERO;
         chaseYaw = chasePitch = appliedRoll = 0f;

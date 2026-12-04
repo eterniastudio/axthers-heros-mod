@@ -204,9 +204,30 @@ public final class Aerobatics {
         return sign * amount * bell * bell;
     }
 
+    /** Body speed (blocks/tick) a pull needs, with W held, to carry the aim over a pole into a loop. */
+    private static final double LOOP_SPEED = 0.3;
+    /** Ticks upside down without a loop's speed before the view rolls back upright. */
+    private static final int RIGHTING_TICKS = 4;
+    private static int slowInverted;
+
+    /**
+     * Whether a pull may carry the aim over the vertical: only in a real loop (driving forward at speed, or a flip).
+     * Otherwise looking up or down stops at the vertical, as on foot, so a hover never turns the world upside down.
+     */
+    private static boolean loopable(LocalPlayer p) {
+        AirAction kind = trick(p);
+        if (kind != null && kind.flip()) return true;
+        return FlightController.lastInput().forward() > 0 && FlightController.BODY.speed() >= LOOP_SPEED;
+    }
+
     private static void turn(LocalPlayer p, float yaw, float pitch, boolean mouse) {
         float wasX = p.getXRot(), wasY = p.getYRot();
-        FlightAim next = aim(p).turn(yaw, pitch);
+        FlightAim from = aim(p);
+        FlightAim next = from.turn(yaw, pitch);
+        // a mouse pull that would tip over the vertical stops there unless the pilot is flying a loop
+        if (mouse && !from.inverted() && next.inverted() && !loopable(p)) {
+            next = new FlightAim(next.yaw(), Math.copySign(90f, from.pitch()));
+        }
         float x = next.vanillaPitch();
         float y = wasY + Mth.wrapDegrees(next.vanillaYaw() - wasY);
         p.setXRot(x);
@@ -256,6 +277,7 @@ public final class Aerobatics {
             clearLocal();
             owner = p;
         }
+        rightIfSlow(p);
         previousAim = aim(p);
         previousApplied = applied;
         AirAction kind = trick(p);
@@ -265,6 +287,26 @@ public final class Aerobatics {
             applied = angle;
         }
         if (boostFlash > 0) boostFlash--;
+    }
+
+    /**
+     * Upside down after a loop with the speed gone (W let go, or slowed): the pilot rolls back upright. The look
+     * direction is kept (vanilla's folded angles already hold it); only the half roll changes, and the camera turns it
+     * smoothly instead of snapping.
+     */
+    private static void rightIfSlow(LocalPlayer p) {
+        AirAction kind = trick(p);
+        if (!inverted || (kind != null && kind.flip()) || loopable(p)) {
+            slowInverted = 0;
+            return;
+        }
+        if (++slowInverted < RIGHTING_TICKS) return;
+        slowInverted = 0;
+        inverted = false;
+        // the folded angles are unchanged; drop the old interpolation sample so nothing sweeps through the pole
+        p.xRotO = p.getXRot();
+        p.yRotO = p.getYRot();
+        FlightCamera.halfRoll();
     }
 
     // ------------------------------------------------------------------ motion

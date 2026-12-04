@@ -181,6 +181,86 @@ public final class FlightCourse {
                         : "no key conflict is reported without Iris");
             }
         }));
+        // freestyle: flown the way a player flies, mouse turning every frame, while every tick's pose choice and every
+        // frame's body attitude are traced (freestyle-trace.tsv, freestyle-frames.tsv)
+        legs.add(new Leg("freestyle-water", 160, t -> {
+            if (t == 0) { release(); teleport(24, SEA + 1.6, -230, 0, 8); third(); }
+            if (t == 6) hold(true, false);
+            mouse(t >= 10 ? 110f * Mth.sin(t * Mth.TWO_PI / 36f) : 0f, t >= 10 ? 14f * Mth.sin(t * Mth.TWO_PI / 23f) : 0f);
+            if (t == 20) sequence("freestyle-water", 20, 80, 2);
+            if (t == 159) { mouse(0, 0); freestyleChecks(-1); }
+        }));
+        legs.add(new Leg("freestyle-hover", 100, t -> {
+            if (t == 0) { release(); mouse(0, 0); teleport(24, SEA + 6, -150, 0, 0); third(); }
+            if (t == 99) freestyleChecks(3);
+            if (t >= 20) mouse(70f * Mth.sin(t * Mth.TWO_PI / 30f), 25f * Mth.sin(t * Mth.TWO_PI / 19f));
+        }));
+        legs.add(new Leg("freestyle-climb", 110, t -> {
+            if (t == 0) { release(); mouse(0, 0); teleport(24, SEA + 6, -150, 0, -55); third(); }
+            if (t == 6) hold(true, false);
+            if (t >= 20) mouse(50f * Mth.sin(t * Mth.TWO_PI / 27f), 40f * Mth.sin(t * Mth.TWO_PI / 17f));
+            if (t == 109) { release(); mouse(0, 0); freestyleChecks(-1); }
+        }));
+        // looking up past the vertical with the mouse, hovering and then climbing: the view must not flip over
+        legs.add(new Leg("freestyle-pole-hover", 110, t -> {
+            if (t == 0) { release(); mouse(0, 0); teleport(24, SEA + 6, -150, 0, -20); third(); }
+            if (t >= 10 && t < 40) mouse(0, -90f);
+            if (t >= 40) mouse(40f * Mth.sin(t * Mth.TWO_PI / 21f), 70f * Mth.sin(t * Mth.TWO_PI / 15f));
+            if (t == 30) sequence("freestyle-pole-hover", 30, 70, 2);
+            if (t == 109) {
+                mouse(0, 0);
+                freestyleChecks(-1);
+                expect(legInverted == 0, "hovering and looking up past the vertical stops there; upside down for " + legInverted + " ticks");
+            }
+        }));
+        legs.add(new Leg("freestyle-pole-climb", 110, t -> {
+            if (t == 0) { release(); mouse(0, 0); teleport(24, SEA + 20, -150, 0, -20); third(); }
+            if (t == 6) hold(true, false);
+            if (t >= 10 && t < 40) mouse(0, -90f);
+            if (t >= 40) mouse(40f * Mth.sin(t * Mth.TWO_PI / 21f), 70f * Mth.sin(t * Mth.TWO_PI / 15f));
+            if (t == 109) {
+                release();
+                mouse(0, 0);
+                freestyleChecks(-1);
+                expect(legLoopChanges <= 4, "a mouse wiggled near the vertical never flickers the loop poses: " + legLoopChanges + " changes");
+            }
+        }));
+        // a real loop (W held at speed, pulling up) still goes over the top; letting go of W upside down rolls upright
+        legs.add(new Leg("freestyle-loop", 120, t -> {
+            if (t == 0) { release(); mouse(0, 0); teleport(24, SEA + 30, -200, 0, 0); third(); }
+            if (t == 6) hold(true, false);
+            if (t >= 20 && t < 38) mouse(0, -200f);
+            if (t == 38) { mouse(0, 0); flag = com.axther.heros.core.client.flight.Aerobatics.inverted(player()); }
+            if (t == 30) sequence("freestyle-loop", 30, 60, 2);
+            if (t == 40) { mc().options.keyUp.setDown(false); landedAt = -1; }
+            if (t > 40 && landedAt < 0 && !com.axther.heros.core.client.flight.Aerobatics.inverted(player())) landedAt = t;
+            if (t == 119) {
+                release();
+                freestyleChecks(-1);
+                expect(flag, "pulling up with W held at speed carries the loop over the top");
+                expect(landedAt > 0 && landedAt - 40 <= 8, "upside down with W let go, the pilot rolls upright within "
+                        + (landedAt < 0 ? "never" : String.valueOf(landedAt - 40)) + " ticks");
+            }
+        }));
+        legs.add(new Leg("freestyle-strafe", 100, t -> {
+            if (t == 0) { release(); mouse(0, 0); teleport(24, SEA + 6, -150, 0, 5); third(); }
+            if (t == 98) freestyleChecks(-1);
+            if (t == 6) mc().options.keyLeft.setDown(true);
+            if (t == 40) { mc().options.keyLeft.setDown(false); mc().options.keyRight.setDown(true); }
+            if (t == 70) { mc().options.keyRight.setDown(false); hold(true, false); }
+            if (t >= 10) mouse(60f * Mth.sin(t * Mth.TWO_PI / 25f), 0f);
+            if (t == 99) { release(); mouse(0, 0); }
+        }));
+        legs.add(new Leg("freestyle-boost", 100, t -> {
+            if (t == 0) { release(); mouse(0, 0); teleport(24, SEA + 40, -230, 0, 0); third(); }
+            if (t == 98) freestyleChecks(-1);
+            if (t == 6) hold(true, true);
+            if (t == 20) click(FlightClient.BOOM);
+            if (t >= 24 && t < 60) mouse(90f * Mth.sin(t * Mth.TWO_PI / 40f), 20f * Mth.sin(t * Mth.TWO_PI / 29f));
+            if (t == 60) { mouse(0, 0); hold(false, false); mc().options.keyDown.setDown(true); }
+            if (t == 75) release();
+            if (t == 99) { release(); mouse(0, 0); }
+        }));
         legs.add(skimLeg("skim-cruise", false, 30f, 90, "02-skim-cruise"));
         legs.add(skimLeg("skim-surge", true, 20f, 110, "03-skim-surge"));
         legs.add(new Leg("skim-boost", 100, t -> {
@@ -699,6 +779,7 @@ public final class FlightCourse {
         double palm = com.axther.heros.core.client.flight.avatar.HandReach.palmHeight();
         if (!Double.isNaN(palm)) reach.add(palm);
         legs.get(leg).step().accept(age);
+        if (freestyle()) traceTick();
         if (sequence != null && age >= seqFrom && age <= seqTo && (age - seqFrom) % seqEvery == 0) {
             shot("seq/" + sequence + "-" + String.format("%03d", (age - seqFrom) / seqEvery));
         }
@@ -706,8 +787,99 @@ public final class FlightCourse {
         age++;
     }
 
+    // ------------------------------------------------------------------ freestyle tracing
+
+    /** What the rig's controllers played on the last drawn frame (set by an observer). */
+    public static volatile String lastPlaying = "";
+    /** Mouse turn rates (degrees per second) applied every frame, like a real mouse. */
+    private float mouseYaw, mousePitch;
+    private long mouseAt;
+    private final List<String> trace = new ArrayList<>(), frameTrace = new ArrayList<>();
+    private int legInverted, legLoopChanges, legMainChanges;
+    private double legMaxStep;
+    private String legLastLoop = "", legLastMain = "", legCounted = "";
+    private org.joml.Vector3f prevUp, prevFwd;
+
+    /** Checks every freestyle leg makes: no snap of the body between frames, and (when given) few clip changes. */
+    private void freestyleChecks(int maxMainChanges) {
+        expect(legMaxStep < 25, "the body never snaps between frames: largest turn in one frame " + fmt(legMaxStep) + " deg");
+        if (maxMainChanges >= 0) {
+            expect(legMainChanges <= maxMainChanges, "the sustained pose holds while only the mouse moves: " + legMainChanges + " changes");
+        }
+    }
+
+    private void mouse(float yawPerSecond, float pitchPerSecond) {
+        mouseYaw = yawPerSecond;
+        mousePitch = pitchPerSecond;
+    }
+
+    private boolean freestyle() {
+        return leg >= 0 && leg < legs.size() && legName().startsWith("freestyle");
+    }
+
+    private void traceTick() {
+        var p = player();
+        if (!legCounted.equals(legName())) {
+            legCounted = legName();
+            legInverted = legLoopChanges = legMainChanges = 0;
+            legMaxStep = 0;
+            legLastLoop = legLastMain = "";
+            prevUp = prevFwd = null;
+        }
+        String loopClip = String.valueOf(com.axther.heros.core.client.flight.Aerobatics.loopClip(p));
+        String main = lastPlaying.split("\\|", -1)[0];
+        if (age >= 12) {
+            if (com.axther.heros.core.client.flight.Aerobatics.inverted(p)) legInverted++;
+            if (!loopClip.equals(legLastLoop) && !legLastLoop.isEmpty()) legLoopChanges++;
+            if (!main.equals(legLastMain) && !legLastMain.isEmpty()) legMainChanges++;
+        }
+        legLastLoop = loopClip;
+        legLastMain = main;
+        var pose = com.axther.heros.core.client.flight.FlightPoses.INSTANCE.pose(p.getId(), 1f);
+        trace.add(String.join("\t", legName(), String.valueOf(age), pose.mode().name(),
+                com.axther.heros.core.client.flight.FlightPoses.INSTANCE.travelClip(p.getId()),
+                String.valueOf(com.axther.heros.core.client.flight.Aerobatics.loopClip(p)), lastPlaying,
+                fmt(pose.pitch()), fmt(pose.path()), fmt(pose.bank()), fmt(pose.speed01()), fmt(pose.climb()),
+                fmt(FlightController.BODY.speed()), String.valueOf(FlightController.skimmingWater()),
+                fmt(com.axther.heros.core.client.flight.Aerobatics.bodyAim(p, 1f)),
+                fmt(com.axther.heros.core.client.flight.FlightCamera.cameraRoll()), fmt(p.getYRot()), fmt(p.getXRot()),
+                fmt(p.getY() - SEA), String.valueOf(com.axther.heros.core.client.flight.Aerobatics.inverted(p))));
+    }
+
+    private void traceFrame(long now) {
+        var p = player();
+        if (p == null) return;
+        float pt = mc().getTimer().getGameTimeDeltaPartialTick(true);
+        var pose = com.axther.heros.core.client.flight.FlightPoses.INSTANCE.pose(p.getId(), pt);
+        float yaw = com.axther.heros.core.client.flight.FlightPoses.INSTANCE.heading(p.getId(), pt, p.yBodyRot);
+        var stack = new com.mojang.blaze3d.vertex.PoseStack();
+        com.axther.heros.core.client.flight.Aerobatics.orient(stack, p, yaw, pose, pt);
+        stack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180f - yaw));
+        var m = stack.last().pose();
+        var up = m.transformDirection(new org.joml.Vector3f(0, 1, 0));
+        var fwd = m.transformDirection(new org.joml.Vector3f(0, 0, -1));
+        if (age >= 12 && prevUp != null && legCounted.equals(legName())) {
+            double step = Math.max(Math.toDegrees(up.angle(prevUp)), Math.toDegrees(fwd.angle(prevFwd)));
+            legMaxStep = Math.max(legMaxStep, step);
+        }
+        prevUp = new org.joml.Vector3f(up);
+        prevFwd = new org.joml.Vector3f(fwd);
+        frameTrace.add(String.join("\t", legName(), String.valueOf(age), String.valueOf(now / 1000),
+                f6(up.x), f6(up.y), f6(up.z), f6(fwd.x), f6(fwd.y), f6(fwd.z), lastPlaying,
+                fmt(com.axther.heros.core.client.flight.FlightCamera.cameraRoll()), fmt(pt),
+                String.valueOf(com.axther.heros.core.client.flight.Aerobatics.inverted(p))));
+    }
+
     private void frame(RenderFrameEvent.Post e) {
         long now = System.nanoTime();
+        if (freestyle() && player() != null && mc().screen == null) {
+            if (mouseAt != 0 && (mouseYaw != 0 || mousePitch != 0)) {
+                float dt = Math.min(0.05f, (now - mouseAt) / 1e9f);
+                turn(mouseYaw * dt, mousePitch * dt);
+            }
+            traceFrame(now);
+        }
+        mouseAt = now;
         if (skipFrame) {
             skipFrame = false;
         } else if (lastFrame != 0 && leg >= 0 && leg < legs.size()) {
@@ -853,6 +1025,10 @@ public final class FlightCourse {
             sounds.add("# Sounds the game asked to play (leg, tick, id, requested volume, pitch). The run is muted.");
             sounds.addAll(SOUNDS);
             Files.write(mc().gameDirectory.toPath().resolve("course-sounds.txt"), sounds);
+            if (!trace.isEmpty()) {
+                Files.write(mc().gameDirectory.toPath().resolve("freestyle-trace.tsv"), trace);
+                Files.write(mc().gameDirectory.toPath().resolve("freestyle-frames.tsv"), frameTrace);
+            }
         } catch (IOException ignored) {
         }
         leg = Integer.MAX_VALUE / 2;
@@ -865,6 +1041,10 @@ public final class FlightCourse {
 
     private String legName() {
         return leg >= 0 && leg < legs.size() ? legs.get(leg).name() : "setup";
+    }
+
+    private static String f6(double v) {
+        return String.format("%.6f", v);
     }
 
     private static String fmt(double v) {

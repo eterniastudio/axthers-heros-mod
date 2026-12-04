@@ -17,8 +17,10 @@ final class AfterimageMotion {
     /** Acceleration (blocks/tick per tick) that reads as driving forward, and how long the drive pose lingers. */
     private static final double DRIVE_ACCEL = 0.028;
     private static final int DRIVE_TICKS = 9, DIVE_MEMORY = 14, PULLOUT_TICKS = 13;
-    /** Bank (degrees) that starts a carve, and the lower bank that ends it. */
-    private static final float CARVE_ENTER = 22f, CARVE_EXIT = 13f;
+    /** Bank (degrees) that starts a carve once held, and the lower bank that ends it. */
+    private static final float CARVE_ENTER = 28f, CARVE_EXIT = 18f;
+    /** Ticks the bank must hold past a carve threshold on one side before the carve clip is taken. */
+    private static final int CARVE_SUSTAIN = 6, HARD_SUSTAIN = 4;
     /** Path angle (degrees below level) of a dive, and above level of a climb. */
     private static final float DIVE_PATH = 25f, CLIMB_PATH = -23f, SKIM_PATH = 18f;
 
@@ -45,6 +47,7 @@ final class AfterimageMotion {
     private double previousSpeed;
     private int driveTicks, pulloutTicks, diveTicks, candidateTicks, skimEntryTicks, skimPullupTicks;
     private boolean wasSkimming;
+    private int bankHold, hardHold, bankSign;
     private String candidate = HOVER;
     String clip = HOVER;
 
@@ -54,6 +57,7 @@ final class AfterimageMotion {
         trackDive(track);
         boolean drifting = pilot.isLocalPlayer() ? FlightController.lastInput().forward() == 0 : speed < previousSpeed - 0.001;
         trackSkim(pilot, track);
+        trackBank(track);
         String next = select(pilot, track, speed, reverse, drifting);
         previousSpeed = speed;
         if (pulloutTicks > 0) pulloutTicks--;
@@ -72,6 +76,15 @@ final class AfterimageMotion {
         if (skimEntryTicks > 0) skimEntryTicks--;
         if (skimPullupTicks > 0) skimPullupTicks--;
         wasSkimming = skimming;
+    }
+
+    /** How long the bank has held past each carve threshold on the same side. */
+    private void trackBank(FlightPoses.Track track) {
+        float bank = Math.abs(track.bank);
+        int sign = track.bank > 0 ? 1 : -1;
+        bankHold = bank < CARVE_ENTER ? 0 : sign == bankSign ? bankHold + 1 : 1;
+        hardHold = bank < HARD_CARVE_ENTER ? 0 : sign == bankSign ? hardHold + 1 : 1;
+        bankSign = sign;
     }
 
     /** A dive remembered for a moment: climbing out of it plays the pull-out. */
@@ -137,13 +150,23 @@ final class AfterimageMotion {
         return lateral > 0 ? "afterimage_strafe_right" : "afterimage_strafe_left";
     }
 
-    /** The carve for the bank, held through a lower bank once it has started (hard carves only in the air). */
+    /**
+     * The carve for a held turn (hard carves only in the air). A carve clip is a committed silhouette, so it waits for
+     * the bank to hold past its threshold on one side for a moment; a mouse swept back and forth only leans the travel
+     * pose (the renderer's bank layer follows the bank continuously). A carve ends as soon as the bank eases off or
+     * swings to the other side, so the pose never shows the old side while the body banks the new way.
+     */
     private String carve(FlightPoses.Track track, boolean skimming) {
         float bank = Math.abs(track.bank);
         String side = track.bank > 0 ? "right" : "left";
-        if (skimming) return bank > (clip.contains("carve") ? CARVE_EXIT : CARVE_ENTER) ? "afterimage_skim_carve_" + side : null;
-        if (bank > (clip.contains("carve_hard") ? HARD_CARVE_EXIT : HARD_CARVE_ENTER)) return "afterimage_carve_hard_" + side;
-        if (bank > (clip.contains("carve") ? CARVE_EXIT : CARVE_ENTER)) return "afterimage_carve_" + side;
-        return null;
+        boolean carving = clip.contains("carve") && clip.endsWith(side);
+        if (skimming) {
+            boolean keep = carving && bank > CARVE_EXIT;
+            return keep || bankHold >= CARVE_SUSTAIN ? "afterimage_skim_carve_" + side : null;
+        }
+        boolean hard = clip.contains("carve_hard_" + side) ? bank > HARD_CARVE_EXIT : hardHold >= HARD_SUSTAIN;
+        if (hard) return "afterimage_carve_hard_" + side;
+        boolean keep = carving && bank > CARVE_EXIT;
+        return keep || bankHold >= CARVE_SUSTAIN ? "afterimage_carve_" + side : null;
     }
 }

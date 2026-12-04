@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class AnimationObserver {
     @Inject(method = "playing", at = @At("RETURN"))
     private static void played(long instance, CallbackInfoReturnable<String> result) {
+        check.FlightCourse.lastPlaying = result.getReturnValue();
         for (String clip : result.getReturnValue().split("\\|")) {
             if (!clip.isEmpty()) check.FlightCourse.played(clip);
         }

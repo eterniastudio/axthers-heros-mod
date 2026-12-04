@@ -15,6 +15,8 @@ Superhero flight for Minecraft **1.21.1**, NeoForge **21.1.219**, and Java **21*
 | **Alt + W** / **Alt + S** | Front flip / backflip: hold **Left Alt** and tap the direction. Keep steering with the mouse through the full rotation. |
 | **Alt + A** / **Alt + D** | Barrel roll in that direction. |
 
+**Loops:** pull the mouse up past straight up while flying forward at speed (W held) and you go over the top into inverted flight. Hovering or flying slowly, looking up or down stops at the vertical, as on foot. Let go of W while upside down and the view rolls back upright.
+
 Every key is rebindable in Controls. Boost moved from B to R, and tricks from R + direction to Alt + direction in 0.8.0. A game that already saved its controls keeps the old keys until you rebind them or press Reset in Controls. Powered flight uses a **15/16-block hitbox** and fits through a one-block opening.
 
 ## Water
@@ -31,7 +33,7 @@ Skimming has its own **Afterimage** poses. A relaxed low pass, a committed fast 
 
 A flying hero is drawn on a jointed GeckoLib rig in place of the player model. It is GeckoLib's replacement renderer for the player itself, not a stand-in entity, so the hurt flash, invisibility, the glowing outline and the name tag follow the real player, and no second body is drawn underneath. The rig wears the player's skin (wide or slim arms, with the outer layers), armor in every slot (dyed leather, trims, glint, modded armor models and heads as helmets), what each hand holds, the cape, and a worn elytra folded on the back. Its hierarchy runs root, body, hips (pelvis), chest, torso, neck, head, a shoulder bone for each side, upper arm and forearm, thigh and shin. The neck takes a share of every head turn. Each shoulder rises as its arm lifts past 50°, reaches forward on the outside of a carve and is pressed back by the wind at speed. Animation state is kept per player.
 
-It plays **94 clips**. Each sustained pose answers a flight state. Rising or sinking slowly on the spot, sliding sideways, a held boost (both fists forward), a tight 1×1 squeeze, a fast low pass over land, near-vertical rocket climbs and missile dives, and hard carves past 48° of bank each have their own pose. Backward flight tilts into its own climb and sink. One-shot beats cover braking through a standstill into reverse, running out a fast touchdown and a straight-up launch with jump held. A player whose main hand is set to left leads with the left side: the travel, skim, dive, climb, boost and low-pass poses have mirrored twins. `docs/ANIMATIONS.md` lists every clip, its trigger and whether the automated course saw it play.
+It plays **94 clips**. Each sustained pose answers a flight state. Rising or sinking slowly on the spot, sliding sideways, a held boost (both fists forward), a tight 1×1 squeeze, a fast low pass over land, near-vertical rocket climbs and missile dives, and hard carves past 48° of bank each have their own pose. Carve poses play only for a turn held for a moment; sweeping the mouse back and forth leans the travel pose instead, so the body never thrashes between silhouettes. Backward flight tilts into its own climb and sink. One-shot beats cover braking through a standstill into reverse, running out a fast touchdown and a straight-up launch with jump held. A player whose main hand is set to left leads with the left side: the travel, skim, dive, climb, boost and low-pass poses have mirrored twins. `docs/ANIMATIONS.md` lists every clip, its trigger and whether the automated course saw it play.
 
 ## Landings
 
