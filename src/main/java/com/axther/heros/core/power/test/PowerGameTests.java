@@ -1,7 +1,10 @@
 package com.axther.heros.core.power.test;
 
 import com.axther.heros.common.HeroGameTests;
+import com.axther.heros.core.power.Blast;
+import com.axther.heros.core.power.Overcharge;
 import com.axther.heros.core.power.Power;
+import com.axther.heros.core.power.PowerConfig;
 import com.axther.heros.core.power.PowerManager;
 import com.axther.heros.core.power.PowerTerrain;
 import com.axther.heros.core.power.PowerTestAccess;
@@ -45,6 +48,7 @@ public final class PowerGameTests {
         HeroGameTests.register("powers/telekinesis_grips_and_throws", 60, PowerGameTests::telekinesis);
         HeroGameTests.register("powers/rewind_restores_destruction", 160, PowerGameTests::rewind, "hero_powers_destructive");
         HeroGameTests.register("powers/rewind_never_duplicates_a_landed_block", 20, PowerGameTests::noDupe, "hero_powers_destructive");
+        HeroGameTests.register("powers/overcharge_grows_the_blast", 120, PowerGameTests::overcharge, "hero_powers_overcharge");
     }
 
     private static ServerPlayer caster(GameTestHelper helper, Vec3 at, float yaw, float pitch) {
@@ -94,6 +98,54 @@ public final class PowerGameTests {
         });
     }
 
+    /**
+     * Limit break: a tap on a blast power casts it plain; holding the key gathers it (the server times the hold), and let
+     * go at full charge it goes off as big as the server allows. Every overcharged size stays under its cap.
+     */
+    private static void overcharge(GameTestHelper h) {
+        PowerTestAccess.destructive(false);
+        ServerPlayer tapper = caster(h, new Vec3(1.5, 3, 1.5), 0, 90);
+        ServerPlayer holder = caster(h, new Vec3(3.5, 3, 3.5), 0, 90);
+        PowerManager.INSTANCE.cast(tapper, Power.EMBER, true);
+        PowerManager.INSTANCE.cast(tapper, Power.EMBER, false);
+        var running = PowerManager.INSTANCE.running();
+        if (running.isEmpty() || running.getLast().power() != Power.EMBER || running.getLast().scale() != 1f) {
+            PowerTestAccess.destructive(null);
+            h.fail("a tap on Ember did not cast a plain Ember");
+        }
+        PowerManager.INSTANCE.cast(holder, Power.DETONATION, true);
+        if (PowerManager.INSTANCE.charge(holder) < 0) {
+            PowerTestAccess.destructive(null);
+            h.fail("holding the cast key on Detonation did not start gathering it");
+        }
+        h.runAfterDelay(Overcharge.FULL + 2, () -> {
+            float level = PowerManager.INSTANCE.charge(holder);
+            PowerManager.INSTANCE.cast(holder, Power.DETONATION, false);
+            var list = PowerManager.INSTANCE.running();
+            ServerSpell big = list.isEmpty() ? null : list.getLast();
+            float most = PowerConfig.overcharge();
+            // neither blast may go off on the tests after this one
+            for (ServerSpell spell : new java.util.ArrayList<>(list)) {
+                if (spell.power() == Power.DETONATION || spell.power() == Power.EMBER) PowerTestAccess.cancel(spell);
+            }
+            PowerTestAccess.destructive(null);
+            if (level < 0.999f) h.fail("after " + (Overcharge.FULL + 2) + " ticks held the charge was only " + level);
+            if (big == null || big.power() != Power.DETONATION) h.fail("letting go did not cast Detonation");
+            if (Math.abs(big.scale() - most) > 0.01f) h.fail("a full charge cast Detonation x" + big.scale() + ", not x" + most);
+            if (PowerManager.INSTANCE.charge(holder) >= 0) h.fail("still gathering after letting go");
+            Blast huge = Blast.ZENITH.scaled(4f);
+            if (huge.crater > Blast.MAX_CRATER + 1e-3f || huge.wave > Blast.MAX_WAVE + 1e-3f || huge.flatten > Blast.MAX_FLATTEN + 1e-3f
+                    || huge.scorch > Blast.MAX_SCORCH + 1e-3f) h.fail("an overcharged Zenith broke its caps");
+            if (Blast.MAX_FLATTEN > ServerSpell.REWIND_RADIUS) h.fail("Rewind cannot reach the edge of the biggest flattened ring");
+            Blast bigger = Blast.DETONATION.scaled(most);
+            if (!(bigger.wave > Blast.DETONATION.wave && bigger.scale > Blast.DETONATION.scale && bigger.damage > Blast.DETONATION.damage)) {
+                h.fail("an overcharged Detonation is no bigger");
+            }
+            if (Blast.BLACK_SUN.scaled(2.5f).style != Blast.Style.MUSHROOM) h.fail("an overcharged Black Sun did not grow into a mushroom cloud");
+            h.succeed();
+        });
+    }
+
     private static void cooldown(GameTestHelper h) {
         ServerPlayer p = caster(h, new Vec3(2.5, 3, 2.5), 0, 0);
         if (PowerManager.INSTANCE.start(p, Power.FROST) == null) h.fail("Frost did not start");
@@ -137,6 +189,8 @@ public final class PowerGameTests {
         h.runAfterDelay(14, () -> before[0] = item.position().distanceTo(spellCenter(spell, p)));
         h.runAfterDelay(45, () -> {
             double now = item.isAlive() ? item.position().distanceTo(spellCenter(spell, p)) : 0;
+            // its implosion would land after this test, on whichever test runs next
+            PowerTestAccess.cancel(spell);
             if (now > before[0] - 1.5) h.fail("the singularity pulled a loose item only " + (before[0] - now) + " blocks closer");
             h.succeed();
         });

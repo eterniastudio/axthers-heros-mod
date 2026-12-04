@@ -7,7 +7,8 @@ import net.minecraft.util.Mth;
 
 /**
  * Every power on the wheel, in wheel order. Cooldowns and timelines are in ticks; {@code range} is how far the cast
- * reaches along the aim. Ultimates can be switched off as a group on a server.
+ * reaches along the aim. Ultimates can be switched off as a group on a server. The blast powers can be overcharged:
+ * held, they cast on release, bigger the longer they were held ({@link Overcharge}).
  */
 public enum Power {
     TELEKINESIS("telekinesis", 0xB57BFF, 8, 0, 48, false),
@@ -42,6 +43,14 @@ public enum Power {
         this.duration = duration;
         this.range = range;
         this.ultimate = ultimate;
+    }
+
+    /** Whether holding the cast key overcharges this power (it then casts on release). */
+    public boolean chargeable() {
+        return switch (this) {
+            case EMBER, CRIMSON_RIFT, BLACK_SUN, DETONATION, SINGULARITY, STARFALL, ZENITH -> true;
+            default -> false;
+        };
     }
 
     public String langKey() {

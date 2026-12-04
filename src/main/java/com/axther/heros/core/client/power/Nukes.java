@@ -43,7 +43,7 @@ final class Nukes {
         }
 
         float size() {
-            return Mth.clamp(0.35f + spec.scale / 24f, 0.35f, 2f);
+            return Mth.clamp(0.35f + spec.scale / 24f, 0.35f, 3f);
         }
 
         float lifeTicks() {
@@ -144,13 +144,18 @@ final class Nukes {
         // heard where we stand: the distance has already been paid in time
         hear(level, ear, SoundEvents.GENERIC_EXPLODE.value(), 0.8f + 3.2f * k * size, Mth.clamp(0.75f - 0.18f * size, 0.42f, 1f));
         hear(level, ear, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.6f + 2.4f * k * size, 0.5f);
-        if (spec.scale >= 10 || spec == Blast.CRIMSON_RIFT) {
+        if (spec.scale >= 10 || spec.base == Blast.CRIMSON_RIFT) {
             hear(level, ear, SoundEvents.WARDEN_SONIC_BOOM, 0.8f + 2f * k, 0.45f);
             hear(level, ear, SoundEvents.DRAGON_FIREBALL_EXPLODE, 0.6f + 2f * k, 0.5f);
         }
         if (spec.style == Blast.Style.MUSHROOM) {
             hear(level, ear, SoundEvents.ELYTRA_FLYING, 0.8f + 1.6f * k, 0.55f);
             hear(level, ear, SoundEvents.WITHER_DEATH, 0.4f + 0.8f * k, 0.4f);
+        }
+        if (spec.charge > 1.4f) {
+            // an overcharged blast: the sky itself tears
+            hear(level, ear, SoundEvents.ENDER_DRAGON_GROWL, 0.6f + 1.6f * k, 0.5f);
+            hear(level, ear, SoundEvents.TRIDENT_THUNDER.value(), 1f + 2f * k, 0.5f);
         }
         ClientFx.addShake(0.35f + 1.25f * k * size, 26 + Math.round(60 * k * size));
         FlightCamera.impactPunch(Math.min(1.5f, 0.3f + 1.1f * k * size));

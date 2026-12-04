@@ -39,6 +39,19 @@ Thirteen powers sit on a **power wheel**. **Hold Z** to open it: move the mouse 
 | **Starfall** | An eclipse gathers the ground into a boulder, sets it burning and drops it. |
 | **Zenith** | A sun grows over your head, lights the land below it, then falls where you aim, like a nuke. |
 
+**Limit break.** Hold V on any blast power (Ember, Crimson Rift, Black Sun, Detonation, Singularity, Starfall, Zenith) to overcharge it, and let go to cast it. A tap casts it as usual.
+- **While you gather it:**
+  - a flaming aura wraps you, with lightning crawling over it;
+  - magic circles turn under your feet;
+  - the ground tears loose and rocks lift off to hang round you;
+  - the world drains dark and outlines itself in the power's colour, under a storm sky;
+  - the lens narrows and the ground shakes harder and harder.
+- **At full charge (3.5 seconds):** a pillar of light climbs to the sky and a heartbeat starts. The meter over the hotbar reads **LIMIT BREAK**.
+- **When you let go:** the rocks are thrown out in a ring of force and the lens kicks open. The blast goes off up to **2.5 times bigger**: fireball, mushroom cloud, crater, shock wave and damage.
+  - An overcharged Ember, Black Sun or Singularity grows from a fireball into a full mushroom cloud.
+  - Past about twice the size, every blast melts its crater floor.
+- **On the server:** it times the hold itself. `overcharge` in `axthers_heros-powers-server.toml` sets the most a full charge gives (1 to 4; 1 turns it off). Sizes are capped (crater 72, shock wave 400, flattened ground 200) so even a 4× Zenith fits the server's log and Rewind's reach.
+
 The big set pieces are drawn by their own Veil post pipeline, `axthers_heros:powers`:
 - magic circles, and black holes that lens the world behind them;
 - suns, a molten boulder and light pillars;
@@ -57,6 +70,16 @@ All of it is tested against the world's depth, so terrain hides it correctly. Th
 | Black Sun | 14 | 72 | 36 |
 | Crimson Rift | 14 | 60 | 30 |
 
+Fully overcharged (the default 2.5×):
+
+| Power | Crater radius | Shock wave reach | Flattened within |
+| --- | --- | --- | --- |
+| Zenith | 72 | 400 | 200 |
+| Starfall | 48 | 320 | 144 |
+| Detonation | 35 | 240 | 104 |
+| Black Sun | 24 | 180 | 78 |
+| Crimson Rift | 24 | 150 | 65 |
+
 - Craters open from the middle out, and Starfall and Zenith leave molten floors and magma lips.
 - Forked fissures crack out across the land, and hundreds of chunks fly, trail smoke and come down as real blocks.
 - Tempest rips up the ground it passes over, and Horizon Cleave cuts everything at chest height out to 72 blocks so the tops slide off.
@@ -69,7 +92,7 @@ All of it is tested against the world's depth, so terrain hides it correctly. Th
 
 The server never stalls for it: craters, waves, fissures and Rewind all work through a shared time budget each tick.
 
-Every change is logged, so **Rewind puts it all back** within 192 blocks, however much broke: it first stops anything still flying and any wave still running, then restores each block where nothing has been built since. Fire is only set where nothing flammable stands near it, so fire spreading from a blast cannot burn what Rewind could not restore. Claims and spawn protection are respected (powers ask the same break and place events a player would), and chests and other block entities are never touched. To keep the ground intact, set `destructive = false` in `axthers_heros-powers-server.toml`; the ground then shatters only visually.
+Every change is logged, so **Rewind puts it all back** within 224 blocks, however much broke: it first stops anything still flying and any wave still running, then restores each block where nothing has been built since. Fire is only set where nothing flammable stands near it, so fire spreading from a blast cannot burn what Rewind could not restore. Claims and spawn protection are respected (powers ask the same break and place events a player would), and chests and other block entities are never touched. To keep the ground intact, set `destructive = false` in `axthers_heros-powers-server.toml`; the ground then shatters only visually.
 
 **Impact frames.** Every big hit plays like an anime impact. For about a quarter of a second the screen flips through flat ink frames: black silhouettes on white, white on black, the power's colour, with manga speed lines bursting from the hit. The nukes get eight frames, one of them the picture's own negative, then a blinding overexposed flash. The world freezes for a beat, the lens slams in with a radial blur and split colour, shock rings tear through the air and across the ground, a wave of dust runs out along it, and the speed lines fade over the real picture. The frames and the freeze can each be switched off in `axthers_heros-powers-client.toml` (`impact_frames`, `hit_stop`), for anyone bothered by flashing images.
 

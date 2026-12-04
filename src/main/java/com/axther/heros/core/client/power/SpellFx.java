@@ -259,7 +259,7 @@ public final class SpellFx {
 
     /** A big hit: the fireball or mushroom cloud, its light and flash, the shock wave and its delayed boom. */
     private static void blast(ClientLevel level, Cast c, Vec3 at, Blast spec) {
-        Nukes.detonate(level, at, spec, c.msg.seed());
+        Nukes.detonate(level, at, spec.scaled(c.msg.scale()), c.msg.seed());
     }
 
     // ------------------------------------------------------------------ tick
@@ -279,6 +279,7 @@ public final class SpellFx {
             return false;
         });
         tickGrips(level);
+        Charges.tick(level);
         Nukes.tick(level);
         ShardField.tick(level);
     }
@@ -609,8 +610,16 @@ public final class SpellFx {
         PowerPost.begin();
         if (level == null) return;
         long now = level.getGameTime();
-        for (Cast c : CASTS) frameCast(c, now - c.msg.start() + pt, now, pt);
+        for (Cast c : CASTS) {
+            PowerPost.scope(c.msg.scale());
+            try {
+                frameCast(c, now - c.msg.start() + pt, now, pt);
+            } finally {
+                PowerPost.scope(1f);
+            }
+        }
         Nukes.frame(now, pt);
+        Charges.frame(now, pt);
         for (Map.Entry<Integer, Integer> e : GRIPS.entrySet()) {
             Entity held = level.getEntity(e.getValue());
             if (held == null) continue;
@@ -769,7 +778,7 @@ public final class SpellFx {
     }
 
     /** The ground under a point (or the point itself over a void). */
-    private static Vec3 groundUnder(Vec3 at) {
+    static Vec3 groundUnder(Vec3 at) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return at;
         ShardField.BlockHit g = ShardField.ground(mc.level, new Vec3(at.x, at.y, at.z));
@@ -780,6 +789,11 @@ public final class SpellFx {
             }
         }
         return g == null ? at : g.top().add(0, 0.06, 0);
+    }
+
+    /** How many times the newest cast was overcharged (for the test harness). */
+    public static float lastScale() {
+        return CASTS.isEmpty() ? 0f : CASTS.getLast().msg.scale();
     }
 
     /** Spells this client is drawing (for the test harness). */
@@ -798,6 +812,7 @@ public final class SpellFx {
         POPS.clear();
         ShardField.clear();
         Nukes.clear();
+        Charges.clear();
         java.util.Arrays.fill(READY, 0);
         PowerPost.reset();
     }

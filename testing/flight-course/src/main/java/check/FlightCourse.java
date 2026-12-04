@@ -742,6 +742,57 @@ public final class FlightCourse {
                 expect(back == villageBlocks, "Rewind rebuilds the village: " + back + " of " + villageBlocks + " blocks");
             }
         }));
+        // limit break: hold the cast key on Detonation to full charge, then let go; photographed from the front while it
+        // gathers (and once from inside the aura), then the blast it lets loose
+        legs.add(new Leg("power-overcharge", 560, t -> {
+            int hold = com.axther.heros.core.power.Overcharge.FULL + 8;
+            if (t == 0) {
+                release(); teleport(POWER_X + 260, GROUND + 6, 0, 0, 5);
+                mc().options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+                com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.DETONATION);
+                spawnPigs(POWER_X + 260, 0, 8, 4);
+                // Detonation was cast a moment ago in the leg before; this leg starts it fresh
+                var srv = mc().getSingleplayerServer();
+                var id = player().getUUID();
+                srv.execute(() -> com.axther.heros.core.power.PowerTestAccess.resetCooldowns(srv.getPlayerList().getPlayer(id)));
+                mostThisLeg = 0;
+                gatherSeen = 0;
+            }
+            if (t == 8) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
+            if (t > 8 && t < 8 + hold) gatherSeen = Math.max(gatherSeen, com.axther.heros.core.client.power.PowerPostAccess.gathering());
+            if (t == 8 + 20) shot("p50-overcharge-gather-020");
+            if (t == 8 + 45) shot("p50-overcharge-gather-045");
+            if (t == 8 + 56) mc().options.setCameraType(CameraType.FIRST_PERSON);
+            if (t == 8 + 60) shot("p50-overcharge-gather-firstperson");
+            if (t == 8 + 64) mc().options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+            if (t == 8 + hold - 2) shot("p50-overcharge-gather-full");
+            if (t == 8 + hold) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+            int out = 8 + hold;
+            if (t == out + 2) { third(); setLook(30, -14); }
+            int[] ages = {com.axther.heros.core.power.ServerSpell.DETONATE - 2, com.axther.heros.core.power.ServerSpell.DETONATE + 1, com.axther.heros.core.power.ServerSpell.DETONATE + 3, com.axther.heros.core.power.ServerSpell.DETONATE + 8, com.axther.heros.core.power.ServerSpell.DETONATE + 30,
+                    com.axther.heros.core.power.ServerSpell.DETONATE + 80, com.axther.heros.core.power.ServerSpell.DETONATE + 160, com.axther.heros.core.power.ServerSpell.DETONATE + 260};
+            for (int age : ages) if (t == out + 1 + age) shot(String.format("p51-overcharge-blast-%03d", age));
+            if (t == out + 6) {
+                float scale = com.axther.heros.core.client.power.PowerPostAccess.lastScale();
+                expect(gatherSeen > 0, "holding the cast key on Detonation gathers it (seen on the client)");
+                expect(scale > 2.2f, "let go at full charge, Detonation went off x" + fmt(scale));
+            }
+            if (t == 419) {
+                expect(mostThisLeg >= 4, "the overcharge draws " + mostThisLeg + " set pieces at once (at least 4)");
+                var srv = mc().getSingleplayerServer();
+                broken = com.axther.heros.core.power.PowerTerrain.logged(srv.overworld(), player().position(), com.axther.heros.core.power.ServerSpell.REWIND_RADIUS);
+                expect(broken > 2000, "the overcharged Detonation broke " + broken + " blocks");
+                com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.REWIND);
+            }
+            if (t == 422) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
+            if (t == 423) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+            if (t == 559) {
+                shot("p52-overcharge-rewound");
+                var srv = mc().getSingleplayerServer();
+                int left = com.axther.heros.core.power.PowerTerrain.logged(srv.overworld(), player().position(), com.axther.heros.core.power.ServerSpell.REWIND_RADIUS);
+                expect(left == 0, "Rewind puts back all the overcharged blast broke (" + left + " of " + broken + " left)");
+            }
+        }));
         legs.add(new Leg("power-summary", 5, t -> {
             if (t == 4) {
                 expect(pipelineSeen, "the powers post pipeline was attached while spells ran");
@@ -820,7 +871,7 @@ public final class FlightCourse {
         }));
     }
 
-    private int mostThisLeg;
+    private int mostThisLeg, gatherSeen;
 
     private void spawnPigs(double x, double z, double ahead, int n) {
         var srv = mc().getSingleplayerServer();

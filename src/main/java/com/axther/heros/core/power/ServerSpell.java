@@ -34,7 +34,8 @@ public final class ServerSpell {
     public static final int RIFT_SLASH = 40, SUN_COLLAPSE = 110, DETONATE = 34, SINGULARITY_IMPLODE = 100,
             TEMPEST_RISE = 25, TEMPEST_END = 160, REWIND_FROM = 20, REWIND_TO = 52, STASIS_FROM = 10, STASIS_TO = 130,
             CLEAVE_FROM = 16, CLEAVE_TO = 40, STARFALL_FALL = 100, STARFALL_IMPACT = 125, ZENITH_DESCEND = 110, ZENITH_IMPACT = 170;
-    public static final double REWIND_RADIUS = 192;
+    /** Reaches past the biggest overcharged blast's flattened ring ({@link Blast#MAX_FLATTEN}). */
+    public static final double REWIND_RADIUS = 224;
     public static final double STASIS_RADIUS = 20, CLEAVE_SPEED = 3.0, BLACK_SUN_HEIGHT = 14, STARFALL_HEIGHT = 36;
     public static final float EMBER_SPEED = 1.6f;
 
@@ -46,6 +47,8 @@ public final class ServerSpell {
     final Vec3 origin, target, aim;
     final long start;
     final int seed;
+    /** How many times an overcharge blew this cast up (1: a plain cast). */
+    final float scale;
     private final RandomSource random;
     private int age;
     private boolean finished;
@@ -68,8 +71,9 @@ public final class ServerSpell {
         }
     }
 
-    ServerSpell(PowerManager manager, int id, Power power, ServerPlayer caster, Vec3 origin, Vec3 target, Vec3 aim, long start, int seed) {
+    ServerSpell(PowerManager manager, int id, Power power, ServerPlayer caster, Vec3 origin, Vec3 target, Vec3 aim, long start, int seed, float scale) {
         this.manager = manager;
+        this.scale = scale;
         this.id = id;
         this.power = power;
         this.caster = caster;
@@ -86,6 +90,10 @@ public final class ServerSpell {
 
     public Power power() {
         return power;
+    }
+
+    public float scale() {
+        return scale;
     }
 
     public int age() {
@@ -134,6 +142,8 @@ public final class ServerSpell {
 
     /** A blast: damage and a fling away from {@code center} falling off to the edge. */
     private void blast(Vec3 center, double radius, float damage, float floor, double fling, int fireSeconds) {
+        damage *= scale;
+        fling *= Math.sqrt(scale);
         for (Entity e : around(center, radius, true)) {
             Vec3 to = mid(e).subtract(center);
             double k = 1 - Math.min(1, to.length() / radius);
@@ -149,7 +159,12 @@ public final class ServerSpell {
      * wave that runs out from it, which throws and hurts everything it passes and (with destruction on) flattens trees
      * and buildings and burns the ground.
      */
-    private void detonate(Vec3 at, Blast spec, int cracks, float crackLength, int crackDepth) {
+    private void detonate(Vec3 at, Blast base, int cracks, float crackLength, int crackDepth) {
+        Blast spec = base.scaled(scale);
+        float longer = (float) Math.pow(scale, 0.7);
+        cracks = Math.round(cracks * (float) Math.sqrt(scale));
+        crackLength *= longer;
+        crackDepth = Math.round(crackDepth * longer);
         if (real()) {
             PowerTerrain.crater(level, at, spec.crater, spec.thrown, spec.launch, caster, random,
                     spec.molten ? Blocks.MAGMA_BLOCK.defaultBlockState() : null);
@@ -177,8 +192,9 @@ public final class ServerSpell {
         }
         ember = end;
         if (hit == null && block.getType() == HitResult.Type.MISS && age < 40) return;
-        for (Entity e : around(end, 4.5, false)) {
-            double k = 1 - Math.min(1, mid(e).distanceTo(end) / 4.5);
+        double burst = 4.5 * Math.sqrt(scale);
+        for (Entity e : around(end, burst, false)) {
+            double k = 1 - Math.min(1, mid(e).distanceTo(end) / burst);
             PowerManager.hurt(caster, e, (float) (5 + 7 * k), false);
             e.igniteForSeconds(6);
             PowerManager.push(e, mid(e).subtract(end).normalize().scale(0.8 * k).add(0, 0.35, 0));
@@ -251,7 +267,7 @@ public final class ServerSpell {
 
     private void detonation() {
         if (age == DETONATE) {
-            blast(target.add(0, 1, 0), Blast.DETONATION.crater, 26, 4, 2.4, 6);
+            blast(target.add(0, 1, 0), Blast.DETONATION.scaled(scale).crater, 26, 4, 2.4, 6);
             detonate(target, Blast.DETONATION, 10, 60, 5);
         } else if (age > DETONATE && age < 60) {
             for (Entity e : around(target, 5, false)) e.igniteForSeconds(4);
@@ -460,7 +476,7 @@ public final class ServerSpell {
         Vec3 sky = target.add(0, STARFALL_HEIGHT, 0);
         if (real() && age >= 20 && age < 70 && age % 2 == 0) PowerTerrain.tearUp(level, target, 20, 3, sky, caster, random);
         if (age == STARFALL_IMPACT) {
-            blast(target.add(0, 1, 0), Blast.STARFALL.crater, 34, 6, 2.8, 8);
+            blast(target.add(0, 1, 0), Blast.STARFALL.scaled(scale).crater, 34, 6, 2.8, 8);
             detonate(target, Blast.STARFALL, 12, 84, 6);
         }
     }
@@ -486,7 +502,7 @@ public final class ServerSpell {
                 if (age % 10 == 0) PowerManager.hurt(caster, e, 1, false);
             }
         } else if (age == ZENITH_IMPACT) {
-            blast(target.add(0, 1, 0), Blast.ZENITH.crater, 44, 6, 3.4, 10);
+            blast(target.add(0, 1, 0), Blast.ZENITH.scaled(scale).crater, 44, 6, 3.4, 10);
             detonate(target, Blast.ZENITH, 16, 124, 8);
         }
     }

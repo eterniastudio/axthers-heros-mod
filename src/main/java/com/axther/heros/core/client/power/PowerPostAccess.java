@@ -8,6 +8,14 @@ public final class PowerPostAccess {
         return PowerPost.broken();
     }
 
+    public static int gathering() {
+        return Charges.gathering();
+    }
+
+    public static float lastScale() {
+        return SpellFx.lastScale();
+    }
+
     public static boolean gripping() {
         return SpellFx.gripping();
     }

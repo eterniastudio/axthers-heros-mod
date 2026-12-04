@@ -23,7 +23,7 @@ public final class PowerPost {
     private static final int SLOTS = 8;
 
     /** What the shader draws; the ordinal plus one is its kind. */
-    public enum Kind { SIGIL, HOLE, SUN, BOULDER, PILLAR, TORNADO, SHELL, BLADE, BUBBLE, CAGE, NUKE }
+    public enum Kind { SIGIL, HOLE, SUN, BOULDER, PILLAR, TORNADO, SHELL, BLADE, BUBBLE, CAGE, NUKE, AURA }
 
     record Obj(Kind kind, Vec3 at, float size, float amount, float a, float b, int rgb, float c) {}
 
@@ -31,6 +31,9 @@ public final class PowerPost {
     private static int domainMode;
     private static float domainAmount, shimmer;
     private static float whiteR, whiteG, whiteB, whiteAmount;
+    private static int domainRgb = 0xFFFFFF;
+    /** How many times an overcharged cast's set pieces are blown up while it describes them (1: as they are). */
+    private static float scope = 1f;
     private static float runeAmount, runeSlash, runeSplit, runeAngle;
     private static boolean attached, broken;
 
@@ -71,7 +74,24 @@ public final class PowerPost {
 
     static void add(Kind kind, Vec3 at, float size, float amount, float a, float b, int rgb, float c) {
         if (amount <= 0.002f || size <= 0.001f || SKIP.contains(kind.ordinal() + 1)) return;
+        if (scope != 1f) {
+            switch (kind) {
+                case SIGIL, HOLE, SUN, BOULDER -> size *= scope;
+                case PILLAR -> size *= (float) Math.sqrt(scope);
+                default -> {}
+            }
+        }
         FRAME.add(new Obj(kind, at, size, amount, a, b, rgb, c));
+    }
+
+    /** Set pieces described until {@code scope(1)} are blown up {@code k} times (an overcharged cast). */
+    static void scope(float k) {
+        scope = k;
+    }
+
+    /** The colour a limit-break domain (mode 7) darkens the world toward. */
+    static void domainTint(int rgb) {
+        domainRgb = rgb;
     }
 
     /** The world recoloured: the strongest domain this frame wins. */
@@ -170,7 +190,7 @@ public final class PowerPost {
         Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
         List<Obj> live = new ArrayList<>(FRAME);
         // the most visible ones win: big, bright and near (a mushroom cloud always)
-        live.sort(Comparator.comparingDouble(o -> -o.amount() * (o.kind() == Kind.NUKE ? 1e6 : 1) * (o.size() + 2) / (2 + Math.sqrt(o.at().distanceToSqr(cam)))));
+        live.sort(Comparator.comparingDouble(o -> -o.amount() * (o.kind() == Kind.NUKE ? 1e6 : o.kind() == Kind.AURA ? 1e3 : 1) * (o.size() + 2) / (2 + Math.sqrt(o.at().distanceToSqr(cam)))));
         int n = Math.min(SLOTS, live.size());
         for (int i = 0; i < SLOTS; i++) {
             if (i < n) {
@@ -185,6 +205,7 @@ public final class PowerPost {
         }
         p.getUniformSafe("ObjCount").setInt(n);
         p.getUniformSafe("Domain").setVector(domainMode, domainAmount, 0, 0);
+        p.getUniformSafe("DomainTint").setVector(((domainRgb >> 16) & 255) / 255f, ((domainRgb >> 8) & 255) / 255f, (domainRgb & 255) / 255f, 0);
         p.getUniformSafe("Whiteout").setVector(whiteR, whiteG, whiteB, whiteAmount);
         p.getUniformSafe("ScreenRune").setVector(runeAmount, runeSlash, runeSplit, runeAngle);
         var level = mc.level;

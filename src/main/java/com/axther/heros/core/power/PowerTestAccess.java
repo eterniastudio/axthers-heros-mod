@@ -19,6 +19,15 @@ public final class PowerTestAccess {
         return PowerTerrain.restore(level, center, radius, 10_000, null);
     }
 
+    /** Stops a spell before its big moment, so it cannot land on the next test. */
+    public static void cancel(ServerSpell spell) {
+        PowerManager.INSTANCE.cancel(spell);
+    }
+
+    public static void resetCooldowns(net.minecraft.server.level.ServerPlayer p) {
+        PowerManager.INSTANCE.resetCooldowns(p);
+    }
+
     /** Forces destruction on or off (null: back to the config). */
     public static void destructive(@Nullable Boolean on) {
         PowerConfig.destructiveOverride = on;

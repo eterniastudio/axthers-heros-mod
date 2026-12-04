@@ -57,6 +57,9 @@ public final class PowerClient {
                 SpellFx.frame(e.getPartialTick().getGameTimeDeltaPartialTick(false));
             }
         });
+        bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.neoforge.client.event.ViewportEvent.ComputeFov e) -> {
+            if (e.usedConfiguredFov()) e.setFOV(e.getFOV() * Charges.fovScale((float) e.getPartialTick()));
+        });
         bus.addListener((InputEvent.MouseScrollingEvent e) -> {
             if (PowerWheel.open()) {
                 PowerWheel.scroll(e.getScrollDeltaY());

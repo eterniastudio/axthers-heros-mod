@@ -1,17 +1,17 @@
-COURSE_OK [freestyle-water] the body never snaps between frames: largest turn in one frame 1.333 deg
+COURSE_OK [freestyle-water] the body never snaps between frames: largest turn in one frame 0.999 deg
 COURSE_OK [freestyle-water] the sustained pose holds while only the mouse moves: 1 changes
-COURSE_OK [freestyle-hover] the body never snaps between frames: largest turn in one frame 0.313 deg
+COURSE_OK [freestyle-hover] the body never snaps between frames: largest turn in one frame 1.047 deg
 COURSE_OK [freestyle-hover] the sustained pose holds while only the mouse moves: 0 changes
-COURSE_OK [freestyle-climb] the body never snaps between frames: largest turn in one frame 0.186 deg
+COURSE_OK [freestyle-climb] the body never snaps between frames: largest turn in one frame 0.530 deg
 COURSE_OK [freestyle-pole-hover] the body never snaps between frames: largest turn in one frame 0.028 deg
 COURSE_OK [freestyle-pole-hover] hovering and looking up past the vertical stops there; upside down for 0 ticks
-COURSE_OK [freestyle-pole-climb] the body never snaps between frames: largest turn in one frame 0.452 deg
+COURSE_OK [freestyle-pole-climb] the body never snaps between frames: largest turn in one frame 0.632 deg
 COURSE_OK [freestyle-pole-climb] a mouse wiggled near the vertical never flickers the loop poses: 1 changes
-COURSE_OK [freestyle-loop] the body never snaps between frames: largest turn in one frame 3.456 deg
+COURSE_OK [freestyle-loop] the body never snaps between frames: largest turn in one frame 4.502 deg
 COURSE_OK [freestyle-loop] pulling up with W held at speed carries the loop over the top
 COURSE_OK [freestyle-loop] upside down with W let go, the pilot rolls upright within 5 ticks
-COURSE_OK [freestyle-strafe] the body never snaps between frames: largest turn in one frame 1.306 deg
-COURSE_OK [freestyle-boost] the body never snaps between frames: largest turn in one frame 1.773 deg
+COURSE_OK [freestyle-strafe] the body never snaps between frames: largest turn in one frame 0.997 deg
+COURSE_OK [freestyle-boost] the body never snaps between frames: largest turn in one frame 1.835 deg
 COURSE_OK [power-wheel] pointing on the wheel and letting go chooses that power: DETONATION
 COURSE_OK [power-wheel] a quick tap of the wheel key steps to the next power
 COURSE_OK [power-telekinesis] holding the cast key grips the pig in front and holds it up
@@ -41,31 +41,37 @@ COURSE_OK [power-zenith] zenith starts its look on the client
 COURSE_OK [power-zenith] zenith draws 3 set pieces at once (at least 2)
 COURSE_OK [power-bob-walk] walking on the ground bobs the view (bob 0.100)
 COURSE_OK [power-bob-walk] walking, 0.11's near-plane view ray swung up to 694.003 px off the true one (why every effect bobbed); the rays now run through the far plane
-COURSE_OK [power-destruction-and-rewind] with destruction on, Detonation blasts a real crater (5230 blocks logged)
+COURSE_OK [power-destruction-and-rewind] with destruction on, Detonation blasts a real crater (5236 blocks logged)
 COURSE_OK [power-destruction-and-rewind] the shock wave flattens the village: 138 of 624 blocks still stand
-COURSE_OK [power-destruction-and-rewind] Rewind puts every broken block back (0 of 5230 left)
+COURSE_OK [power-destruction-and-rewind] Rewind puts every broken block back (0 of 5236 left)
 COURSE_OK [power-destruction-and-rewind] Rewind rebuilds the village: 624 of 624 blocks
+COURSE_OK [power-overcharge] holding the cast key on Detonation gathers it (seen on the client)
+COURSE_OK [power-overcharge] let go at full charge, Detonation went off x2.500
+COURSE_OK [power-overcharge] the overcharge draws 7 set pieces at once (at least 4)
+COURSE_OK [power-overcharge] the overcharged Detonation broke 10618 blocks
+COURSE_OK [power-overcharge] Rewind puts back all the overcharged blast broke (0 of 10618 left)
 COURSE_OK [power-summary] the powers post pipeline was attached while spells ran
 COURSE_OK [power-summary] a frame described 8 set pieces at once
-COURSE_OK [power-summary] chunks of ground flew (705 at once)
+COURSE_OK [power-summary] chunks of ground flew (685 at once)
 COURSE_OK [power-summary] the powers shader never failed
 COURSE_RESULT PASS
 
 Frame times per leg (ms): frames avg p50 p95 p99 max, fps (the frame after each screenshot is left out)
-power-wheel             1855   1.07   1.00   1.50   2.19    6.52  930.5 fps
-power-telekinesis       2834   1.23   1.11   2.06   2.81   11.73  812.8 fps
-power-ember             2625   1.69   1.61   2.44   3.62    7.37  590.5 fps
-power-frost             1418   1.40   1.30   1.90   3.53    6.86  712.1 fps
-power-crimson-rift      2747   1.62   1.24   3.24   5.55    9.22  618.4 fps
-power-black-sun         5011   1.49   1.34   2.22   3.45    7.55  670.8 fps
-power-detonation        9405   1.69   1.56   2.55   3.78    7.93  592.4 fps
-power-singularity       4633   1.40   1.29   1.95   2.82    6.81  715.0 fps
-power-tempest           6568   1.44   1.32   2.10   3.12    5.97  693.5 fps
-power-rewind            3342   1.19   1.14   1.49   2.79   14.08  838.5 fps
-power-stasis            6942   1.15   1.10   1.45   2.28    5.30  869.6 fps
-power-horizon-cleave    2571   1.16   1.12   1.46   2.39    5.69  862.6 fps
-power-starfall         12722   1.64   1.54   2.47   3.78   14.46  609.4 fps
-power-zenith           12136   2.29   2.31   3.57   4.93   18.89  436.4 fps
-power-bob-walk          4280   0.88   0.79   1.41   2.19    7.46  1135.0 fps
-power-destruction-and-rewind  3673   2.16   1.68   4.73   7.51   30.39  462.3 fps
-power-summary            155   1.61   1.52   2.03   3.34    3.41  621.5 fps
+power-wheel             1770   1.13   1.04   1.63   2.42    9.78  887.7 fps
+power-telekinesis       2718   1.28   1.15   2.06   2.85   11.30  779.1 fps
+power-ember             2581   1.72   1.60   2.47   3.76   10.15  581.1 fps
+power-frost             1428   1.40   1.30   1.85   3.24    8.51  716.4 fps
+power-crimson-rift      2797   1.59   1.20   3.01   5.33    9.97  630.6 fps
+power-black-sun         5160   1.45   1.30   2.20   3.36    7.90  690.6 fps
+power-detonation        9551   1.66   1.54   2.49   3.64    9.95  602.0 fps
+power-singularity       4526   1.43   1.32   2.07   2.93    5.88  698.4 fps
+power-tempest           6551   1.45   1.33   2.11   3.10    5.75  691.6 fps
+power-rewind            3214   1.24   1.17   1.57   2.74   11.00  806.1 fps
+power-stasis            6620   1.21   1.15   1.54   2.32    5.73  829.4 fps
+power-horizon-cleave    2468   1.21   1.15   1.54   2.37    3.10  828.0 fps
+power-starfall         12676   1.65   1.56   2.51   3.98   14.61  607.2 fps
+power-zenith           12307   2.26   2.28   3.47   4.70   19.11  442.5 fps
+power-bob-walk          4045   0.93   0.82   1.45   2.30   10.23  1074.0 fps
+power-destruction-and-rewind  3694   2.15   1.67   4.78   7.48   33.97  465.0 fps
+power-overcharge       12788   2.18   1.96   3.78   5.61   29.78  459.2 fps
+power-summary            145   1.72   1.64   2.21   3.42    3.78  580.2 fps

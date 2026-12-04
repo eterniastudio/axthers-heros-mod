@@ -52,7 +52,7 @@ public final class PowerTerrain {
 
     /** Changes the update flags keep quiet: clients see it, nothing drops, neighbours are not re-shaped. */
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
-    private static final int LOG_LIMIT = 600_000, DEBRIS_LIMIT = 600;
+    private static final int LOG_LIMIT = 1_200_000, DEBRIS_LIMIT = 600;
     /** Server time all terrain jobs together may take per tick. */
     private static final long BUDGET_NS = 16_000_000L;
     /** Work every job does each tick whatever the clock says, so nothing stalls. */
@@ -208,13 +208,14 @@ public final class PowerTerrain {
 
     /**
      * Whether anything that burns stands near {@code pos}. Fire a power sets is logged and Rewind puts it out, but what
-     * fire spreading from it burns is lost; so fire is only set where it has nothing near to spread to.
+     * fire spreading from it burns is lost; so fire is only set where it has nothing near to spread to. Vanilla fire
+     * lights new fire up to one block across and four up, beside fuel, so fuel is looked for two across and five up.
      */
     private static boolean nearFuel(ServerLevel level, BlockPos pos) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
-                for (int dy = -1; dy <= 3; dy++) {
+                for (int dy = -2; dy <= 5; dy++) {
                     m.set(pos.getX() + dx, pos.getY() + dy, pos.getZ() + dz);
                     BlockState s = level.getBlockState(m);
                     if (!s.isAir() && s.isFlammable(level, m, Direction.UP)) return true;

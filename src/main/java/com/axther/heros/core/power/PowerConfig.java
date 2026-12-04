@@ -15,6 +15,7 @@ public final class PowerConfig {
     public static final BooleanValue AFFECT_PLAYERS;
     public static final DoubleValue DAMAGE_SCALE;
     public static final DoubleValue COOLDOWN_SCALE;
+    public static final DoubleValue OVERCHARGE;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -30,6 +31,9 @@ public final class PowerConfig {
                 .defineInRange("damage_scale", 1.0, 0.0, 10.0);
         COOLDOWN_SCALE = b.comment("Multiplier on every cooldown (0 removes them)").translation(LANG + "cooldown_scale")
                 .defineInRange("cooldown_scale", 1.0, 0.0, 10.0);
+        OVERCHARGE = b.comment("Limit break: how many times bigger a fully overcharged blast is (hold the cast key on a blast power; "
+                + "1 turns overcharging off). Craters, shock waves and flattened ground are capped whatever this says")
+                .translation(LANG + "overcharge").defineInRange("overcharge", 2.5, 1.0, 4.0);
         b.pop();
         SPEC = b.build();
     }
@@ -42,6 +46,11 @@ public final class PowerConfig {
 
     public static double get(DoubleValue v) {
         return SPEC.isLoaded() ? v.get() : v.getDefault();
+    }
+
+    /** The most a full overcharge multiplies a blast by (1: off). */
+    public static float overcharge() {
+        return (float) get(OVERCHARGE);
     }
 
     /** Test hook: overrides the destructive switch until reset to null. */

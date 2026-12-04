@@ -21,7 +21,8 @@ uniform vec4 P6; uniform vec4 D6; uniform vec4 C6;
 uniform vec4 P7; uniform vec4 D7; uniform vec4 C7;
 uniform int ObjCount;
 
-uniform vec4 Domain;      // x mode (1 rift, 2 crimson, 4 gold, 5 heat, 6 frost), y amount
+uniform vec4 Domain;      // x mode (1 rift, 2 crimson, 4 gold, 5 heat, 6 frost, 7 limit break), y amount
+uniform vec4 DomainTint;  // rgb: the colour a limit break darkens the world toward
 uniform vec4 ScreenRune;  // x amount, y slash progress, z split, w slash angle
 uniform float PowerTime;  // seconds
 uniform float Shimmer;    // heat haze
@@ -35,7 +36,7 @@ out vec4 fragColor;
 
 const float TAU = 6.2831853;
 const float PI = 3.1415927;
-const int SIGIL = 1, HOLE = 2, SUN = 3, BOULDER = 4, PILLAR = 5, TORNADO = 6, SHELL = 7, BLADE = 8, BUBBLE = 9, CAGE = 10, NUKE = 11;
+const int SIGIL = 1, HOLE = 2, SUN = 3, BOULDER = 4, PILLAR = 5, TORNADO = 6, SHELL = 7, BLADE = 8, BUBBLE = 9, CAGE = 10, NUKE = 11, AURA = 12;
 
 float aspect() { return heroAspect(); }
 
@@ -421,6 +422,86 @@ float sigilPattern(vec2 q, float style, float aa, float t) {
     return v;
 }
 
+float sceneDistAt(vec2 p) {
+    float dd = texture(DiffuseDepthSampler, clamp(p, 0.0, 1.0)).r;
+    return dd >= 0.99999 ? 1e3 : min(length(heroLocal(p, dd)), 1e3);
+}
+
+// ---------------------------------------------------------------- the limit-break aura
+
+// Lightning crawling round a point on screen: a few jagged bolts out from the hero, redrawn 14 times a second.
+float auraBolts(vec2 rel, float rs, float level, float seed) {
+    float frame = floor(PowerTime * 14.0);
+    float glow = 0.0;
+    for (int i = 0; i < 4; i++) {
+        float fi = float(i);
+        float h = hash2(vec2(frame + seed, fi * 7.1));
+        if (h > 0.25 + 0.65 * level) continue;
+        float ang = hash2(vec2(fi * 3.7 + seed, frame)) * TAU;
+        float len = rs * (1.2 + 2.6 * level) * (0.6 + 0.6 * hash2(vec2(frame, fi + seed * 1.3)));
+        vec2 dir = vec2(cos(ang), sin(ang));
+        vec2 nrm = vec2(-dir.y, dir.x);
+        vec2 a = dir * rs * 0.35;
+        float best = 1e3;
+        for (int k = 1; k <= 6; k++) {
+            float fk = float(k);
+            float off = (hash2(vec2(fi * 13.0 + fk, frame + seed)) - 0.5) * len * 0.35;
+            // (Veil drops the brackets round a ternary, so it gets its own line)
+            float tipK = fk < 6.0 ? 1.0 : 0.3;
+            vec2 b = dir * (rs * 0.35 + len * fk / 6.0) + nrm * off * tipK;
+            best = min(best, segment(rel, a, b));
+            a = b;
+        }
+        float w = rs * 0.012 + 0.0008;
+        glow += exp(-sq(best / w)) * 2.4 + exp(-best / (w * 7.0)) * 0.45;
+    }
+    return glow;
+}
+
+// The flaming aura round a gathering hero, marched through a cylinder round them: flames licking upward, white at
+// the heart, the power's colour at the edges, with lightning over it. Returns the light to add.
+vec3 auraVolume(vec3 rd, vec4 p, vec4 d, vec3 tint, float height, float sceneDist, vec2 uv) {
+    float level = d.z;
+    float R = p.w;
+    float top = height * 0.5 + R * 1.6;
+    float bottom = -height * 0.55 - 0.2;
+    // the ray against the bounding cylinder round the hero's axis
+    vec2 o = -p.xz;
+    float a = dot(rd.xz, rd.xz);
+    float b = 2.0 * dot(o, rd.xz);
+    float c = dot(o, o) - R * R * 1.6;
+    float disc = b * b - 4.0 * a * c;
+    if (disc < 0.0 || a < 1e-6) return vec3(0.0);
+    disc = sqrt(disc);
+    float t0 = max((-b - disc) / (2.0 * a), 0.0);
+    float t1 = min((-b + disc) / (2.0 * a), sceneDist);
+    if (t1 <= t0) return vec3(0.0);
+    vec3 acc = vec3(0.0);
+    float stepLen = (t1 - t0) / 14.0;
+    float jitter = hash2(uv * 733.0 + fract(PowerTime * 7.0));
+    for (int s = 0; s < 14; s++) {
+        float t = t0 + (float(s) + jitter) * stepLen;
+        vec3 q = rd * t - p.xyz;
+        if (q.y < bottom || q.y > top) continue;
+        float rho = length(q.xz);
+        float hk = clamp((q.y - bottom) / (top - bottom), 0.0, 1.0);
+        // the envelope: full round the body, tapering into tongues of flame above the head
+        float env = R * (0.55 + 0.45 * smoothstep(0.0, 0.25, hk)) * (1.0 - 0.75 * smoothstep(0.55, 1.0, hk));
+        float ang = atan(q.z, q.x);
+        float n = fbm(vec3(cos(ang) * 2.6 + q.x * 0.35, q.y * 1.1 - PowerTime * (3.0 + 3.0 * level), sin(ang) * 2.6 + q.z * 0.35));
+        float tongues = n * (0.6 + 0.8 * hk);
+        float shell = smoothstep(env * (1.0 + 0.6 * tongues), env * 0.5, rho);
+        // licks of flame with gaps between them, not a ball of glow
+        float dens = shell * smoothstep(0.48, 0.72, n + 0.18 * (1.0 - hk));
+        // white-hot near the body, the power's colour outside
+        float heart = smoothstep(env * 0.8, env * 0.2, rho) * (1.0 - hk * 0.6);
+        vec3 c = mix(tint * 1.3, vec3(1.0, 0.97, 0.92) * 1.8, heart * (0.3 + 0.5 * level));
+        acc += c * dens * stepLen;
+    }
+    // about the same brightness whatever the aura's size
+    return acc * (0.55 + 0.75 * level) / max(R, 0.5);
+}
+
 void main() {
     vec2 uv = texCoord;
     float depth = texture(DiffuseDepthSampler, uv).r;
@@ -472,6 +553,15 @@ void main() {
             float len = length(away);
             vec2 dir = len > 1e-4 ? (away / len) / asp : vec2(0.0);
             suv += dir * (-x * ring) * 0.04 * clamp(p.w / tc, 0.12, 1.2);
+        } else if (kind == AURA) {
+            vec2 cs; float dv;
+            if (d.w > 0.5 || !project(p.xyz, cs, dv)) continue;
+            float rs = screenRadius(p.w, dv);
+            vec2 rel = (suv - cs) * asp;
+            float dist = length(rel);
+            if (dist > rs * 3.5) continue;
+            float ripple = sin(dist / max(rs, 1e-4) * 9.0 - PowerTime * 14.0) * exp(-dist / (rs * 1.2));
+            suv += (dist > 1e-5 ? rel / dist : vec2(0.0)) / asp * ripple * rs * 0.05 * amt * (0.4 + d.z);
         } else if (kind == BLADE) {
             if (abs(rd.y) < 1e-4) continue;
             float t = p.y / rd.y;
@@ -528,6 +618,20 @@ void main() {
             graded = col * vec3(1.25, 0.95, 0.68) + vec3(0.14, 0.05, 0.0);
         } else if (mode == 6) {
             graded = vec3(lum) * vec3(0.78, 0.96, 1.22) + vec3(0.02, 0.05, 0.09);
+        } else if (mode == 7) {
+            // limit break: the world drained and dark, its outlines in the power's colour, the sky a storm of it
+            // (outlines from depth, so block textures do not sparkle)
+            vec2 px = vec2(1.5 / (ScreenHeight * aspect()), 1.5 / ScreenHeight);
+            float d0 = min(sceneDist, 1e3);
+            float dx = abs(sceneDistAt(suv + vec2(px.x, 0.0)) - d0) + abs(sceneDistAt(suv - vec2(px.x, 0.0)) - d0);
+            float dy = abs(sceneDistAt(suv + vec2(0.0, px.y)) - d0) + abs(sceneDistAt(suv - vec2(0.0, px.y)) - d0);
+            float edge = sky ? 0.0 : smoothstep(0.06, 0.16, (dx + dy) / max(d0, 0.5));
+            graded = vec3(lum * 0.35) * mix(vec3(1.0), DomainTint.rgb, 0.5) + DomainTint.rgb * edge * 0.55;
+            if (sky) {
+                float n = fbm(vec3(rd.xz * 2.4 / max(rd.y + 0.3, 0.08), PowerTime * 0.25));
+                float bolt = smoothstep(0.985, 1.0, noise3(vec3(rd.xz * 9.0 / max(rd.y + 0.3, 0.08), floor(PowerTime * 9.0))));
+                graded = mix(vec3(0.02), DomainTint.rgb * 0.45, smoothstep(0.42, 0.75, n)) + vec3(1.0) * bolt * 1.5;
+            }
         }
         col = mix(col, graded, clamp(dom, 0.0, 1.0));
         float edgeLen = length((uv - 0.5) * asp);
@@ -677,6 +781,8 @@ void main() {
                 if (sky || sceneDist > dv - p.w) col += tint * exp(-max(dist - rs, 0.0) / (rs * 0.35)) * d.z * amt;
             }
         } else if (kind == PILLAR) {
+            // from inside the beam the ray-to-axis distance is all rounding noise
+            if (length(p.xz) < max(p.w * 1.5, 0.6)) continue;
             float b = rd.y;
             float dd = dot(rd, -p.xyz);
             float e = -p.y;
@@ -782,6 +888,38 @@ void main() {
             vec4 cloud = nukeMarch(rd, p, d, tint, max(c.w, 0.05), sceneDist, uv);
             float a = clamp(amt, 0.0, 1.0);
             col = col * mix(1.0, cloud.a, a) + cloud.rgb * a;
+        } else if (kind == AURA) {
+            float level = d.z;
+            if (d.w > 0.5) {
+                // seen from inside: the aura burns in round the edges of the screen, lightning across it
+                vec2 rel = (uv - 0.5) * asp;
+                float r = length(rel);
+                float ang = atan(rel.y, rel.x);
+                float n = fbm(vec3(cos(ang) * 2.2, sin(ang) * 2.2 + r * 3.0 - PowerTime * (2.5 + 3.0 * level), PowerTime * 0.6));
+                float reach = 0.95 - 0.35 * level;
+                float edge = smoothstep(reach, reach + 0.45, r + 0.35 * (n - 0.5));
+                vec3 flame = mix(tint * 1.4, vec3(1.0, 0.96, 0.9) * 2.0, smoothstep(0.55, 0.85, n) * edge);
+                col = col * (1.0 - edge * 0.3 * amt) + flame * edge * amt * (0.45 + 0.9 * level);
+                if (level > 0.3) {
+                    float bolts = auraBolts(rel, 0.35, level, 3.0) * smoothstep(0.25, 0.6, r);
+                    col += mix(tint, vec3(1.0), 0.6) * bolts * 0.5 * amt * level;
+                }
+                continue;
+            }
+            vec3 glow = auraVolume(rd, p, d, tint, c.w, sceneDist, uv);
+            col += glow * amt;
+            vec2 cs; float dv;
+            if (project(p.xyz, cs, dv)) {
+                float rs = screenRadius(p.w, dv);
+                vec2 rel = (uv - cs) * asp;
+                float dist = length(rel);
+                bool hidden = !sky && sceneDist < dv - p.w * 1.5;
+                if (!hidden && dist < rs * 6.0) {
+                    // a halo, and lightning over it
+                    col += tint * exp(-max(dist - rs * 0.5, 0.0) / (rs * 0.3)) * 0.12 * amt * (0.3 + level);
+                    if (level > 0.2) col += mix(tint, vec3(1.0), 0.65) * auraBolts(rel, rs, level, float(i) * 11.0) * amt * level;
+                }
+            }
         } else if (kind == CAGE) {
             vec2 hit = sphereHit(rd, p.xyz, p.w);
             float width = clamp(d.z, 0.002, 0.05);

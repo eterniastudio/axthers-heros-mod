@@ -59,9 +59,30 @@ final class PowerHud {
             Component name = Component.translatable(announced.langKey());
             g.drawString(font, name, w / 2 - font.width(name) / 2, h - 72, (alpha << 24) | announced.color, true);
         }
+        float charge = Charges.localLevel(pt);
+        if (charge >= 0 && Charges.localPower() != null) chargeMeter(g, font, w, h, charge, Charges.localMultiplier(pt), Charges.localPower());
         if (SpellFx.gripping()) {
             Component line = Component.translatable("axthers_heros.power.telekinesis.holding", PowerClient.CAST.getTranslatedKeyMessage());
             g.drawString(font, line, w / 2 - font.width(line) / 2, h / 2 + 14, 0xFFD8B8FF, true);
         }
+    }
+
+    /** A bar over the hotbar filling as the hero gathers power, with how many times bigger the blast will be. */
+    private static void chargeMeter(GuiGraphics g, Font font, int w, int h, float k, float times, Power p) {
+        int barW = 140, x = w / 2 - barW / 2, y = h - 64;
+        boolean full = k >= 1f;
+        Minecraft mc = Minecraft.getInstance();
+        long tick = mc.level == null ? 0 : mc.level.getGameTime();
+        int shakeX = full ? (int) (tick * 7 % 3) - 1 : 0, shakeY = full ? (int) (tick * 5 % 3) - 1 : 0;
+        x += shakeX;
+        y += shakeY;
+        g.fill(x - 2, y - 2, x + barW + 2, y + 6, 0xB0000000);
+        int fill = Math.round(barW * k);
+        int rgb = full && (tick / 2) % 2 == 0 ? 0xFFFFFF : p.color;
+        g.fill(x, y, x + fill, y + 4, 0xFF000000 | rgb);
+        g.fill(x, y, x + fill, y + 1, 0xFFFFFFFF);
+        Component label = full ? Component.translatable("axthers_heros.power.overcharge.full", String.format("%.1f", times))
+                : Component.translatable("axthers_heros.power.overcharge", Math.round(times * 100));
+        g.drawString(font, label, w / 2 - font.width(label) / 2 + shakeX, y - 11, 0xFF000000 | (full ? 0xFFFFFF : p.color), true);
     }
 }

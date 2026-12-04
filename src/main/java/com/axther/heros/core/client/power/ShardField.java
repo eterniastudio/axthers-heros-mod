@@ -31,7 +31,7 @@ final class ShardField {
     private static final int LIMIT = 520;
     private static int nextId = -0x520000;
 
-    enum Mode { BURST, PULL, ORBIT, RETURN }
+    enum Mode { BURST, PULL, ORBIT, RETURN, HOVER }
 
     private static final class Shard {
         final BlockDisplay display;
@@ -43,7 +43,7 @@ final class ShardField {
         float angle;
         int age;
         final int life;
-        double orbitAngle, orbitRadius, orbitHeight;
+        double orbitAngle, orbitRadius, orbitHeight, hoverTo;
 
         Shard(BlockDisplay display, Mode mode, Vec3 pos, Vec3 vel, Vec3 home, Vector3f axis, float spin, float size, int life) {
             this.display = display;
@@ -102,7 +102,7 @@ final class ShardField {
             Vec3 vel = switch (mode) {
                 case BURST -> out.scale(speed * (0.3 + random.nextFloat() * 0.7)).add(0, speed * (0.6 + random.nextFloat() * 0.8), 0);
                 case PULL -> new Vec3(0, 0.25 + random.nextFloat() * 0.3, 0);
-                case ORBIT -> Vec3.ZERO;
+                case ORBIT, HOVER -> Vec3.ZERO;
                 case RETURN -> Vec3.ZERO;
             };
             if (mode == Mode.RETURN) start = start.add(out.scale(3 + random.nextFloat() * 5)).add(0, 2 + random.nextFloat() * 6, 0);
@@ -118,6 +118,11 @@ final class ShardField {
             s.orbitAngle = a;
             s.orbitRadius = 1.5 + random.nextDouble() * 3.5;
             s.orbitHeight = random.nextDouble() * 2;
+            if (mode == Mode.HOVER) {
+                s.orbitRadius = Math.max(1.8, d);
+                s.orbitHeight = 0;
+                s.hoverTo = 0.6 + random.nextDouble() * (1.5 + radius * 0.35);
+            }
             SHARDS.add(s);
         }
     }
@@ -172,6 +177,13 @@ final class ShardField {
                     s.orbitRadius = Math.min(s.orbitRadius + 0.04, 7);
                     s.pos = s.home.add(Math.cos(s.orbitAngle) * s.orbitRadius, s.orbitHeight, Math.sin(s.orbitAngle) * s.orbitRadius);
                 }
+                case HOVER -> {
+                    // lifted slowly off the ground, then hanging and turning round the hero
+                    s.orbitAngle += 0.012 + 0.03 / s.orbitRadius;
+                    s.orbitHeight += (s.hoverTo - s.orbitHeight) * 0.05;
+                    double bob = Math.sin(s.age * 0.12 + s.orbitAngle * 3) * 0.12;
+                    s.pos = s.home.add(Math.cos(s.orbitAngle) * s.orbitRadius, s.orbitHeight + bob, Math.sin(s.orbitAngle) * s.orbitRadius);
+                }
                 case RETURN -> {
                     Vec3 to = s.home.subtract(s.pos);
                     double k = Mth.clamp(t * 1.6, 0, 1);
@@ -190,6 +202,20 @@ final class ShardField {
             d.setTransformation(transform(s.size * grow * shrink, new Quaternionf().fromAxisAngleRad(s.axis.x, s.axis.y, s.axis.z, s.angle)));
             return false;
         });
+    }
+
+    /** Every hanging rock round {@code center} is thrown outward (a gathering hero let go). */
+    static void fling(Vec3 center, float speed) {
+        for (int i = 0; i < SHARDS.size(); i++) {
+            Shard s = SHARDS.get(i);
+            if (s.mode != Mode.HOVER || s.home.distanceToSqr(center) > 64) continue;
+            Vec3 out = s.pos.subtract(center).multiply(1, 0, 1);
+            out = out.lengthSqr() < 1e-3 ? new Vec3(1, 0, 0) : out.normalize();
+            Shard b = new Shard(s.display, Mode.BURST, s.pos, out.scale(speed * (0.7 + Math.random() * 0.6)).add(0, speed * (0.3 + Math.random() * 0.5), 0),
+                    s.home, s.axis, s.spin * 3, s.size, s.age + 60);
+            b.age = s.age;
+            SHARDS.set(i, b);
+        }
     }
 
     /** Shards alive now (for the test harness). */

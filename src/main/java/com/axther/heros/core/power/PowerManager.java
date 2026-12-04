@@ -56,6 +56,8 @@ public final class PowerManager {
     private final List<ServerSpell> spells = new ArrayList<>();
     private final Map<UUID, Grip> grips = new HashMap<>();
     private final Map<Entity, Thrown> thrown = new IdentityHashMap<>();
+    /** Players overcharging a blast: what, and since when (game time). */
+    private final Map<UUID, Charging> charging = new HashMap<>();
     private int nextId = 1;
 
     private static final class Grip {
@@ -72,6 +74,8 @@ public final class PowerManager {
     }
 
     private record Thrown(ServerPlayer caster, long until, double speed) {}
+
+    private record Charging(ServerPlayer caster, Power power, long start) {}
 
     private PowerManager() {}
 
@@ -97,14 +101,99 @@ public final class PowerManager {
             else release(p, true);
             return;
         }
+        if (power.chargeable() && PowerConfig.overcharge() > 1.001f) {
+            if (pressed) beginCharge(p, power);
+            else releaseCharge(p);
+            return;
+        }
         if (!pressed) return;
         start(p, power);
     }
 
+    // ------------------------------------------------------------------ overcharge
+
+    /** The cast key went down on a blast power: it gathers power until the key comes up. */
+    private void beginCharge(ServerPlayer p, Power power) {
+        if (charging.containsKey(p.getUUID()) || !allowed(p, power)) return;
+        if (!RateLimiter.tryAcquire(p, "power_charge", 2)) return;
+        long now = p.serverLevel().getGameTime();
+        long[] ready = readyAt.computeIfAbsent(p.getUUID(), k -> new long[Power.values().length]);
+        if (now < ready[power.ordinal()]) {
+            CoreNet.send(p, new PowerPayloads.Cooldown(power, (int) (ready[power.ordinal()] - now)));
+            return;
+        }
+        charging.put(p.getUUID(), new Charging(p, power, now));
+        broadcast(p.serverLevel(), p.position(), new PowerPayloads.Charge(p.getId(), power, now, PowerConfig.overcharge(), true));
+    }
+
+    /** The key came up: the blast goes off, as big as the hold earned. */
+    private void releaseCharge(ServerPlayer p) {
+        Charging c = charging.remove(p.getUUID());
+        if (c == null) return;
+        long now = p.serverLevel().getGameTime();
+        broadcast(p.serverLevel(), p.position(), new PowerPayloads.Charge(p.getId(), c.power(), c.start(), PowerConfig.overcharge(), false));
+        float level = Overcharge.level(now - c.start());
+        start(p, c.power(), Overcharge.multiplier(level, PowerConfig.overcharge()), false);
+    }
+
+    /** How far {@code p}'s overcharge has come (0..1), or -1 when not charging (tests). */
+    public float charge(ServerPlayer p) {
+        Charging c = charging.get(p.getUUID());
+        return c == null ? -1 : Overcharge.level(p.serverLevel().getGameTime() - c.start());
+    }
+
+    /**
+     * The gathering: the ground round the hero tears loose and is drawn up into them, and the pressure shoves
+     * everything near away. Held too long, it goes off by itself.
+     */
+    private void tickCharges() {
+        if (charging.isEmpty()) return;
+        for (Charging c : new ArrayList<>(charging.values())) {
+            ServerPlayer p = c.caster();
+            if (p.isRemoved() || !p.isAlive()) {
+                charging.remove(p.getUUID());
+                broadcast(p.serverLevel(), p.position(), new PowerPayloads.Charge(p.getId(), c.power(), c.start(), PowerConfig.overcharge(), false));
+                continue;
+            }
+            ServerLevel level = p.serverLevel();
+            long held = level.getGameTime() - c.start();
+            if (held >= Overcharge.LIMIT) {
+                releaseCharge(p);
+                continue;
+            }
+            float k = Overcharge.level(held);
+            p.resetFallDistance();
+            if (k > 0.2f && held % 3 == 0 && PowerConfig.destructive()) {
+                Vec3 into = p.position().add(0, 2.2 + 1.5 * k, 0);
+                PowerTerrain.tearUp(level, p.position(), 3 + 10 * k, 1 + Math.round(3 * k), into, p, level.random);
+            }
+            if (k > 0.45f && held % 8 == 0) {
+                double reach = 3 + 7 * k;
+                for (Entity e : around(level, p, p.position(), reach, true)) {
+                    Vec3 to = e.position().subtract(p.position());
+                    Vec3 out = new Vec3(to.x, 0, to.z);
+                    out = out.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : out.normalize();
+                    double f = 1 - Math.min(1, to.length() / reach);
+                    push(e, e.getDeltaMovement().add(out.scale(0.5 + 0.9 * k * f)).add(0, 0.2 + 0.3 * k * f, 0));
+                    if (k >= 1f) hurt(p, e, 2, false);
+                }
+            }
+        }
+    }
+
     /** Starts {@code power} for {@code p} now if allowed; returns the spell or null. */
     public @Nullable ServerSpell start(ServerPlayer p, Power power) {
+        return start(p, power, 1f, true);
+    }
+
+    /** Starts {@code power} overcharged {@code scale} times (tests). */
+    public @Nullable ServerSpell startCharged(ServerPlayer p, Power power, float scale) {
+        return start(p, power, scale, true);
+    }
+
+    private @Nullable ServerSpell start(ServerPlayer p, Power power, float scale, boolean limit) {
         if (!allowed(p, power)) return null;
-        if (!RateLimiter.tryAcquire(p, "power_cast", 2)) return null;
+        if (limit && !RateLimiter.tryAcquire(p, "power_cast", 2)) return null;
         ServerLevel level = p.serverLevel();
         long now = level.getGameTime();
         long[] ready = readyAt.computeIfAbsent(p.getUUID(), k -> new long[Power.values().length]);
@@ -134,9 +223,9 @@ public final class PowerManager {
             }
             default -> groundAim(p, power.range);
         };
-        ServerSpell spell = new ServerSpell(this, nextId++, power, p, origin, target, aim, now, level.random.nextInt());
+        ServerSpell spell = new ServerSpell(this, nextId++, power, p, origin, target, aim, now, level.random.nextInt(), scale);
         spells.add(spell);
-        broadcast(level, target, new PowerPayloads.Spell(spell.id, power, p.getId(), origin, target, aim, now, spell.seed, PowerConfig.destructive()));
+        broadcast(level, target, new PowerPayloads.Spell(spell.id, power, p.getId(), origin, target, aim, now, spell.seed, PowerConfig.destructive(), scale));
         return spell;
     }
 
@@ -147,6 +236,11 @@ public final class PowerManager {
             return false;
         }
         return true;
+    }
+
+    /** Every cooldown of {@code p} cleared (tests). */
+    public void resetCooldowns(ServerPlayer p) {
+        readyAt.remove(p.getUUID());
     }
 
     /** Ready again at (game time), per power, for the tests. */
@@ -267,7 +361,7 @@ public final class PowerManager {
             hurt(p, e, 3, false);
         }
         int id = nextId++;
-        broadcast(level, eye, new PowerPayloads.Spell(id, Power.TELEKINESIS, p.getId(), eye, eye.add(look.scale(11)), look, now, level.random.nextInt(), false));
+        broadcast(level, eye, new PowerPayloads.Spell(id, Power.TELEKINESIS, p.getId(), eye, eye.add(look.scale(11)), look, now, level.random.nextInt(), false, 1f));
     }
 
     /** Lets go of whatever {@code p} holds; {@code fling} throws it down the aim. */
@@ -342,13 +436,14 @@ public final class PowerManager {
     // ------------------------------------------------------------------ ticking
 
     private void tick(int serverTick) {
-        if (spells.isEmpty() && grips.isEmpty() && thrown.isEmpty()) {
+        if (spells.isEmpty() && grips.isEmpty() && thrown.isEmpty() && charging.isEmpty()) {
             PowerTerrain.tick();
             return;
         }
         net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server == null) return;
         tickGrips();
+        tickCharges();
         tickThrown(server.overworld().getGameTime());
         spells.removeIf(s -> {
             boolean done = s.tick();
@@ -357,6 +452,11 @@ public final class PowerManager {
         });
         PowerTerrain.tick();
         if (serverTick % 1200 == 0) server.getAllLevels().forEach(PowerTerrain::prune);
+    }
+
+    /** Stops a spell where it is, leaving nothing behind (tests: a spell must not outlive its test). */
+    void cancel(ServerSpell spell) {
+        if (spells.remove(spell)) spell.end();
     }
 
     /** Runs every live spell to its end now (tests). */
@@ -370,6 +470,7 @@ public final class PowerManager {
 
     private void forget(ServerPlayer p) {
         release(p, false);
+        charging.remove(p.getUUID());
         readyAt.remove(p.getUUID());
         spells.removeIf(s -> {
             if (s.caster != p) return false;
@@ -383,6 +484,7 @@ public final class PowerManager {
         spells.clear();
         grips.clear();
         thrown.clear();
+        charging.clear();
         readyAt.clear();
         PowerTerrain.clear();
     }

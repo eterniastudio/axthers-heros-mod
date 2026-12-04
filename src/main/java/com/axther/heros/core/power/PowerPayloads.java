@@ -5,6 +5,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /** Power payloads. The server aims every cast itself; the client only says which power and when. */
@@ -29,16 +30,17 @@ public final class PowerPayloads {
     /**
      * Server to clients nearby: a spell began. Its look runs on the clients from {@code start} (game time), so every
      * viewer sees the same beat at the same moment. {@code target} is where it lands; {@code aim} the caster's look; {@code real}: the server is breaking
-     * terrain itself (clients then add no stand-in debris).
+     * terrain itself (clients then add no stand-in debris); {@code scale}: how many times an overcharge blew it up (1: not).
      */
-    public record Spell(int id, Power power, int caster, Vec3 origin, Vec3 target, Vec3 aim, long start, int seed, boolean real)
+    public record Spell(int id, Power power, int caster, Vec3 origin, Vec3 target, Vec3 aim, long start, int seed, boolean real, float scale)
             implements CustomPacketPayload {
         public static final Type<Spell> TYPE = new Type<>(AxthersHeros.id("power_spell"));
         public static final StreamCodec<ByteBuf, Spell> CODEC = new StreamCodec<>() {
             @Override
             public Spell decode(ByteBuf buf) {
                 return new Spell(ByteBufCodecs.VAR_INT.decode(buf), Power.CODEC.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
-                        VEC3.decode(buf), VEC3.decode(buf), VEC3.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf), buf.readInt(), buf.readBoolean());
+                        VEC3.decode(buf), VEC3.decode(buf), VEC3.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf), buf.readInt(), buf.readBoolean(),
+                        Mth.clamp(buf.readFloat(), 1f, 8f));
             }
 
             @Override
@@ -52,11 +54,28 @@ public final class PowerPayloads {
                 ByteBufCodecs.VAR_LONG.encode(buf, s.start);
                 buf.writeInt(s.seed);
                 buf.writeBoolean(s.real);
+                buf.writeFloat(s.scale);
             }
         };
 
         @Override
         public Type<Spell> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * Server to clients nearby: {@code caster} began overcharging {@code power} at {@code start} (game time), or
+     * ({@code on} false) let it go. {@code most} is the server's full-charge multiplier, for the HUD.
+     */
+    public record Charge(int caster, Power power, long start, float most, boolean on) implements CustomPacketPayload {
+        public static final Type<Charge> TYPE = new Type<>(AxthersHeros.id("power_charge"));
+        public static final StreamCodec<ByteBuf, Charge> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Charge::caster, Power.CODEC, Charge::power, ByteBufCodecs.VAR_LONG, Charge::start,
+                ByteBufCodecs.FLOAT, Charge::most, ByteBufCodecs.BOOL, Charge::on, Charge::new);
+
+        @Override
+        public Type<Charge> type() {
             return TYPE;
         }
     }

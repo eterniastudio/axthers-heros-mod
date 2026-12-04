@@ -11,30 +11,41 @@ package com.axther.heros.core.power;
  *   <li>{@code flatten}: within it the wave tears down trees and buildings (fully at half the distance).</li>
  *   <li>{@code scorch}: within it the ground is burnt and set alight.</li>
  * </ul>
+ *
+ * An overcharged cast blows each one up by {@link #scaled}: the fireball and the wave grow with the charge, the crater
+ * and the flattened ring a little slower (they cost the server the most), every size capped.
  */
-public enum Blast {
-    //            scale crater wave  flatten scorch fire   thrown launch damage fling  molten style            tint
-    EMBER(        6f,   5.5f,  32f,  14f,    11f,   0.30f, 30,    1.3f,  7f,    1.4f,  false, Style.FIREBALL, 0xFF7A2E),
-    THROWN(       0f,   3f,    14f,  5f,     0f,    0f,    10,    0.9f,  3f,    0.9f,  false, Style.NONE,     0xB57BFF),
-    CRIMSON_RIFT( 0f,   14f,   60f,  30f,    0f,    0f,    160,   1.9f,  10f,   2.0f,  false, Style.NONE,     0xFF1E3C),
-    BLACK_SUN(    11f,  14f,   72f,  36f,    20f,   0.10f, 150,   2.0f,  14f,   2.4f,  false, Style.FIREBALL, 0xFF2A6A),
-    DETONATION(   16f,  20f,   96f,  48f,    34f,   0.14f, 260,   2.4f,  22f,   3.0f,  false, Style.MUSHROOM, 0xFFB347),
-    SINGULARITY(  8f,   10f,   48f,  22f,    0f,    0f,    120,   2.0f,  10f,   2.4f,  false, Style.FIREBALL, 0xA24BFF),
-    STARFALL(     24f,  28f,   128f, 66f,    50f,   0.12f, 320,   2.8f,  30f,   3.4f,  true,  Style.MUSHROOM, 0xFF8A3D),
-    ZENITH(       40f,  42f,   176f, 100f,   78f,   0.10f, 420,   3.3f,  40f,   4.2f,  true,  Style.MUSHROOM, 0xFFC233);
+public final class Blast {
+    // name, scale, crater, wave, flatten, scorch, fire, thrown, launch, damage, fling, molten, style, tint
+    public static final Blast EMBER = new Blast("ember", 6f,   5.5f,  32f,  14f,    11f,   0.30f, 30,    1.3f,  7f,    1.4f,  false, Style.FIREBALL, 0xFF7A2E);
+    public static final Blast THROWN = new Blast("thrown", 0f,   3f,    14f,  5f,     0f,    0f,    10,    0.9f,  3f,    0.9f,  false, Style.NONE,     0xB57BFF);
+    public static final Blast CRIMSON_RIFT = new Blast("crimson_rift", 0f,   14f,   60f,  30f,    0f,    0f,    160,   1.9f,  10f,   2.0f,  false, Style.NONE,     0xFF1E3C);
+    public static final Blast BLACK_SUN = new Blast("black_sun", 11f,  14f,   72f,  36f,    20f,   0.10f, 150,   2.0f,  14f,   2.4f,  false, Style.FIREBALL, 0xFF2A6A);
+    public static final Blast DETONATION = new Blast("detonation", 16f,  20f,   96f,  48f,    34f,   0.14f, 260,   2.4f,  22f,   3.0f,  false, Style.MUSHROOM, 0xFFB347);
+    public static final Blast SINGULARITY = new Blast("singularity", 8f,   10f,   48f,  22f,    0f,    0f,    120,   2.0f,  10f,   2.4f,  false, Style.FIREBALL, 0xA24BFF);
+    public static final Blast STARFALL = new Blast("starfall", 24f,  28f,   128f, 66f,    50f,   0.12f, 320,   2.8f,  30f,   3.4f,  true,  Style.MUSHROOM, 0xFF8A3D);
+    public static final Blast ZENITH = new Blast("zenith", 40f,  42f,   176f, 100f,   78f,   0.10f, 420,   3.3f,  40f,   4.2f,  true,  Style.MUSHROOM, 0xFFC233);
 
     /** How fast the shock wave runs, in blocks per tick (60 blocks a second). */
     public static final double WAVE_SPEED = 3.0;
 
+    /** Caps on an overcharged blast, so the biggest still fits the server's log and Rewind's reach. */
+    public static final float MAX_CRATER = 72f, MAX_WAVE = 400f, MAX_FLATTEN = 200f, MAX_SCORCH = 160f;
+
     public enum Style { NONE, FIREBALL, MUSHROOM }
 
+    /** The blast this one was scaled from (itself when unscaled), and by how much. */
+    public final Blast base;
+    public final float charge;
+    public final String name;
     public final float scale, crater, wave, flatten, scorch, fire, launch, damage, fling;
     public final int thrown, tint;
     public final boolean molten;
     public final Style style;
 
-    Blast(float scale, float crater, float wave, float flatten, float scorch, float fire, int thrown, float launch, float damage,
+    private Blast(String name, float scale, float crater, float wave, float flatten, float scorch, float fire, int thrown, float launch, float damage,
           float fling, boolean molten, Style style, int tint) {
+        this.name = name;
         this.scale = scale;
         this.crater = crater;
         this.wave = wave;
@@ -48,6 +59,33 @@ public enum Blast {
         this.molten = molten;
         this.style = style;
         this.tint = tint;
+        this.base = this;
+        this.charge = 1f;
+    }
+
+    private Blast(Blast b, float k) {
+        this.name = b.name;
+        this.base = b;
+        this.charge = k;
+        this.scale = b.scale * k;
+        this.crater = Math.min(MAX_CRATER, b.crater * (float) Math.pow(k, 0.6));
+        this.wave = Math.min(MAX_WAVE, b.wave * k);
+        this.flatten = Math.min(MAX_FLATTEN, b.flatten * (float) Math.pow(k, 0.85));
+        this.scorch = Math.min(MAX_SCORCH, b.scorch * (float) Math.pow(k, 0.85));
+        this.fire = b.fire;
+        this.thrown = Math.round(b.thrown * (float) Math.pow(k, 0.7));
+        this.launch = b.launch * (float) Math.pow(k, 0.4);
+        this.damage = b.damage * k;
+        this.fling = b.fling * (float) Math.sqrt(k);
+        // overcharged far enough, a blast melts the ground, and a fireball grows into a mushroom cloud
+        this.molten = b.molten || k >= 1.9f;
+        this.style = b.style == Style.FIREBALL && scale >= 20f ? Style.MUSHROOM : b.style;
+        this.tint = b.tint;
+    }
+
+    /** This blast blown up {@code k} times (an overcharged cast); 1 or less gives the blast itself. */
+    public Blast scaled(float k) {
+        return k <= 1.001f ? base : new Blast(base, k);
     }
 
     /** Ticks for the shock wave to reach {@code distance} blocks. */
