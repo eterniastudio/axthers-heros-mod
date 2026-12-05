@@ -629,6 +629,232 @@ public final class FlightCourse {
             }
         }));
         powerLegs();
+        witnessLegs();
+        perfLegs();
+    }
+
+    // ------------------------------------------------------------------ the witness wall
+
+    /**
+     * Identical pale walls, posts and a water trough, one station per power, far enough apart that no blast reaches the
+     * next. Each power is fired at its own copy from the same spot, and photographed from the same stationary camera with
+     * the HUD hidden: the damage should name the power. Then a block is placed in the ruins as a player would, Rewind is
+     * cast, and every block of the station must be back except that one, which stays.
+     */
+    private static final int WITNESS_X0 = 600, WITNESS_Z = 400, WITNESS_STEP = 240;
+    private final java.util.Map<BlockPos, BlockState> witnessBefore = new java.util.HashMap<>();
+    private BlockPos witnessMark;
+    private int witnessMismatch = -1;
+    private boolean witnessMarkKept;
+
+    private void witnessLegs() {
+        com.axther.heros.core.power.Power[] powers = {com.axther.heros.core.power.Power.CRIMSON_RIFT, com.axther.heros.core.power.Power.HORIZON_CLEAVE,
+                com.axther.heros.core.power.Power.FROST, com.axther.heros.core.power.Power.BLACK_SUN, com.axther.heros.core.power.Power.STARFALL,
+                com.axther.heros.core.power.Power.DETONATION, com.axther.heros.core.power.Power.SINGULARITY, com.axther.heros.core.power.Power.ZENITH,
+                com.axther.heros.core.power.Power.EMBER};
+        int[] settle = {80, 60, 40, 150, 200, 120, 130, 260, 40};
+        int[][] mids = {{36, 41, 48}, {18, 24, 34}, {2, 6, 14}, {60, 108, 114}, {100, 126, 140}, {30, 36, 60}, {80, 101, 110}, {150, 172, 200}, {6, 9, 14}};
+        for (int i = 0; i < powers.length; i++) witnessLeg(powers[i], WITNESS_X0 + i * WITNESS_STEP, settle[i], mids[i]);
+    }
+
+    private static float yawTo(double dx, double dz) {
+        return (float) Math.toDegrees(Math.atan2(-dx, dz));
+    }
+
+    private static float pitchTo(double dx, double dy, double dz) {
+        return (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+    }
+
+    private void witnessCamera(int sx) {
+        double cx = sx + 0.5 - 30, cy = GROUND + 14, cz = WITNESS_Z + 0.5 - 8;
+        double tx = sx + 0.5, ty = GROUND + 3, tz = WITNESS_Z + 14;
+        teleport(cx, cy, cz, yawTo(tx - cx, tz - cz), pitchTo(tx - cx, ty - cy, tz - cz));
+    }
+
+    private void witnessLeg(com.axther.heros.core.power.Power power, int sx, int settle, int[] mids) {
+        int cast = 16, rewindAt = cast + settle + 6, length = rewindAt + 150;
+        String id = power.id;
+        legs.add(new Leg("witness-" + id, length, t -> {
+            var srv = mc().getSingleplayerServer();
+            if (t == 0) {
+                release();
+                buildWitness(sx);
+                witnessMismatch = -1;
+                witnessMark = null;
+                com.axther.heros.core.power.PowerTestAccess.destructive(true);
+                com.axther.heros.core.client.power.PowerClient.choose(power);
+                var uid = player().getUUID();
+                srv.execute(() -> com.axther.heros.core.power.PowerTestAccess.resetCooldowns(srv.getPlayerList().getPlayer(uid)));
+                mc().options.setCameraType(CameraType.FIRST_PERSON);
+                witnessCamera(sx);
+            }
+            if (t == 2) mc().options.hideGui = true;
+            if (t == 7) shot("w-" + id + "-0-before");
+            // the caster on the ground before the wall, aiming at its foot
+            if (t == 9) teleport(sx + 0.5, GROUND, WITNESS_Z + 0.5, 0, 6);
+            if (t == cast) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
+            if (t == cast + 1) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+            if (t == cast + 2) witnessCamera(sx);
+            for (int m : mids) if (t == cast + 1 + m) shot(String.format("w-%s-1-%03d", id, m));
+            if (t == cast + settle) shot("w-" + id + "-2-after");
+            if (t == cast + settle + 2) {
+                // a player builds in the ruins after the fight: one block where the wall stood, now gone (or before it)
+                srv.execute(() -> {
+                    var level = srv.overworld();
+                    BlockPos mark = null;
+                    for (int y = 1; y < 6 && mark == null; y++) for (int x = -5; x <= 5 && mark == null; x++) {
+                        BlockPos p = new BlockPos(sx + x, GROUND + y, WITNESS_Z + 14);
+                        if (level.getBlockState(p).isAir()) mark = p;
+                    }
+                    if (mark == null) mark = new BlockPos(sx + 8, GROUND, WITNESS_Z + 13);
+                    level.setBlock(mark, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+                    witnessMark = mark;
+                });
+                com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.REWIND);
+            }
+            if (t == rewindAt) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
+            if (t == rewindAt + 1) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+            if (t == rewindAt + 26) shot("w-" + id + "-3-rewinding");
+            if (t == rewindAt + 40) shot("w-" + id + "-3-rewinding-b");
+            if (t == rewindAt + 140) {
+                shot("w-" + id + "-4-rewound");
+                srv.execute(() -> {
+                    var level = srv.overworld();
+                    int bad = 0;
+                    for (var e : witnessBefore.entrySet()) {
+                        if (e.getKey().equals(witnessMark)) continue;
+                        if (!level.getBlockState(e.getKey()).is(e.getValue().getBlock())) {
+                            if (bad < 6) System.out.println("COURSE_NOTE witness " + id + " block at " + e.getKey().toShortString() + " is "
+                                    + level.getBlockState(e.getKey()) + ", was " + e.getValue());
+                            bad++;
+                        }
+                    }
+                    witnessMarkKept = witnessMark != null && level.getBlockState(witnessMark).is(Blocks.GOLD_BLOCK);
+                    witnessMismatch = bad;
+                });
+            }
+            if (t == length - 1) {
+                mc().options.hideGui = false;
+                com.axther.heros.core.power.PowerTestAccess.destructive(null);
+                expect(witnessMismatch == 0, "after Rewind every block of the " + id + " witness station is back (" + witnessMismatch + " differ)");
+                expect(witnessMarkKept, "the block a player placed after the " + id + " fight stays through Rewind");
+                srv.execute(() -> { if (witnessMark != null) srv.overworld().setBlock(witnessMark, Blocks.AIR.defaultBlockState(), 3); });
+            }
+        }));
+    }
+
+    /** The station: a pale wall across the aim, posts behind it and a water trough before it; its blocks recorded. */
+    private void buildWitness(int sx) {
+        var srv = mc().getSingleplayerServer();
+        srv.execute(() -> {
+            var level = srv.overworld();
+            int z0 = WITNESS_Z;
+            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+            for (int x = -6; x <= 6; x++) for (int y = 0; y <= 6; y++) level.setBlock(m.set(sx + x, GROUND + y, z0 + 14), Blocks.WHITE_CONCRETE.defaultBlockState(), 3);
+            for (int x = -6; x <= 6; x += 3) for (int y = 0; y <= 7; y++) level.setBlock(m.set(sx + x, GROUND + y, z0 + 20), Blocks.QUARTZ_PILLAR.defaultBlockState(), 3);
+            for (int x = -3; x <= 3; x++) for (int z = 9; z <= 11; z++) level.setBlock(m.set(sx + x, GROUND - 1, z0 + z), Blocks.WATER.defaultBlockState(), 3);
+            witnessBefore.clear();
+            for (int x = -12; x <= 12; x++) for (int y = -3; y <= 12; y++) for (int z = -2; z <= 26; z++) {
+                BlockPos p = new BlockPos(sx + x, GROUND + y, z0 + z);
+                witnessBefore.put(p, level.getBlockState(p));
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------ performance scenes
+
+    /**
+     * The same three scenes on every build, at the same camera: an ordinary fight, one fully charged Zenith, and five
+     * ultimates at once followed by Rewind. Frame times come from the per-leg table; server tick times and peak terrain
+     * work are sampled here.
+     */
+    private static final int PERF_X = 3000, PERF_Z = 400;
+    private final Map<String, List<Long>> serverTicks = new LinkedHashMap<>();
+    private final Map<String, int[]> peaks = new LinkedHashMap<>();
+    private int lastServerTick = -1;
+
+    private void sampleServer() {
+        var srv = mc().getSingleplayerServer();
+        if (srv == null) return;
+        String name = legName();
+        if (!name.startsWith("perf") && !name.startsWith("witness")) {
+            lastServerTick = srv.getTickCount();
+            return;
+        }
+        int now = srv.getTickCount();
+        long[] times = srv.getTickTimesNanos();
+        if (lastServerTick >= 0) {
+            for (int t = Math.max(lastServerTick + 1, now - 99); t <= now; t++) serverTicks.computeIfAbsent(name, k -> new ArrayList<>()).add(times[t % times.length]);
+        }
+        lastServerTick = now;
+        int displays = 0;
+        for (var e : mc().level.entitiesForRendering()) if (e instanceof net.minecraft.world.entity.Display.BlockDisplay) displays++;
+        int[] p = peaks.computeIfAbsent(name, k -> new int[3]);
+        p[0] = Math.max(p[0], com.axther.heros.core.power.PowerTerrain.jobs());
+        p[1] = Math.max(p[1], displays);
+        p[2] = Math.max(p[2], com.axther.heros.core.power.PowerTerrain.flying());
+    }
+
+    private void perfCast(com.axther.heros.core.power.Power power, int t, int at) {
+        if (t == at) {
+            com.axther.heros.core.client.power.PowerClient.choose(power);
+            com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
+        }
+        if (t == at + 1) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+    }
+
+    private void perfStart() {
+        release();
+        var srv = mc().getSingleplayerServer();
+        var uid = player().getUUID();
+        srv.execute(() -> com.axther.heros.core.power.PowerTestAccess.resetCooldowns(srv.getPlayerList().getPlayer(uid)));
+        teleport(PERF_X + 0.5, GROUND + 6, PERF_Z + 0.5, 0, 10);
+        third();
+    }
+
+    private void perfLegs() {
+        legs.add(new Leg("perf-fight", 200, t -> {
+            if (t == 0) { perfStart(); com.axther.heros.core.power.PowerTestAccess.destructive(true); spawnPigsAt(PERF_X, PERF_Z, 14, 6); }
+            perfCast(com.axther.heros.core.power.Power.EMBER, t, 10);
+            perfCast(com.axther.heros.core.power.Power.FROST, t, 30);
+            perfCast(com.axther.heros.core.power.Power.EMBER, t, 50);
+            perfCast(com.axther.heros.core.power.Power.EMBER, t, 75);
+            if (t == 100) { com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.TELEKINESIS); com.axther.heros.core.client.power.PowerClient.CAST.setDown(true); }
+            if (t == 140) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+            perfCast(com.axther.heros.core.power.Power.FROST, t, 160);
+            if (t == 120) shot("perf-fight");
+        }));
+        legs.add(new Leg("perf-zenith", 400, t -> {
+            int hold = com.axther.heros.core.power.Overcharge.FULL + 8;
+            if (t == 0) { perfStart(); setLook(0, 30); }
+            if (t == 6) { com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.ZENITH); com.axther.heros.core.client.power.PowerClient.CAST.setDown(true); }
+            if (t == 6 + hold) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+            if (t == 6 + hold + 4) setLook(20, -6);
+            if (t == 6 + hold + 175) shot("perf-zenith");
+        }));
+        legs.add(new Leg("perf-storm", 420, t -> {
+            if (t == 0) { perfStart(); setLook(0, 22); }
+            com.axther.heros.core.power.Power[] five = {com.axther.heros.core.power.Power.BLACK_SUN, com.axther.heros.core.power.Power.DETONATION,
+                    com.axther.heros.core.power.Power.SINGULARITY, com.axther.heros.core.power.Power.TEMPEST, com.axther.heros.core.power.Power.STARFALL};
+            for (int i = 0; i < five.length; i++) perfCast(five[i], t, 6 + i * 4);
+            if (t == 30) setLook(20, -4);
+            if (t == 130) shot("perf-storm");
+            perfCast(com.axther.heros.core.power.Power.REWIND, t, 240);
+            if (t == 419) com.axther.heros.core.power.PowerTestAccess.destructive(null);
+        }));
+    }
+
+    private void spawnPigsAt(double x, double z, double ahead, int n) {
+        var srv = mc().getSingleplayerServer();
+        srv.execute(() -> {
+            var level = srv.overworld();
+            for (int i = 0; i < n; i++) {
+                var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+                if (pig == null) continue;
+                pig.moveTo(x + (i - (n - 1) / 2.0) * 2.5, GROUND, z + ahead + (i % 2) * 2, 0, 0);
+                level.addFreshEntity(pig);
+            }
+        });
     }
 
     // ------------------------------------------------------------------ powers
@@ -1101,6 +1327,7 @@ public final class FlightCourse {
         double palm = com.axther.heros.core.client.flight.avatar.HandReach.palmHeight();
         if (!Double.isNaN(palm)) reach.add(palm);
         legs.get(leg).step().accept(age);
+        sampleServer();
         if (freestyle()) traceTick();
         if (sequence != null && age >= seqFrom && age <= seqTo && (age - seqFrom) % seqEvery == 0) {
             shot("seq/" + sequence + "-" + String.format("%03d", (age - seqFrom) / seqEvery));
@@ -1326,6 +1553,18 @@ public final class FlightCourse {
             double avg = Arrays.stream(ns).average().orElse(0) / 1e6;
             report.add(String.format("%-22s %5d %6.2f %6.2f %6.2f %6.2f %7.2f  %5.1f fps", e.getKey(), ns.length, avg,
                     pct(ns, 0.5), pct(ns, 0.95), pct(ns, 0.99), ns[ns.length - 1] / 1e6, 1000 / avg));
+        }
+        if (!serverTicks.isEmpty()) {
+            report.add("");
+            report.add("Server tick times per leg (ms): ticks avg p50 p95 max; peak terrain jobs, block displays, blocks flying home");
+            for (var e : serverTicks.entrySet()) {
+                long[] ns = e.getValue().stream().mapToLong(Long::longValue).sorted().toArray();
+                if (ns.length < 5) continue;
+                double avg = Arrays.stream(ns).average().orElse(0) / 1e6;
+                int[] pk = peaks.getOrDefault(e.getKey(), new int[3]);
+                report.add(String.format("%-26s %5d %6.2f %6.2f %6.2f %7.2f   jobs %d displays %d flying %d", e.getKey(), ns.length, avg,
+                        pct(ns, 0.5), pct(ns, 0.95), ns[ns.length - 1] / 1e6, pk[0], pk[1], pk[2]));
+            }
         }
         var w = mc().getWindow();
         report.add("");

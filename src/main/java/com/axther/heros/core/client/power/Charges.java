@@ -83,6 +83,11 @@ public final class Charges {
         }
         Gather g = LIVE.get(msg.caster());
         if (g == null || !g.on) return;
+        if (msg.cancelled()) {
+            // dropped, not let go: it simply fades, with no release thrown out
+            LIVE.remove(msg.caster());
+            return;
+        }
         g.endLevel = Overcharge.level(level.getGameTime() - g.start);
         g.on = false;
         g.endAt = level.getGameTime();
@@ -201,7 +206,7 @@ public final class Charges {
         boolean inside = mine && Minecraft.getInstance().options.getCameraType().isFirstPerson();
 
         // the ground trembles more and more
-        if (age % 2 == 0 && close > 0) ClientFx.addShake((0.02f + 0.13f * k * k) * close, 4);
+        if (age % 2 == 0 && close > 0) ClientFx.addShake((0.02f + 0.13f * k * k) * close * PowerClientConfig.shake(), 4);
 
         // the sound of it building
         if (age % 5 == 0) play(level, feet, SoundEvents.BEACON_AMBIENT, 0.6f + 1.6f * k, 0.5f + 1.3f * k);
@@ -212,7 +217,7 @@ public final class Charges {
             play(level, mid, SoundEvents.BEACON_POWER_SELECT, 2f, 0.6f);
             play(level, mid, SoundEvents.WARDEN_SONIC_CHARGE, 2.5f, 0.7f);
             play(level, mid, SoundEvents.TOTEM_USE, 0.8f, 1.5f);
-            if (close > 0) ClientFx.addShake(0.5f * close, 14);
+            if (close > 0) ClientFx.addShake(0.5f * close * PowerClientConfig.shake(), 14);
         }
         if (g.full && age % 20 == 0) play(level, mid, SoundEvents.WARDEN_HEARTBEAT, 3f, 0.7f);
 
@@ -266,8 +271,8 @@ public final class Charges {
         play(level, mid, SoundEvents.WARDEN_SONIC_BOOM, 1f + 2f * k, 1.3f - 0.5f * k);
         play(level, mid, SoundEvents.TRIDENT_THUNDER, 0.6f + 1.4f * k, 0.8f);
         if (close > 0) {
-            ClientFx.addShake((0.25f + 0.7f * k) * close, 16);
-            FlightCamera.impactPunch((0.3f + 0.9f * k) * close);
+            ClientFx.addShake((0.25f + 0.7f * k) * close * PowerClientConfig.shake(), 16);
+            if (PowerClientConfig.fovEffects()) FlightCamera.impactPunch((0.3f + 0.9f * k) * close);
             if (k > 0.55f && PowerClientConfig.impactFrames()) PowerPost.impact(mid, (0.5f + 0.5f * k) * close, g.power.color);
         }
         RandomSource r = level.random;

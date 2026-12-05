@@ -157,8 +157,8 @@ final class Nukes {
             hear(level, ear, SoundEvents.ENDER_DRAGON_GROWL, 0.6f + 1.6f * k, 0.5f);
             hear(level, ear, SoundEvents.TRIDENT_THUNDER.value(), 1f + 2f * k, 0.5f);
         }
-        ClientFx.addShake(0.35f + 1.25f * k * size, 26 + Math.round(60 * k * size));
-        FlightCamera.impactPunch(Math.min(1.5f, 0.3f + 1.1f * k * size));
+        ClientFx.addShake((0.35f + 1.25f * k * size) * PowerClientConfig.shake(), 26 + Math.round(60 * k * size));
+        if (PowerClientConfig.fovEffects()) FlightCamera.impactPunch(Math.min(1.5f, 0.3f + 1.1f * k * size));
         // the gust: grit and smoke streaming past, away from the blast
         Vec3 away = ear.subtract(b.at).multiply(1, 0, 1);
         away = away.lengthSqr() < 1e-3 ? new Vec3(1, 0, 0) : away.normalize();
@@ -184,7 +184,7 @@ final class Nukes {
             if (!b.arrived && front >= dist - 1) arrive(level, b, dist);
             // the ground keeps shaking while the fireball burns
             if (spec.style != Blast.Style.NONE && a < 40 + 60 * size && (int) a % 5 == 0 && dist < spec.wave * 1.5f) {
-                ClientFx.addShake((0.06f + 0.16f * size) * (1f - dist / (spec.wave * 1.5f)), 12);
+                ClientFx.addShake((0.06f + 0.16f * size) * (1f - dist / (spec.wave * 1.5f)) * PowerClientConfig.shake(), 12);
             }
             // the front: a wall of dust and smoke rolling out along the ground, bursting as it goes
             if (front < spec.wave + 4) {

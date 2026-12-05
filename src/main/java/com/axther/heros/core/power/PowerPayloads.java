@@ -15,14 +15,39 @@ public final class PowerPayloads {
     static final StreamCodec<ByteBuf, Vec3> VEC3 = StreamCodec.composite(
             ByteBufCodecs.DOUBLE, Vec3::x, ByteBufCodecs.DOUBLE, Vec3::y, ByteBufCodecs.DOUBLE, Vec3::z, Vec3::new);
 
-    /** Client to server: the cast key went down ({@code pressed}) or up, with the power selected on the wheel. */
-    public record Cast(Power power, boolean pressed) implements CustomPacketPayload {
+    /**
+     * Client to server: the cast key went down ({@link #PRESS}) or up ({@link #RELEASE}) with the power that was equipped
+     * when it went down, or the press was abandoned ({@link #CANCEL}: the game lost focus, a screen opened, the world
+     * changed). A cancel never casts: a charge is dropped and a grip lets go without a throw.
+     */
+    public record Cast(Power power, byte action) implements CustomPacketPayload {
+        public static final byte PRESS = 0, RELEASE = 1, CANCEL = 2;
         public static final Type<Cast> TYPE = new Type<>(AxthersHeros.id("power_cast"));
         public static final StreamCodec<ByteBuf, Cast> CODEC = StreamCodec.composite(
-                Power.CODEC, Cast::power, ByteBufCodecs.BOOL, Cast::pressed, Cast::new);
+                Power.CODEC, Cast::power, ByteBufCodecs.BYTE, Cast::action, Cast::new);
+
+        public boolean pressed() {
+            return action == PRESS;
+        }
 
         @Override
         public Type<Cast> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * Server to a player: the rules the wheel shows (powers allowed at all, ultimates allowed, terrain destruction, the
+     * full-charge multiplier). Sent on login and whenever the server config changes.
+     */
+    public record Rules(boolean enabled, boolean ultimates, boolean destructive, float overcharge) implements CustomPacketPayload {
+        public static final Type<Rules> TYPE = new Type<>(AxthersHeros.id("power_rules"));
+        public static final StreamCodec<ByteBuf, Rules> CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, Rules::enabled, ByteBufCodecs.BOOL, Rules::ultimates, ByteBufCodecs.BOOL, Rules::destructive,
+                ByteBufCodecs.FLOAT, Rules::overcharge, Rules::new);
+
+        @Override
+        public Type<Rules> type() {
             return TYPE;
         }
     }
@@ -66,13 +91,14 @@ public final class PowerPayloads {
 
     /**
      * Server to clients nearby: {@code caster} began overcharging {@code power} at {@code start} (game time), or
-     * ({@code on} false) let it go. {@code most} is the server's full-charge multiplier, for the HUD.
+     * ({@code on} false) let it go, or ({@code cancelled}) dropped it without casting: no release is shown.
+     * {@code most} is the server's full-charge multiplier, for the HUD.
      */
-    public record Charge(int caster, Power power, long start, float most, boolean on) implements CustomPacketPayload {
+    public record Charge(int caster, Power power, long start, float most, boolean on, boolean cancelled) implements CustomPacketPayload {
         public static final Type<Charge> TYPE = new Type<>(AxthersHeros.id("power_charge"));
         public static final StreamCodec<ByteBuf, Charge> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Charge::caster, Power.CODEC, Charge::power, ByteBufCodecs.VAR_LONG, Charge::start,
-                ByteBufCodecs.FLOAT, Charge::most, ByteBufCodecs.BOOL, Charge::on, Charge::new);
+                ByteBufCodecs.FLOAT, Charge::most, ByteBufCodecs.BOOL, Charge::on, ByteBufCodecs.BOOL, Charge::cancelled, Charge::new);
 
         @Override
         public Type<Charge> type() {

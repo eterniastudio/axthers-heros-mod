@@ -96,6 +96,8 @@ public final class PowerPost {
 
     /** The world recoloured: the strongest domain this frame wins. */
     static void domain(int mode, float amount) {
+        // reduced effects: the world is never recoloured or inverted, only lightly tinted
+        if (PowerClientConfig.reduced()) amount *= 0.25f;
         if (amount > domainAmount) {
             domainMode = mode;
             domainAmount = Mth.clamp(amount, 0, 1);
@@ -103,6 +105,7 @@ public final class PowerPost {
     }
 
     static void whiteout(int rgb, float amount) {
+        if (!PowerClientConfig.flashes()) return;
         if (amount <= whiteAmount) return;
         whiteAmount = Mth.clamp(amount, 0, 1);
         whiteR = ((rgb >> 16) & 255) / 255f;
@@ -121,6 +124,7 @@ public final class PowerPost {
 
     /** A blinding flash: the whole picture overexposed (0..1). */
     static void exposure(float amount) {
+        if (!PowerClientConfig.flashes()) amount *= 0.15f;
         exposure = Math.max(exposure, Mth.clamp(amount, 0, 1.5f));
     }
 
@@ -129,6 +133,7 @@ public final class PowerPost {
     }
 
     static void rune(float amount, float slash, float split, float angle) {
+        if (PowerClientConfig.reduced()) return;
         if (amount <= runeAmount) return;
         runeAmount = amount;
         runeSlash = slash;

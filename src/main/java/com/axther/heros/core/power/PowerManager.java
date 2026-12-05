@@ -87,12 +87,42 @@ public final class PowerManager {
         // spells end before the world is saved on the way down, so nothing is saved frozen
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppingEvent e) -> INSTANCE.clear());
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> INSTANCE.clear());
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
+            if (e.getEntity() instanceof ServerPlayer p) CoreNet.send(p, rules());
+        });
+        // a world change abandons a held cast: the charge is dropped and the grip lets go, nothing is thrown or cast
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> {
+            if (e.getEntity() instanceof ServerPlayer p) INSTANCE.cancel(p);
+        });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) -> {
             if (!e.getLevel().isClientSide()) ServerSpell.thawStale(e.getEntity());
         });
     }
 
+    /** The rules the wheel shows. */
+    public static PowerPayloads.Rules rules() {
+        return new PowerPayloads.Rules(PowerConfig.get(PowerConfig.ENABLED), PowerConfig.get(PowerConfig.ULTIMATES),
+                PowerConfig.destructive(), PowerConfig.overcharge());
+    }
+
+    /** Tells every player the rules again (the server config changed). */
+    public static void sendRules() {
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
+        PowerPayloads.Rules rules = rules();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) CoreNet.send(p, rules);
+    }
+
     // ------------------------------------------------------------------ casting
+
+    /** A cast key went down or up, or the press was abandoned ({@link PowerPayloads.Cast#CANCEL}). */
+    public void cast(ServerPlayer p, Power power, byte action) {
+        if (action == PowerPayloads.Cast.CANCEL) {
+            cancel(p);
+            return;
+        }
+        cast(p, power, action == PowerPayloads.Cast.PRESS);
+    }
 
     /** A cast key went down or up. */
     public void cast(ServerPlayer p, Power power, boolean pressed) {
@@ -123,7 +153,19 @@ public final class PowerManager {
             return;
         }
         charging.put(p.getUUID(), new Charging(p, power, now));
-        broadcast(p.serverLevel(), p.position(), new PowerPayloads.Charge(p.getId(), power, now, PowerConfig.overcharge(), true));
+        broadcast(p.serverLevel(), p.position(), new PowerPayloads.Charge(p.getId(), power, now, PowerConfig.overcharge(), true, false));
+    }
+
+    /**
+     * The press was abandoned (focus lost, a screen opened, the world changed, the hero died): a charge is dropped
+     * without casting and a grip lets go without a throw. Only the player's own press is ever cancelled.
+     */
+    public void cancel(ServerPlayer p) {
+        release(p, false);
+        Charging c = charging.remove(p.getUUID());
+        if (c != null) {
+            broadcast(p.serverLevel(), p.position(), new PowerPayloads.Charge(p.getId(), c.power(), c.start(), PowerConfig.overcharge(), false, true));
+        }
     }
 
     /** The key came up: the blast goes off, as big as the hold earned. */
@@ -131,7 +173,7 @@ public final class PowerManager {
         Charging c = charging.remove(p.getUUID());
         if (c == null) return;
         long now = p.serverLevel().getGameTime();
-        broadcast(p.serverLevel(), p.position(), new PowerPayloads.Charge(p.getId(), c.power(), c.start(), PowerConfig.overcharge(), false));
+        broadcast(p.serverLevel(), p.position(), new PowerPayloads.Charge(p.getId(), c.power(), c.start(), PowerConfig.overcharge(), false, false));
         float level = Overcharge.level(now - c.start());
         start(p, c.power(), Overcharge.multiplier(level, PowerConfig.overcharge()), false);
     }
@@ -152,7 +194,7 @@ public final class PowerManager {
             ServerPlayer p = c.caster();
             if (p.isRemoved() || !p.isAlive()) {
                 charging.remove(p.getUUID());
-                broadcast(p.serverLevel(), p.position(), new PowerPayloads.Charge(p.getId(), c.power(), c.start(), PowerConfig.overcharge(), false));
+                broadcast(p.serverLevel(), p.position(), new PowerPayloads.Charge(p.getId(), c.power(), c.start(), PowerConfig.overcharge(), false, true));
                 continue;
             }
             ServerLevel level = p.serverLevel();

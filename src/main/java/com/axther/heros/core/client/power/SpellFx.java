@@ -145,8 +145,13 @@ public final class SpellFx {
     public static void onCooldown(PowerPayloads.Cooldown msg) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        READY[msg.power().ordinal()] = mc.level.getGameTime() + msg.ticks();
-        TOTAL[msg.power().ordinal()] = Math.max(1, msg.ticks());
+        int i = msg.power().ordinal();
+        long now = mc.level.getGameTime();
+        long left = READY[i] - now;
+        // a refused cast re-sends what is left: the sweep carries on where it was instead of starting over
+        boolean same = left > 0 && Math.abs(left - msg.ticks()) <= 2;
+        READY[i] = now + msg.ticks();
+        if (!same) TOTAL[i] = Math.max(1, msg.ticks());
     }
 
     /** 0 ready .. 1 just cast. */
@@ -199,7 +204,7 @@ public final class SpellFx {
     /** Camera shake falling off over {@code reach} blocks. */
     private static void shake(Vec3 at, float intensity, int ticks, float reach) {
         float k = 1f - Mth.clamp((float) camDist(at) / reach, 0f, 1f);
-        if (k > 0) ClientFx.addShake(intensity * k * k, ticks);
+        if (k > 0) ClientFx.addShake(intensity * k * k * PowerClientConfig.shake(), ticks);
     }
 
     /** How much of a domain the viewer is in: full within {@code radius}, gone past twice it. */
@@ -240,12 +245,12 @@ public final class SpellFx {
         if (k <= 0.02f) return;
         if (PowerClientConfig.impactFrames()) PowerPost.impact(at, k, tint);
         if (PowerClientConfig.hitStop() && k > 0.4f && hitStopTicks > 0) ClientFx.hitStop(Math.round(hitStopTicks * Math.min(1f, k)));
-        com.axther.heros.core.client.flight.FlightCamera.impactPunch(k);
+        if (PowerClientConfig.fovEffects()) com.axther.heros.core.client.flight.FlightCamera.impactPunch(k);
         com.axther.heros.core.client.fx.FlightPost.shockwave(at.add(0, 1.2, 0), com.axther.heros.core.client.fx.FlightPost.WaveKind.AIR_SHELL,
                 12 + 30 * strength, 1.2f * strength, 1.6f, 18 + Math.round(10 * strength));
         com.axther.heros.core.client.fx.FlightPost.shockwave(at.add(0, 0.1, 0), com.axther.heros.core.client.fx.FlightPost.WaveKind.GROUND_WARM,
                 10 + 34 * strength, 0.9f * strength, 1.2f, 22 + Math.round(12 * strength));
-        com.axther.heros.core.client.fx.FlightPost.flash(at, 0.5f * strength, 90, 8);
+        if (PowerClientConfig.flashes()) com.axther.heros.core.client.fx.FlightPost.flash(at, 0.5f * strength, 90, 8);
         // the dust wave: a ring of grit running out along the ground
         int n = count(40 + 80 * strength);
         for (int i = 0; i < n; i++) {

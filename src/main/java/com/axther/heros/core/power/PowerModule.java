@@ -12,13 +12,16 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 /** Entry point of powers (common side). The client half is {@code core.client.power.PowerClient}. */
 public final class PowerModule {
     /** Bump when any power payload's wire format changes. */
-    private static final String PROTOCOL = "3";
+    private static final String PROTOCOL = "4";
 
     private PowerModule() {}
 
     public static void init(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.SERVER, PowerConfig.SPEC, "axthers_heros-powers-server.toml");
         modBus.addListener(PowerModule::registerPayloads);
+        modBus.addListener((net.neoforged.fml.event.config.ModConfigEvent.Reloading e) -> {
+            if (e.getConfig().getSpec() == PowerConfig.SPEC) PowerManager.sendRules();
+        });
         PowerManager.init();
         PowerGameTests.register();
     }
@@ -27,13 +30,14 @@ public final class PowerModule {
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(PROTOCOL);
         registrar.playToServer(PowerPayloads.Cast.TYPE, PowerPayloads.Cast.CODEC, (msg, ctx) -> {
-            if (ctx.player() instanceof ServerPlayer p) PowerManager.INSTANCE.cast(p, msg.power(), msg.pressed());
+            if (ctx.player() instanceof ServerPlayer p) PowerManager.INSTANCE.cast(p, msg.power(), msg.action());
         });
         registrar.playToClient(PowerPayloads.Spell.TYPE, PowerPayloads.Spell.CODEC, (msg, ctx) -> SpellFx.onSpell(msg));
         registrar.playToClient(PowerPayloads.Charge.TYPE, PowerPayloads.Charge.CODEC, (msg, ctx) -> com.axther.heros.core.client.power.Charges.onCharge(msg));
         registrar.playToClient(PowerPayloads.Beat.TYPE, PowerPayloads.Beat.CODEC, (msg, ctx) -> SpellFx.onBeat(msg));
         registrar.playToClient(PowerPayloads.Returns.TYPE, PowerPayloads.Returns.CODEC, (msg, ctx) -> com.axther.heros.core.client.power.Returns.onReturns(msg));
         registrar.playToClient(PowerPayloads.Grip.TYPE, PowerPayloads.Grip.CODEC, (msg, ctx) -> SpellFx.onGrip(msg));
+        registrar.playToClient(PowerPayloads.Rules.TYPE, PowerPayloads.Rules.CODEC, (msg, ctx) -> com.axther.heros.core.client.power.PowerClient.onRules(msg));
         registrar.playToClient(PowerPayloads.Cooldown.TYPE, PowerPayloads.Cooldown.CODEC, (msg, ctx) -> SpellFx.onCooldown(msg));
     }
 }
