@@ -14,21 +14,21 @@
 | Gestures | `flinch` | 0.35 | False | Hurt, or a crash into a wall | not automated |
 | Gestures | `release` | 0.6 | False | H released in mid-air | not automated |
 | Gestures | `swing` | 0.3 | False | Arm swing while flying | not automated |
-| Power gestures | `cast_grip` | 0.8 | False | Telekinesis cast in flight: a guiding hand (`art/powers/power_gestures.py`) | VERIFY_cast_grip |
+| Power gestures | `cast_grip` | 0.8 | False | Telekinesis cast in flight: a guiding hand (`art/powers/power_gestures.py`) | course |
 | Power gestures | `cast_grip_mirror` | 0.8 | False | Mirror of `cast_grip`, for a left-handed player | not automated |
-| Power gestures | `cast_flick` | 0.4 | False | Ember cast in flight: a finger flick (`art/powers/power_gestures.py`) | VERIFY_cast_flick |
+| Power gestures | `cast_flick` | 0.4 | False | Ember cast in flight: a finger flick (`art/powers/power_gestures.py`) | course |
 | Power gestures | `cast_flick_mirror` | 0.4 | False | Mirror of `cast_flick`, for a left-handed player | not automated |
-| Power gestures | `cast_sweep` | 0.65 | False | Frost cast in flight: an open palm swept across (`art/powers/power_gestures.py`) | VERIFY_cast_sweep |
+| Power gestures | `cast_sweep` | 0.65 | False | Frost cast in flight: an open palm swept across (`art/powers/power_gestures.py`) | course |
 | Power gestures | `cast_sweep_mirror` | 0.65 | False | Mirror of `cast_sweep`, for a left-handed player | not automated |
-| Power gestures | `cast_cut` | 0.6 | False | Crimson Rift cast in flight: two fingers cutting a diagonal (`art/powers/power_gestures.py`) | VERIFY_cast_cut |
+| Power gestures | `cast_cut` | 0.6 | False | Crimson Rift cast in flight: two fingers cutting a diagonal (`art/powers/power_gestures.py`) | course |
 | Power gestures | `cast_cut_mirror` | 0.6 | False | Mirror of `cast_cut`, for a left-handed player | not automated |
-| Power gestures | `cast_level` | 0.7 | False | Horizon Cleave cast in flight: a palm held level (`art/powers/power_gestures.py`) | VERIFY_cast_level |
+| Power gestures | `cast_level` | 0.7 | False | Horizon Cleave cast in flight: a palm held level (`art/powers/power_gestures.py`) | course |
 | Power gestures | `cast_level_mirror` | 0.7 | False | Mirror of `cast_level`, for a left-handed player | not automated |
-| Power gestures | `cast_raise` | 1.2 | False | Zenith cast in flight: an arm raised, bearing weight (`art/powers/power_gestures.py`) | VERIFY_cast_raise |
+| Power gestures | `cast_raise` | 1.2 | False | Zenith cast in flight: an arm raised, bearing weight (`art/powers/power_gestures.py`) | course |
 | Power gestures | `cast_raise_mirror` | 1.2 | False | Mirror of `cast_raise`, for a left-handed player | not automated |
-| Power gestures | `cast_draw` | 0.9 | False | Singularity cast in flight: elbows drawn in (`art/powers/power_gestures.py`) | VERIFY_cast_draw |
+| Power gestures | `cast_draw` | 0.9 | False | Singularity cast in flight: elbows drawn in (`art/powers/power_gestures.py`) | course |
 | Power gestures | `cast_draw_mirror` | 0.9 | False | Mirror of `cast_draw`, for a left-handed player | not automated |
-| Power gestures | `cast_turn` | 0.9 | False | Rewind cast in flight: a hand turned like a clock hand (`art/powers/power_gestures.py`) | VERIFY_cast_turn |
+| Power gestures | `cast_turn` | 0.9 | False | Rewind cast in flight: a hand turned like a clock hand (`art/powers/power_gestures.py`) | course |
 | Power gestures | `cast_turn_mirror` | 0.9 | False | Mirror of `cast_turn`, for a left-handed player | not automated |
 | Hover | `anime_hover` | 2.2 | True | Hovering (mode HOVER) | course |
 | Hover | `anime_hover_mirror` | 2.2 | True | Mirror of `anime_hover`, for a left-handed player (main hand set to left) | course |

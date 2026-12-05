@@ -1,0 +1,53 @@
+COURSE_OK [takeoff] H takes off into hero flight
+COURSE_OK [takeoff] the flight wind (the elytra loop) starts with the takeoff
+COURSE_OK [takeoff] the boost key shares R with Iris's shader reload, and the player is told once
+COURSE_OK [power-wheel] pointing on the wheel and letting go chooses that power: EMBER
+COURSE_OK [power-wheel] a quick tap of the wheel key steps to the next power on the same page (FROST)
+COURSE_OK [power-telekinesis] holding the cast key grips the pig in front and holds it up
+COURSE_OK [power-ember] ember starts its look on the client
+COURSE_OK [power-ember] ember draws 1 set pieces at once (at least 1)
+COURSE_OK [power-ember] ember draws its shape as world geometry too (81 shapes at most in a frame)
+COURSE_OK [power-frost] frost starts its look on the client
+COURSE_OK [power-frost] frost draws 0 set pieces at once (at least 0)
+COURSE_OK [power-frost] frost draws its shape as world geometry too (400 shapes at most in a frame)
+COURSE_OK [power-crimson-rift] crimson_rift starts its look on the client
+COURSE_OK [power-crimson-rift] crimson_rift draws 2 set pieces at once (at least 2)
+COURSE_OK [power-crimson-rift] crimson_rift draws its shape as world geometry too (175 shapes at most in a frame)
+COURSE_OK [power-black-sun] black_sun starts its look on the client
+COURSE_OK [power-black-sun] black_sun draws 2 set pieces at once (at least 2)
+COURSE_OK [power-black-sun] black_sun draws its shape as world geometry too (604 shapes at most in a frame)
+COURSE_OK [power-detonation] detonation starts its look on the client
+COURSE_OK [power-detonation] detonation draws 6 set pieces at once (at least 3)
+COURSE_OK [power-detonation] detonation draws its shape as world geometry too (252 shapes at most in a frame)
+COURSE_OK [power-singularity] singularity starts its look on the client
+COURSE_OK [power-singularity] singularity draws 3 set pieces at once (at least 2)
+COURSE_OK [power-singularity] singularity draws its shape as world geometry too (192 shapes at most in a frame)
+COURSE_OK [power-tempest] tempest starts its look on the client
+COURSE_OK [power-tempest] tempest draws 2 set pieces at once (at least 2)
+COURSE_OK [power-tempest] tempest draws its shape as world geometry too (122 shapes at most in a frame)
+COURSE_OK [power-rewind] rewind starts its look on the client
+COURSE_OK [power-rewind] rewind draws 1 set pieces at once (at least 1)
+COURSE_OK [power-rewind] rewind draws its shape as world geometry too (145 shapes at most in a frame)
+COURSE_OK [power-stasis] stasis starts its look on the client
+COURSE_OK [power-stasis] stasis draws 1 set pieces at once (at least 1)
+COURSE_OK [power-stasis] stasis draws its shape as world geometry too (269 shapes at most in a frame)
+COURSE_OK [power-horizon-cleave] horizon_cleave starts its look on the client
+COURSE_OK [power-horizon-cleave] horizon_cleave draws 1 set pieces at once (at least 1)
+COURSE_OK [power-horizon-cleave] horizon_cleave draws its shape as world geometry too (320 shapes at most in a frame)
+COURSE_OK [power-starfall] starfall starts its look on the client
+COURSE_OK [power-starfall] starfall draws 3 set pieces at once (at least 2)
+COURSE_OK [power-starfall] starfall draws its shape as world geometry too (64 shapes at most in a frame)
+COURSE_OK [power-zenith] zenith starts its look on the client
+COURSE_OK [power-zenith] zenith draws 2 set pieces at once (at least 2)
+COURSE_OK [power-zenith] zenith draws its shape as world geometry too (452 shapes at most in a frame)
+COURSE_OK [power-summary] the powers post pipeline was attached while spells ran
+COURSE_OK [power-summary] a frame described 6 set pieces at once
+COURSE_OK [power-summary] chunks of ground flew (1800 at once)
+COURSE_OK [power-summary] the powers shader never failed
+COURSE_OK [witness-crimson_rift] Rewind is cast at the crimson_rift station
+COURSE_OK [witness-crimson_rift] after Rewind every block of the crimson_rift witness station is back (0 differ)
+COURSE_OK [witness-crimson_rift] the block a player placed after the crimson_rift fight stays through Rewind
+COURSE_OK [witness-black_sun] Rewind is cast at the black_sun station
+COURSE_OK [witness-black_sun] after Rewind every block of the black_sun witness station is back (0 differ)
+COURSE_OK [witness-black_sun] the block a player placed after the black_sun fight stays through Rewind
+COURSE_RESULT PASS

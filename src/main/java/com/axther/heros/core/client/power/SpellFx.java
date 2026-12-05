@@ -14,6 +14,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -171,6 +172,9 @@ public final class SpellFx {
         if (msg.target() >= 0) {
             GRIPS.put(msg.caster(), msg.target());
             SigRegular.gripTaken(mc.level, msg.caster(), msg.target());
+            // a grip sends no spell, so the guiding hand is played here
+            Entity gripped = mc.level.getEntity(msg.target());
+            if (mc.level.getEntity(msg.caster()) instanceof Player p && gripped != null) Gestures.cast(p, Power.TELEKINESIS, gripped.position());
         } else if (held != null) {
             SigRegular.gripReleased(mc.level, msg.caster(), held, msg.thrown());
         }

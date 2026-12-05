@@ -1,0 +1,442 @@
+COURSE_LEG takeoff
+COURSE_OK [takeoff] H takes off into hero flight
+COURSE_OK [takeoff] the flight wind (the elytra loop) starts with the takeoff
+COURSE_OK [takeoff] no key conflict is reported without Iris
+COURSE_LEG freestyle-water
+COURSE_OK [freestyle-water] the body never snaps between frames: largest turn in one frame 1.634 deg
+COURSE_OK [freestyle-water] the sustained pose holds while only the mouse moves: 1 changes
+COURSE_LEG freestyle-hover
+COURSE_OK [freestyle-hover] the body never snaps between frames: largest turn in one frame 0.245 deg
+COURSE_OK [freestyle-hover] the sustained pose holds while only the mouse moves: 1 changes
+COURSE_LEG freestyle-climb
+COURSE_OK [freestyle-climb] the body never snaps between frames: largest turn in one frame 0.237 deg
+COURSE_LEG freestyle-pole-hover
+COURSE_OK [freestyle-pole-hover] the body never snaps between frames: largest turn in one frame 0.028 deg
+COURSE_OK [freestyle-pole-hover] hovering and looking up past the vertical stops there; upside down for 0 ticks
+COURSE_LEG freestyle-pole-climb
+COURSE_OK [freestyle-pole-climb] the body never snaps between frames: largest turn in one frame 0.727 deg
+COURSE_OK [freestyle-pole-climb] a mouse wiggled near the vertical never flickers the loop poses: 1 changes
+COURSE_LEG freestyle-loop
+COURSE_OK [freestyle-loop] the body never snaps between frames: largest turn in one frame 3.939 deg
+COURSE_OK [freestyle-loop] pulling up with W held at speed carries the loop over the top
+COURSE_OK [freestyle-loop] upside down with W let go, the pilot rolls upright within 5 ticks
+COURSE_LEG freestyle-strafe
+COURSE_OK [freestyle-strafe] the body never snaps between frames: largest turn in one frame 1.348 deg
+COURSE_LEG freestyle-boost
+COURSE_OK [freestyle-boost] the body never snaps between frames: largest turn in one frame 1.621 deg
+COURSE_LEG skim-cruise
+COURSE_OK [skim-cruise] skim-cruise at 30.0 deg stays above the water, lowest gap 0.155, top speed 0.550
+COURSE_OK [skim-cruise] skim-cruise ends in a skim
+COURSE_LEG skim-surge
+COURSE_OK [skim-surge] skim-surge at 20.0 deg stays above the water, lowest gap 0.156, top speed 1.805
+COURSE_OK [skim-surge] skim-surge ends in a skim
+COURSE_LEG skim-boost
+COURSE_OK [skim-boost] boost over water reaches 4.800 b/t
+COURSE_OK [skim-boost] boosted skim stays above the water, lowest gap 0.156
+COURSE_OK [skim-boost] the skim never costs the boost: slowest 4.800 b/t after it caught
+COURSE_OK [skim-boost] the boost fires the Warden's sonic boom
+COURSE_LEG brake-to-reverse
+COURSE_OK [brake-to-reverse] holding S brakes through zero into backward flight, vz=-0.246
+COURSE_OK [brake-to-reverse] looking down while flying backward (S) never dives
+COURSE_LEG near-threshold
+COURSE_OK [near-threshold] an 84-degree approach (1 short of the dive gate) stays on the surface, gap 0.154
+COURSE_LEG dive
+COURSE_OK [dive] a held near-vertical look and forward flight go into the water
+COURSE_OK [dive] under water, flight hands over to swimming
+COURSE_OK [dive] a dive splashes on entry
+COURSE_LEG breach
+COURSE_DEBUG breach t=0 flying=false mayfly=false inWater=true under=true y=-2.889 engaged=false jump=false
+COURSE_DEBUG breach t=10 flying=false mayfly=false inWater=true under=true y=-1.764 engaged=false jump=true
+COURSE_DEBUG breach t=20 flying=true mayfly=false inWater=false under=false y=2.651 engaged=true jump=true
+COURSE_DEBUG breach t=30 flying=true mayfly=false inWater=false under=false y=7.245 engaged=true jump=true
+COURSE_DEBUG breach t=40 flying=true mayfly=false inWater=false under=false y=11.753 engaged=true jump=true
+COURSE_DEBUG breach t=50 flying=true mayfly=false inWater=false under=false y=16.253 engaged=true jump=true
+COURSE_DEBUG breach t=60 flying=true mayfly=false inWater=false under=false y=20.753 engaged=true jump=true
+COURSE_DEBUG breach t=70 flying=true mayfly=false inWater=false under=false y=22.187 engaged=true jump=false
+COURSE_DEBUG breach t=80 flying=true mayfly=false inWater=false under=false y=22.311 engaged=true jump=false
+COURSE_DEBUG breach t=90 flying=true mayfly=false inWater=false under=false y=22.368 engaged=true jump=false
+COURSE_OK [breach] surfacing with jump held after a dive takes off again
+COURSE_LEG bridge
+COURSE_OK [bridge] the skim carries under a low bridge, z=34.545
+COURSE_OK [bridge] and never drops into the water doing it
+COURSE_LEG loop-and-tricks
+COURSE_OK [loop-and-tricks] the trick modifier with a direction tap plays front_tuck
+COURSE_OK [loop-and-tricks] the trick modifier with a direction tap plays roll_left
+COURSE_OK [loop-and-tricks] the trick modifier with a direction tap plays back_layout
+COURSE_OK [loop-and-tricks] the trick modifier with a direction tap plays roll_right
+COURSE_OK [loop-and-tricks] chase camera never jumps through loops and tricks, biggest step 4.499 deg over 13407 frames
+COURSE_LEG vertical-boom
+COURSE_LEG tunnel
+COURSE_OK [tunnel] the compact box flies through the 1x1 tunnel, z=11.963
+COURSE_OK [tunnel] the bore plays the squeeze silhouette
+COURSE_LEG hover-moves
+COURSE_OK [hover-moves] rising, sinking and sliding on the spot play afterimage_hover_rise
+COURSE_OK [hover-moves] rising, sinking and sliding on the spot play afterimage_hover_sink
+COURSE_OK [hover-moves] rising, sinking and sliding on the spot play afterimage_strafe_left
+COURSE_OK [hover-moves] rising, sinking and sliding on the spot play afterimage_strafe_right
+COURSE_LEG backward-moves
+COURSE_OK [backward-moves] looking down in backward flight climbs backward in its own pose
+COURSE_OK [backward-moves] sinking in backward flight has its own pose
+COURSE_LEG land-moves
+COURSE_OK [land-moves] low passes, vertical climbs and dives and hard carves play afterimage_low_pass
+COURSE_OK [land-moves] low passes, vertical climbs and dives and hard carves play afterimage_climb_steep
+COURSE_OK [land-moves] low passes, vertical climbs and dives and hard carves play afterimage_dive_steep
+COURSE_OK [land-moves] low passes, vertical climbs and dives and hard carves play afterimage_carve_hard_right
+COURSE_OK [land-moves] low passes, vertical climbs and dives and hard carves play afterimage_carve_hard_left
+COURSE_LEG air-boost
+COURSE_OK [air-boost] a held boost plays its own silhouette
+COURSE_OK [air-boost] a left-handed hero boosts in the mirrored silhouette
+COURSE_LEG left-handed
+COURSE_OK [left-handed] the left-handed skim stays on the water, lowest gap 0.155
+COURSE_OK [left-handed] a left-handed hero flies the mirrored afterimage_skim_mirror
+COURSE_OK [left-handed] a left-handed hero flies the mirrored afterimage_skim_fast_mirror
+COURSE_OK [left-handed] a left-handed hero flies the mirrored afterimage_low_pass_mirror
+COURSE_OK [left-handed] a left-handed hero flies the mirrored afterimage_climb_mirror
+COURSE_OK [left-handed] a left-handed hero flies the mirrored afterimage_dive_mirror
+COURSE_LEG run-out
+COURSE_OK [run-out] a shallow approach at cruise touches down
+COURSE_OK [run-out] a fast, soft touchdown runs itself out
+COURSE_OK [run-out] taking off with forward held strides into the launch
+COURSE_LEG soft-landing
+COURSE_OK [soft-landing] sinking straight down sets the hero on the ground
+COURSE_OK [soft-landing] a slow touchdown steps down
+COURSE_LEG outfit-armor
+COURSE_OK [outfit-armor] the rig draws the worn head armor in flight
+COURSE_OK [outfit-armor] the rig draws the worn chest armor in flight
+COURSE_OK [outfit-armor] the rig draws the worn legs armor in flight
+COURSE_OK [outfit-armor] the rig draws the worn feet armor in flight
+COURSE_OK [outfit-armor] the rig draws the sword in the main hand
+COURSE_OK [outfit-armor] the rig draws the shield in the off hand
+COURSE_OK [outfit-armor] a wide skin flies with wide arms
+COURSE_OK [outfit-armor] the outfit legs fly in hero flight
+COURSE_LEG outfit-slim
+COURSE_OK [outfit-slim] a slim skin flies with slim arms (3 pixels wide)
+COURSE_OK [outfit-slim] the player's cape drapes from the rig
+COURSE_OK [outfit-slim] the rig draws the bow and the torch in their hands
+COURSE_OK [outfit-slim] no armor is drawn once it is taken off
+COURSE_LEG outfit-elytra
+COURSE_OK [outfit-elytra] a worn elytra is drawn folded on the rig's back
+COURSE_OK [outfit-elytra] the cape gives way to the elytra, as on the regular model
+COURSE_LEG power-wheel
+COURSE_OK [power-wheel] pointing on the wheel and letting go chooses that power: EMBER
+COURSE_OK [power-wheel] a quick tap of the wheel key steps to the next power on the same page (FROST)
+COURSE_LEG power-telekinesis
+COURSE_OK [power-telekinesis] holding the cast key grips the pig in front and holds it up
+COURSE_LEG power-ember
+COURSE_OK [power-ember] ember starts its look on the client
+COURSE_OK [power-ember] ember draws 1 set pieces at once (at least 1)
+COURSE_OK [power-ember] ember draws its shape as world geometry too (81 shapes at most in a frame)
+COURSE_LEG power-frost
+COURSE_OK [power-frost] frost starts its look on the client
+COURSE_OK [power-frost] frost draws 0 set pieces at once (at least 0)
+COURSE_OK [power-frost] frost draws its shape as world geometry too (440 shapes at most in a frame)
+COURSE_LEG power-crimson-rift
+COURSE_OK [power-crimson-rift] crimson_rift starts its look on the client
+COURSE_OK [power-crimson-rift] crimson_rift draws 2 set pieces at once (at least 2)
+COURSE_OK [power-crimson-rift] crimson_rift draws its shape as world geometry too (215 shapes at most in a frame)
+COURSE_LEG power-black-sun
+COURSE_OK [power-black-sun] black_sun starts its look on the client
+COURSE_OK [power-black-sun] black_sun draws 2 set pieces at once (at least 2)
+COURSE_OK [power-black-sun] black_sun draws its shape as world geometry too (604 shapes at most in a frame)
+COURSE_LEG power-detonation
+COURSE_OK [power-detonation] detonation starts its look on the client
+COURSE_OK [power-detonation] detonation draws 6 set pieces at once (at least 3)
+COURSE_OK [power-detonation] detonation draws its shape as world geometry too (252 shapes at most in a frame)
+COURSE_LEG power-singularity
+COURSE_OK [power-singularity] singularity starts its look on the client
+COURSE_OK [power-singularity] singularity draws 3 set pieces at once (at least 2)
+COURSE_OK [power-singularity] singularity draws its shape as world geometry too (192 shapes at most in a frame)
+COURSE_LEG power-tempest
+COURSE_OK [power-tempest] tempest starts its look on the client
+COURSE_OK [power-tempest] tempest draws 2 set pieces at once (at least 2)
+COURSE_OK [power-tempest] tempest draws its shape as world geometry too (128 shapes at most in a frame)
+COURSE_LEG power-rewind
+COURSE_OK [power-rewind] rewind starts its look on the client
+COURSE_OK [power-rewind] rewind draws 1 set pieces at once (at least 1)
+COURSE_OK [power-rewind] rewind draws its shape as world geometry too (145 shapes at most in a frame)
+COURSE_LEG power-stasis
+COURSE_OK [power-stasis] stasis starts its look on the client
+COURSE_OK [power-stasis] stasis draws 1 set pieces at once (at least 1)
+COURSE_OK [power-stasis] stasis draws its shape as world geometry too (271 shapes at most in a frame)
+COURSE_LEG power-horizon-cleave
+COURSE_OK [power-horizon-cleave] horizon_cleave starts its look on the client
+COURSE_OK [power-horizon-cleave] horizon_cleave draws 1 set pieces at once (at least 1)
+COURSE_OK [power-horizon-cleave] horizon_cleave draws its shape as world geometry too (320 shapes at most in a frame)
+COURSE_LEG power-starfall
+COURSE_OK [power-starfall] starfall starts its look on the client
+COURSE_OK [power-starfall] starfall draws 3 set pieces at once (at least 2)
+COURSE_OK [power-starfall] starfall draws its shape as world geometry too (64 shapes at most in a frame)
+COURSE_LEG power-zenith
+COURSE_OK [power-zenith] zenith starts its look on the client
+COURSE_OK [power-zenith] zenith draws 2 set pieces at once (at least 2)
+COURSE_OK [power-zenith] zenith draws its shape as world geometry too (452 shapes at most in a frame)
+COURSE_LEG power-bob-walk
+COURSE_OK [power-bob-walk] walking on the ground bobs the view (bob 0.100)
+COURSE_OK [power-bob-walk] walking, 0.11's near-plane view ray swung up to 694.003 px off the true one (why every effect bobbed); the rays now run through the far plane
+COURSE_LEG power-destruction-and-rewind
+COURSE_OK [power-destruction-and-rewind] with destruction on, Detonation blasts a real crater (4092 blocks logged)
+COURSE_OK [power-destruction-and-rewind] the shock wave flattens the village: 132 of 624 blocks still stand
+COURSE_OK [power-destruction-and-rewind] Rewind flies the village home: 1800 blocks in the air at once
+COURSE_OK [power-destruction-and-rewind] Rewind puts every broken block back (0 of 4092 left)
+COURSE_OK [power-destruction-and-rewind] Rewind rebuilds the village: 624 of 624 blocks
+COURSE_OK [power-destruction-and-rewind] Rewind puts out the blast's fire and all it spread to (179 burning before, 0 after)
+COURSE_LEG power-overcharge
+COURSE_OK [power-overcharge] holding the cast key on Detonation gathers it (seen on the client)
+COURSE_OK [power-overcharge] let go at full charge, Detonation went off x2.500
+COURSE_OK [power-overcharge] the overcharge draws 6 set pieces at once (at least 4)
+COURSE_OK [power-overcharge] the overcharged Detonation broke 6449 blocks
+COURSE_OK [power-overcharge] Rewind flies the crater home: 1800 blocks in the air at once
+COURSE_OK [power-overcharge] Rewind puts back all the overcharged blast broke (0 of 6449 left)
+COURSE_LEG power-summary
+COURSE_OK [power-summary] the powers post pipeline was attached while spells ran
+COURSE_OK [power-summary] a frame described 7 set pieces at once
+COURSE_OK [power-summary] chunks of ground flew (1924 at once)
+COURSE_OK [power-summary] the powers shader never failed
+COURSE_LEG wheel-pages
+COURSE_OK [wheel-pages] the wheel opens on the equipped power's page (Powers)
+COURSE_OK [wheel-pages] and points at the equipped power
+COURSE_OK [wheel-pages] the page key shows the Ultimates page
+COURSE_OK [wheel-pages] switching page equips nothing
+COURSE_OK [wheel-pages] two steps with the keyboard and a release equip HORIZON_CLEAVE (got HORIZON_CLEAVE)
+COURSE_OK [wheel-pages] Escape while browsing keeps the equipped power
+COURSE_OK [wheel-pages] pointing back into the middle keeps the equipped power
+COURSE_OK [wheel-pages] a long hold without moving keeps the equipped power
+COURSE_OK [wheel-pages] the wheel key does not open the wheel over a held cast
+COURSE_OK [wheel-pages] and the held charge goes on gathering (no release)
+COURSE_OK [wheel-pages] the wheel key still held after the cast is let go does not open it
+COURSE_OK [wheel-pages] a fresh press opens it
+COURSE_OK [wheel-pages] a tap steps to the next power on the page (FROST)
+COURSE_OK [wheel-pages] scrolling on the wheel leaves the hotbar slot alone
+COURSE_OK [wheel-pages] with ultimates off, choosing from the locked page is refused
+COURSE_LEG focus-cancel
+COURSE_OK [focus-cancel] losing focus mid-charge drops the charge
+COURSE_OK [focus-cancel] and nothing is cast: no release on a cancel
+COURSE_LEG tap-ember
+COURSE_OK [tap-ember] tap-ember went off x1.000
+COURSE_LEG full-ember
+COURSE_OK [full-ember] full-ember went off x2.500
+COURSE_LEG tap-crimson_rift
+COURSE_OK [tap-crimson_rift] tap-crimson_rift went off x1.000
+COURSE_LEG full-crimson_rift
+COURSE_OK [full-crimson_rift] full-crimson_rift went off x2.500
+COURSE_LEG tap-black_sun
+COURSE_OK [tap-black_sun] tap-black_sun went off x1.000
+COURSE_LEG full-black_sun
+COURSE_OK [full-black_sun] full-black_sun went off x2.500
+COURSE_LEG tap-detonation
+COURSE_OK [tap-detonation] tap-detonation went off x1.000
+COURSE_LEG full-detonation
+COURSE_OK [full-detonation] full-detonation went off x2.500
+COURSE_LEG tap-singularity
+COURSE_OK [tap-singularity] tap-singularity went off x1.000
+COURSE_LEG full-singularity
+COURSE_OK [full-singularity] full-singularity went off x2.500
+COURSE_LEG tap-starfall
+COURSE_OK [tap-starfall] tap-starfall went off x1.000
+COURSE_LEG full-starfall
+COURSE_OK [full-starfall] full-starfall went off x2.500
+COURSE_LEG tap-zenith
+COURSE_OK [tap-zenith] tap-zenith went off x1.000
+COURSE_LEG full-zenith
+COURSE_OK [full-zenith] full-zenith went off x2.500
+COURSE_LEG lowfx-crimson_rift
+COURSE_OK [lowfx-crimson_rift] crimson_rift with post effects off attaches no post pipeline
+COURSE_OK [lowfx-crimson_rift] crimson_rift still draws its shape as world geometry with post effects off (572)
+COURSE_LEG lowfx-horizon_cleave
+COURSE_OK [lowfx-horizon_cleave] horizon_cleave with post effects off attaches no post pipeline
+COURSE_OK [lowfx-horizon_cleave] horizon_cleave still draws its shape as world geometry with post effects off (321)
+COURSE_LEG lowfx-black_sun
+COURSE_OK [lowfx-black_sun] black_sun with post effects off attaches no post pipeline
+COURSE_OK [lowfx-black_sun] black_sun still draws its shape as world geometry with post effects off (604)
+COURSE_LEG lowfx-singularity
+COURSE_OK [lowfx-singularity] singularity with post effects off attaches no post pipeline
+COURSE_OK [lowfx-singularity] singularity still draws its shape as world geometry with post effects off (234)
+COURSE_LEG witness-crimson_rift
+COURSE_OK [witness-crimson_rift] Rewind is cast at the crimson_rift station
+COURSE_OK [witness-crimson_rift] after Rewind every block of the crimson_rift witness station is back (0 differ)
+COURSE_OK [witness-crimson_rift] the block a player placed after the crimson_rift fight stays through Rewind
+COURSE_LEG witness-horizon_cleave
+COURSE_OK [witness-horizon_cleave] Rewind is cast at the horizon_cleave station
+COURSE_OK [witness-horizon_cleave] after Rewind every block of the horizon_cleave witness station is back (0 differ)
+COURSE_OK [witness-horizon_cleave] the block a player placed after the horizon_cleave fight stays through Rewind
+COURSE_LEG witness-frost
+COURSE_OK [witness-frost] Rewind is cast at the frost station
+COURSE_OK [witness-frost] after Rewind every block of the frost witness station is back (0 differ)
+COURSE_OK [witness-frost] the block a player placed after the frost fight stays through Rewind
+COURSE_LEG witness-black_sun
+COURSE_OK [witness-black_sun] Rewind is cast at the black_sun station
+COURSE_OK [witness-black_sun] after Rewind every block of the black_sun witness station is back (0 differ)
+COURSE_OK [witness-black_sun] the block a player placed after the black_sun fight stays through Rewind
+COURSE_LEG witness-starfall
+COURSE_OK [witness-starfall] Rewind is cast at the starfall station
+COURSE_OK [witness-starfall] after Rewind every block of the starfall witness station is back (0 differ)
+COURSE_OK [witness-starfall] the block a player placed after the starfall fight stays through Rewind
+COURSE_LEG witness-detonation
+COURSE_OK [witness-detonation] Rewind is cast at the detonation station
+COURSE_OK [witness-detonation] after Rewind every block of the detonation witness station is back (0 differ)
+COURSE_OK [witness-detonation] the block a player placed after the detonation fight stays through Rewind
+COURSE_LEG witness-singularity
+COURSE_OK [witness-singularity] Rewind is cast at the singularity station
+COURSE_OK [witness-singularity] after Rewind every block of the singularity witness station is back (0 differ)
+COURSE_OK [witness-singularity] the block a player placed after the singularity fight stays through Rewind
+COURSE_LEG witness-zenith
+COURSE_OK [witness-zenith] Rewind is cast at the zenith station
+COURSE_OK [witness-zenith] after Rewind every block of the zenith witness station is back (0 differ)
+COURSE_OK [witness-zenith] the block a player placed after the zenith fight stays through Rewind
+COURSE_LEG witness-ember
+COURSE_OK [witness-ember] Rewind is cast at the ember station
+COURSE_OK [witness-ember] after Rewind every block of the ember witness station is back (0 differ)
+COURSE_OK [witness-ember] the block a player placed after the ember fight stays through Rewind
+COURSE_LEG perf-fight
+COURSE_LEG perf-zenith
+COURSE_LEG perf-storm
+COURSE_LEG landing-stone
+COURSE_OK [landing-stone] a dive onto stone lands
+COURSE_OK [landing-stone] the stone pad is untouched after the impact
+COURSE_LEG landing-sand
+COURSE_OK [landing-sand] a dive onto sand lands
+COURSE_OK [landing-sand] the sand pad is untouched after the impact
+COURSE_LEG landing-dirt
+COURSE_OK [landing-dirt] a dive onto dirt lands
+COURSE_OK [landing-dirt] the dirt pad is untouched after the impact
+COURSE_LEG landing-oak_planks
+COURSE_OK [landing-oak_planks] a dive onto oak_planks lands
+COURSE_OK [landing-oak_planks] the oak_planks pad is untouched after the impact
+COURSE_LEG landing-snow_block
+COURSE_OK [landing-snow_block] a dive onto snow_block lands
+COURSE_OK [landing-snow_block] the snow_block pad is untouched after the impact
+COURSE_LEG cleanup
+COURSE_CLIPS [anime_hover, takeoff_vertical, afterimage_drive, afterimage_skim, afterimage_drift, anime_hover_mirror, afterimage_hover_rise, loop_inverted, loop_recover, anime_rush, afterimage_climb, afterimage_strafe_left, afterimage_strafe_right, sonic_crown_break, afterimage_boost, afterimage_carve_hard_left, afterimage_carve_hard_right, brake, afterimage_carve_right, afterimage_dive, afterimage_skim_entry, sonic_break, afterimage_skim_trail, afterimage_skim_carve_right, sonic_double_break, afterimage_skim_fast, afterimage_backflight, reverse_turn, afterimage_backflight_climb, afterimage_hover_sink, water_dive, water_breach, afterimage_skim_pullup, loop_entry, front_tuck, roll_left, back_layout, roll_right, afterimage_dive_steep, afterimage_squeeze, afterimage_backflight_sink, afterimage_low_pass, afterimage_climb_steep, afterimage_mach, afterimage_boost_mirror, afterimage_mach_mirror, anime_rush_mirror, afterimage_drive_mirror, afterimage_skim_mirror, afterimage_skim_fast_mirror, afterimage_low_pass_mirror, afterimage_climb_mirror, afterimage_dive_mirror, afterimage_drift_mirror, touchdown_run, launch_stride, touchdown_step, cast_flick, cast_sweep, cast_cut, cast, cast_draw, cast_turn, cast_level, cast_raise, landing_crater, landing_skid]
+COURSE_OK [cleanup] the trailing hand's IK keeps the palm at the water: median |height| 0.023, p90 0.366 blocks over 76 ticks
+COURSE_OK [cleanup] afterimage_skim_entry plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim_fast plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim_carve_right plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim_pullup plays in real flight (never requested)
+COURSE_OK [cleanup] water_dive plays in real flight
+COURSE_OK [cleanup] water_breach plays in real flight
+COURSE_OK [cleanup] afterimage_hover_rise plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_hover_sink plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_strafe_left plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_strafe_right plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_boost plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_boost_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_backflight_climb plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_backflight_sink plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_squeeze plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_low_pass plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_low_pass_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_dive_steep plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_climb_steep plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_carve_hard_left plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_carve_hard_right plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_dive_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_climb_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] afterimage_skim_fast_mirror plays in real flight (never requested)
+COURSE_OK [cleanup] reverse_turn plays in real flight (never requested)
+COURSE_OK [cleanup] touchdown_run plays in real flight
+COURSE_OK [cleanup] takeoff_vertical plays in real flight
+COURSE_OK [cleanup] touchdown_step plays in real flight
+COURSE_OK [cleanup] launch_stride plays in real flight
+COURSE_OK [cleanup] every landing fragment is gone, 0 left
+Frame times per leg (ms): frames avg p50 p95 p99 max, fps (the frame after each screenshot is left out)
+takeoff                 2198   1.36   1.07   2.76   4.52   27.11  734.2 fps
+freestyle-water         5545   1.40   1.22   2.37   3.84   23.81  715.4 fps
+freestyle-hover         4205   1.19   1.07   1.78   3.06   12.41  840.9 fps
+freestyle-climb         5536   0.99   0.91   1.44   2.51    7.38  1006.6 fps
+freestyle-pole-hover    5226   1.03   0.95   1.43   2.26    7.17  974.0 fps
+freestyle-pole-climb    5021   1.10   1.00   1.72   2.46    9.77  912.8 fps
+freestyle-loop          5565   1.06   0.98   1.59   2.33    7.50  943.5 fps
+freestyle-strafe        4678   1.07   0.98   1.61   2.41    6.11  935.7 fps
+freestyle-boost         3622   1.38   1.16   2.59   4.05   10.28  724.3 fps
+skim-cruise             4399   1.02   0.92   1.59   2.47   10.27  978.8 fps
+skim-surge              4108   1.34   1.26   1.98   2.98    9.03  748.9 fps
+skim-boost              3231   1.47   1.30   2.54   3.59    9.86  680.0 fps
+brake-to-reverse        3065   1.14   1.07   1.57   2.54   11.10  875.9 fps
+near-threshold          3608   0.97   0.91   1.29   2.17    7.73  1030.7 fps
+dive                    4065   0.94   0.86   1.34   2.27    7.07  1061.9 fps
+breach                  4992   1.00   0.93   1.36   2.37    6.50  999.7 fps
+bridge                  3437   1.30   1.20   2.14   3.08    8.82  766.3 fps
+loop-and-tricks        14144   1.02   0.94   1.49   2.32   11.70  976.0 fps
+vertical-boom           2859   1.04   0.92   1.84   2.56    7.35  957.6 fps
+tunnel                  3645   0.96   0.89   1.29   2.08    7.26  1043.3 fps
+hover-moves             7588   0.99   0.90   1.50   2.26    7.24  1014.2 fps
+backward-moves          6132   0.89   0.85   1.23   1.92    6.59  1117.4 fps
+land-moves              6891   1.27   1.17   1.99   3.19    9.09  789.8 fps
+air-boost               4213   1.30   1.19   2.12   3.08    9.52  767.9 fps
+left-handed             8127   1.23   1.13   1.98   3.02   12.14  813.2 fps
+run-out                 6011   1.00   0.92   1.51   2.10    8.93  1004.2 fps
+soft-landing            5060   0.89   0.81   1.33   1.94    7.47  1124.3 fps
+outfit-armor            3696   1.48   1.35   2.20   3.24   79.55  673.8 fps
+outfit-slim             4099   1.34   1.27   1.90   2.63   10.20  747.0 fps
+outfit-elytra           4118   1.09   1.02   1.54   2.26    7.12  917.5 fps
+power-wheel             1739   1.15   1.07   1.62   2.51    8.30  872.0 fps
+power-telekinesis       2666   1.31   1.15   2.27   3.25    8.83  764.5 fps
+power-ember             3775   1.18   1.10   1.75   2.45    7.48  847.9 fps
+power-frost             1671   1.18   1.12   1.60   2.75    6.65  844.6 fps
+power-crimson-rift      3135   1.42   1.25   2.41   3.36    7.62  705.4 fps
+power-black-sun         4953   1.51   1.38   2.22   3.14   11.09  662.8 fps
+power-detonation        6959   2.28   2.25   3.44   4.71    8.98  438.6 fps
+power-singularity       4352   1.49   1.28   2.51   3.32    4.79  672.0 fps
+power-tempest           7012   1.35   1.27   1.91   2.81    6.43  739.6 fps
+power-rewind            2245   1.77   1.29   4.41   5.97    9.74  563.9 fps
+power-stasis            6718   1.19   1.13   1.58   2.30    4.84  841.8 fps
+power-horizon-cleave    2453   1.21   1.13   1.72   2.45    5.73  823.1 fps
+power-starfall         14944   1.40   1.24   2.33   3.48    9.54  715.1 fps
+power-zenith           20305   1.37   1.26   2.23   3.34   10.88  728.6 fps
+power-bob-walk          4000   0.94   0.85   1.36   2.12    5.43  1059.6 fps
+power-destruction-and-rewind  3324   2.22   1.58   5.28   9.04   38.24  450.6 fps
+power-overcharge       12959   2.11   1.90   3.78   5.81   30.52  473.6 fps
+power-summary            194   1.29   1.23   1.62   2.71    3.21  774.7 fps
+wheel-pages             7587   1.27   1.19   1.90   2.62   15.29  790.2 fps
+focus-cancel            2517   1.19   1.04   2.00   2.38    7.21  838.8 fps
+tap-ember               1476   1.38   1.19   2.42   4.07    9.99  727.1 fps
+full-ember              4914   1.20   1.11   1.71   2.27    6.36  835.7 fps
+tap-crimson_rift        3242   1.24   1.18   1.72   2.32    6.79  804.2 fps
+full-crimson_rift       4450   1.77   1.49   3.11   3.76    7.91  564.8 fps
+tap-black_sun           5960   1.35   1.23   1.98   2.71    6.82  742.6 fps
+full-black_sun          6737   1.76   1.54   3.05   3.78    9.08  567.2 fps
+tap-detonation          3396   2.07   1.98   3.07   4.56    9.40  484.1 fps
+full-detonation         2573   4.21   3.86   7.14   9.45   13.21  237.3 fps
+tap-singularity         3422   1.98   1.83   3.13   4.57    7.72  505.6 fps
+full-singularity        5518   1.92   1.55   3.53   4.71    8.32  519.5 fps
+tap-starfall            6555   1.45   1.30   2.32   3.50    9.55  688.1 fps
+full-starfall           8106   1.65   1.47   2.87   3.88    6.28  606.1 fps
+tap-zenith              7542   1.66   1.55   2.39   3.71    6.38  602.3 fps
+full-zenith             8798   1.86   1.68   3.03   4.37    9.77  537.4 fps
+lowfx-crimson_rift      2357   1.47   1.37   2.08   4.32    8.65  678.6 fps
+lowfx-horizon_cleave    2373   1.13   1.03   1.63   2.65    5.22  885.9 fps
+lowfx-black_sun         6038   1.20   1.07   1.82   2.51    7.90  835.5 fps
+lowfx-singularity       4858   1.27   1.18   1.87   2.70    5.27  786.3 fps
+witness-crimson_rift   19194   0.73   0.67   1.18   1.70   11.11  1366.8 fps
+witness-frost          18095   0.67   0.62   0.93   1.50    8.15  1502.1 fps
+witness-black_sun      20919   0.84   0.72   1.56   2.86    7.69  1192.8 fps
+witness-starfall       21415   0.94   0.74   1.92   4.12    9.89  1069.3 fps
+witness-detonation     10587   1.51   1.30   4.00   5.42   13.81  661.1 fps
+witness-singularity    21876   0.76   0.71   1.16   1.81   10.53  1322.0 fps
+witness-zenith         19199   1.20   1.01   2.25   4.22   20.81  833.3 fps
+witness-ember          17534   0.69   0.63   1.05   1.58    7.04  1455.1 fps
+perf-fight              8019   1.25   1.19   1.87   2.50   11.74  802.3 fps
+perf-zenith            10701   1.87   1.66   3.08   5.06   13.36  535.3 fps
+perf-storm             10338   2.03   1.81   3.93   5.70   61.64  492.7 fps
+landing-stone           5906   0.90   0.82   1.48   2.23   19.36  1111.0 fps
+landing-sand            7137   0.77   0.70   1.20   1.70    5.91  1298.8 fps
+landing-dirt            7165   0.77   0.70   1.22   1.77    6.45  1304.4 fps
+landing-oak_planks      7104   0.77   0.71   1.21   1.70    5.31  1292.7 fps
+landing-snow_block      7142   0.77   0.70   1.20   1.74    5.84  1300.1 fps
+cleanup                 4247   0.71   0.65   0.95   1.46    5.02  1415.6 fps
+Server tick times per leg (ms): ticks avg p50 p95 max; peak terrain jobs, block displays, blocks flying home
+witness-crimson_rift         282   1.65   1.21   3.06   29.81   jobs 0 displays 203 flying 203
+witness-horizon_cleave       262   1.67   1.30   2.74   26.65   jobs 1 displays 128 flying 128
+witness-frost                242   1.64   1.28   2.66   26.25   jobs 0 displays 0 flying 0
+witness-black_sun            352   1.56   1.28   2.74   25.29   jobs 2 displays 901 flying 807
+witness-starfall             402   1.57   1.31   2.73   26.37   jobs 2 displays 1888 flying 4157
+witness-detonation           322   1.66   1.35   2.79   26.21   jobs 2 displays 1800 flying 2556
+witness-singularity          332   1.63   1.29   2.90   29.01   jobs 1 displays 257 flying 257
+witness-zenith               462   1.62   1.32   2.79   27.52   jobs 2 displays 1800 flying 4928
+witness-ember                242   1.77   1.24   2.75   30.52   jobs 0 displays 0 flying 0
+perf-fight                   200   1.87   1.42   3.12   14.72   jobs 0 displays 0 flying 0
+perf-zenith                  400   1.52   1.38   2.51    5.78   jobs 2 displays 518 flying 0
+perf-storm                   420   1.58   1.40   2.72    6.23   jobs 2 displays 1800 flying 18467
+COURSE_RESULT PASS
