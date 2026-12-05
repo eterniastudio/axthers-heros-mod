@@ -192,6 +192,18 @@ public final class MultiplayerCheck {
             finish();
             return;
         }
+        // far apart the host no longer tracks the guest; the far phase goes on without seeing them
+        if (guest == null && joined && phase.equals("power-far")) {
+            hold(me);
+            watchPowers();
+            String now = read("mp-phase");
+            if (now != null && !now.equals(phase)) {
+                phase = now;
+                age = 0;
+            }
+            age++;
+            return;
+        }
         if (guest == null) return;
         if (!joined) {
             joined = true;
@@ -248,9 +260,18 @@ public final class MultiplayerCheck {
             riftMarks = Math.max(riftMarks, com.axther.heros.core.client.power.PowerPostAccess.marks());
         }
         if (phase.equals("power-far")) {
-            farSpells = Math.max(farSpells, running);
+            // only the far Detonation counts (the Rift cast just before may still be drawing)
+            farSpells = Math.max(farSpells, com.axther.heros.core.client.power.SpellFx.running(com.axther.heros.core.power.Power.DETONATION));
             if (com.axther.heros.core.client.power.Distant.arrivals() > farArrivals0) farLate = com.axther.heros.core.client.power.Distant.lastLateness();
             if (age == 150 || age == 175) shot("mp-power-far-" + age);
+            if (age % 40 == 0) {
+                var srv = Minecraft.getInstance().getSingleplayerServer();
+                var me = Minecraft.getInstance().player;
+                ServerPlayer sh = srv == null || me == null ? null : srv.getPlayerList().getPlayer(me.getUUID());
+                ServerPlayer sg = srv == null ? null : srv.getPlayerList().getPlayerByName(GUEST);
+                System.out.println("MP_DEBUG far age " + age + " host(server) " + (sh == null ? "?" : sh.position()) + " guest " + (sg == null ? "?" : sg.position())
+                        + " fronts known " + com.axther.heros.core.client.power.Distant.known() + " arrivals " + com.axther.heros.core.client.power.Distant.arrivals());
+            }
         }
     }
 
