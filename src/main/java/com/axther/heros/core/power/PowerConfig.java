@@ -50,8 +50,11 @@ public final class PowerConfig {
 
     /** The most a full overcharge multiplies a blast by (1: off). */
     public static float overcharge() {
-        return (float) get(OVERCHARGE);
+        return overchargeOverride != null ? overchargeOverride : (float) get(OVERCHARGE);
     }
+
+    /** Test hook: overrides the overcharge setting until reset to null. */
+    static Float overchargeOverride;
 
     /** Test hook: overrides the destructive switch until reset to null. */
     static Boolean destructiveOverride;

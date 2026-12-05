@@ -18,14 +18,17 @@ package com.axther.heros.core.power;
  */
 public final class Blast {
     // name, scale, crater, wave, flatten, scorch, fire, thrown, launch, damage, fling, molten, style, tint
-    public static final Blast EMBER = new Blast("ember", 6f,   5.5f,  32f,  14f,    11f,   0.30f, 30,    1.3f,  7f,    1.4f,  false, Style.FIREBALL, 0xFF7A2E);
+    // Each power's own kind, authored: only Detonation raises a mushroom; only Zenith melts its floor; Ember, Rift and
+    // Singularity send no round shock wave at all (see ServerSpell). Ember and Singularity keep entries for the client's
+    // sizes; their gameplay no longer goes through a wave.
+    public static final Blast EMBER = new Blast("ember", 6f,   5.5f,  32f,  14f,    11f,   0.30f, 30,    1.3f,  7f,    1.4f,  false, Style.NONE,     0xFF7A2E);
     public static final Blast THROWN = new Blast("thrown", 0f,   3f,    14f,  5f,     0f,    0f,    10,    0.9f,  3f,    0.9f,  false, Style.NONE,     0xB57BFF);
     public static final Blast CRIMSON_RIFT = new Blast("crimson_rift", 0f,   14f,   60f,  30f,    0f,    0f,    160,   1.9f,  10f,   2.0f,  false, Style.NONE,     0xFF1E3C);
-    public static final Blast BLACK_SUN = new Blast("black_sun", 11f,  14f,   72f,  36f,    20f,   0.10f, 150,   2.0f,  14f,   2.4f,  false, Style.FIREBALL, 0xFF2A6A);
+    public static final Blast BLACK_SUN = new Blast("black_sun", 11f,  14f,   72f,  36f,    0f,    0f,    150,   2.0f,  14f,   2.4f,  false, Style.NONE,     0xFF2A6A);
     public static final Blast DETONATION = new Blast("detonation", 16f,  20f,   96f,  48f,    34f,   0.14f, 260,   2.4f,  22f,   3.0f,  false, Style.MUSHROOM, 0xFFB347);
-    public static final Blast SINGULARITY = new Blast("singularity", 8f,   10f,   48f,  22f,    0f,    0f,    120,   2.0f,  10f,   2.4f,  false, Style.FIREBALL, 0xA24BFF);
-    public static final Blast STARFALL = new Blast("starfall", 24f,  28f,   128f, 66f,    50f,   0.12f, 320,   2.8f,  30f,   3.4f,  true,  Style.MUSHROOM, 0xFF8A3D);
-    public static final Blast ZENITH = new Blast("zenith", 40f,  42f,   176f, 100f,   78f,   0.10f, 420,   3.3f,  40f,   4.2f,  true,  Style.MUSHROOM, 0xFFC233);
+    public static final Blast SINGULARITY = new Blast("singularity", 8f,   10f,   48f,  22f,    0f,    0f,    120,   2.0f,  10f,   2.4f,  false, Style.NONE,     0xA24BFF);
+    public static final Blast STARFALL = new Blast("starfall", 24f,  28f,   128f, 66f,    0f,    0f,    320,   2.8f,  30f,   3.4f,  false, Style.NONE,     0xFF8A3D);
+    public static final Blast ZENITH = new Blast("zenith", 40f,  42f,   176f, 100f,   78f,   0.10f, 420,   3.3f,  40f,   4.2f,  true,  Style.NONE,     0xFFC233);
 
     /** How fast the shock wave runs, in blocks per tick (60 blocks a second). */
     public static final double WAVE_SPEED = 3.0;

@@ -135,7 +135,10 @@
   "core.flight.burst": {
     "subtitle": "subtitles.axthers_heros.core.flight.burst",
     "sounds": [
-      {"name": "minecraft:entity.warden.sonic_boom", "type": "event"}
+      {
+        "name": "minecraft:entity.warden.sonic_boom",
+        "type": "event"
+      }
     ]
   },
   "core.flight.crash": {
@@ -352,6 +355,114 @@
       },
       {
         "name": "axthers_heros:core/flight/hero/nova_2",
+        "stream": false
+      }
+    ]
+  },
+  "core.power.tk_tension": {
+    "subtitle": "subtitles.axthers_heros.core.power.tk_tension",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/power/tk_tension",
+        "stream": false
+      }
+    ]
+  },
+  "core.power.tk_snap": {
+    "subtitle": "subtitles.axthers_heros.core.power.tk_snap",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/power/tk_snap",
+        "stream": false
+      }
+    ]
+  },
+  "core.power.singularity_whistle": {
+    "subtitle": "subtitles.axthers_heros.core.power.singularity_whistle",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/power/singularity_whistle",
+        "stream": false
+      }
+    ]
+  },
+  "core.power.singularity_click": {
+    "subtitle": "subtitles.axthers_heros.core.power.singularity_click",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/power/singularity_click",
+        "stream": false
+      }
+    ]
+  },
+  "core.power.black_sun_choir": {
+    "subtitle": "subtitles.axthers_heros.core.power.black_sun_choir",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/power/black_sun_choir",
+        "stream": false
+      }
+    ]
+  },
+  "core.power.stasis_escapement": {
+    "subtitle": "subtitles.axthers_heros.core.power.stasis_escapement",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/power/stasis_escapement",
+        "stream": false
+      }
+    ]
+  },
+  "core.power.stasis_restart": {
+    "subtitle": "subtitles.axthers_heros.core.power.stasis_restart",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/power/stasis_restart",
+        "stream": false
+      }
+    ]
+  },
+  "core.power.cleave_wire": {
+    "subtitle": "subtitles.axthers_heros.core.power.cleave_wire",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/power/cleave_wire",
+        "stream": false
+      }
+    ]
+  },
+  "core.power.zenith_chord": {
+    "subtitle": "subtitles.axthers_heros.core.power.zenith_chord",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/power/zenith_chord",
+        "stream": false
+      }
+    ]
+  },
+  "core.power.starfall_howl": {
+    "subtitle": "subtitles.axthers_heros.core.power.starfall_howl",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/power/starfall_howl",
+        "stream": false
+      }
+    ]
+  },
+  "core.power.rewind_hand": {
+    "subtitle": "subtitles.axthers_heros.core.power.rewind_hand",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/power/rewind_hand",
+        "stream": false
+      }
+    ]
+  },
+  "core.power.rewind_tick": {
+    "subtitle": "subtitles.axthers_heros.core.power.rewind_tick",
+    "sounds": [
+      {
+        "name": "axthers_heros:core/power/rewind_tick",
         "stream": false
       }
     ]

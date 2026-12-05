@@ -93,10 +93,29 @@ final class PowerHud {
             g.drawString(font, name, w / 2 - font.width(name) / 2, h - 72, (alpha << 24) | announced.color, true);
         }
         if (charge >= 0 && Charges.localPower() != null) chargeMeter(g, font, w, h, charge, Charges.localMultiplier(pt), Charges.localPower());
+        rewindProgress(g, font, w, h, mc);
         if (SpellFx.gripping()) {
             Component line = Component.translatable("axthers_heros.power.telekinesis.holding", PowerClient.CAST.getTranslatedKeyMessage());
             g.drawString(font, line, w / 2 - font.width(line) / 2, h / 2 + 14, 0xFFD8B8FF, true);
         }
+    }
+
+    /**
+     * The local caster's Rewind: how much of what it found is really back (the server's count, not a timer), and when
+     * the last block has landed, how many it put back.
+     */
+    private static void rewindProgress(GuiGraphics g, Font font, int w, int h, Minecraft mc) {
+        SpellFx.Cast c = SpellFx.lastRewind();
+        if (c == null || mc.player == null || c.msg.caster() != mc.player.getId() || c.empty || c.total <= 0) return;
+        long now = mc.level.getGameTime();
+        if (c.doneAt >= 0 && now - c.doneAt > 50) return;
+        int barW = 120, x = w / 2 - barW / 2, y = h - 64;
+        float share = c.doneAt >= 0 ? 1f : Math.min(1f, c.done / c.total);
+        g.fill(x - 2, y - 2, x + barW + 2, y + 5, 0x90000000);
+        g.fill(x, y, x + Math.round(barW * share), y + 3, 0xFF000000 | 0xFFD66B);
+        Component label = c.doneAt >= 0 ? Component.translatable("axthers_heros.power.rewind.done", Math.round(c.total))
+                : Component.translatable("axthers_heros.power.rewind.progress", Math.round(c.done), Math.round(c.total));
+        g.drawString(font, label, w / 2 - font.width(label) / 2, y - 11, 0xFFFFE8A0, true);
     }
 
     /** A bar over the hotbar filling as the hero gathers power, with how many times bigger the blast will be. */

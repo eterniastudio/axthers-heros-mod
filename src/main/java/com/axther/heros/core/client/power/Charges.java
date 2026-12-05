@@ -204,6 +204,10 @@ public final class Charges {
         boolean mine = Minecraft.getInstance().player == e;
         float close = mine ? 1f : near(mid, 24);
         boolean inside = mine && Minecraft.getInstance().options.getCameraType().isFirstPerson();
+        if (g.power == Power.EMBER) {
+            emberGather(level, g, e, age, k, inside);
+            return;
+        }
 
         // the ground trembles more and more
         if (age % 2 == 0 && close > 0) ClientFx.addShake((0.02f + 0.13f * k * k) * close * PowerClientConfig.shake(), 4);
@@ -254,6 +258,33 @@ public final class Charges {
         }
     }
 
+    /** Where the hero's knuckles are (in first person, off to the side of the aim, not in the line of it). */
+    private static Vec3 knuckles(Entity e, float pt) {
+        Vec3 look = e.getViewVector(pt);
+        Vec3 right = look.cross(new Vec3(0, 1, 0));
+        right = right.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : right.normalize();
+        return e.getEyePosition(pt).add(look.scale(0.6)).add(right.scale(0.38)).add(0, -0.42, 0);
+    }
+
+    /**
+     * Ember gathers small: sparks creep in toward the hero's knuckles and the hand glows hotter. No circle underfoot,
+     * no rocks, no darkened world: a charged Ember is still a bolt, not an ultimate.
+     */
+    private static void emberGather(ClientLevel level, Gather g, Entity e, int age, float k, boolean inside) {
+        RandomSource r = level.random;
+        Vec3 hand = knuckles(e, 1f);
+        for (int i = 0; i < count(2 + 6 * k); i++) {
+            Vec3 from = hand.add(SpellFx.rand(r, 1.2 + 1.5 * k));
+            particle(level, i % 3 == 0 ? ParticleTypes.SMALL_FLAME : dust(0xFF9A40, 0.5f + 0.4f * k), from, hand.subtract(from).scale(0.18));
+        }
+        if (!inside) particle(level, ParticleTypes.FLAME, hand, new Vec3(0, 0.01, 0));
+        if (age % 6 == 0) play(level, hand, SoundEvents.FIRE_AMBIENT, 0.3f + 0.6f * k, 1.2f + 0.6f * k);
+        if (k >= 1f && !g.full) {
+            g.full = true;
+            play(level, hand, SoundEvents.FIRECHARGE_USE, 0.8f, 1.6f);
+        }
+    }
+
     /** Let go: the rocks thrown out, a ring of force, the lens kicked open, and for a big charge an impact frame. */
     private static void release(ClientLevel level, Gather g) {
         Entity e = level.getEntity(g.caster);
@@ -261,6 +292,11 @@ public final class Charges {
         Vec3 feet = e != null ? e.position() : g.lastFeet;
         if (mid == null) return;
         float k = g.endLevel;
+        if (g.power == Power.EMBER) {
+            // a flick, not a release of the heavens
+            play(level, mid, SoundEvents.BLAZE_SHOOT, 0.6f + 0.4f * k, 1.4f);
+            return;
+        }
         ShardField.fling(feet, 0.6f + 1.6f * k);
         if (Minecraft.getInstance().player == e) {
             kickAt = level.getGameTime();
@@ -297,6 +333,11 @@ public final class Charges {
             if (mid == null) continue;
             Vec3 feet = e != null ? e.getPosition(pt) : g.lastFeet;
             int tint = g.power.color;
+            if (g.power == Power.EMBER) {
+                // only the hand glows, hotter as it fills
+                if (g.on && e != null) PowerPost.light(knuckles(e, pt), 0xFF8A30, 0.4f + 1.6f * g.level(t), 6f);
+                continue;
+            }
             if (!g.on) {
                 // the ring of force thrown out on release
                 float s = ramp(t - g.endAt, 0, RELEASE_TICKS);

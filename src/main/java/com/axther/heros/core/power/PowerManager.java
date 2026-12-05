@@ -73,9 +73,27 @@ public final class PowerManager {
         }
     }
 
-    private record Thrown(ServerPlayer caster, long until, double speed) {}
+    /** A body thrown by telekinesis: who threw it, until when it counts as thrown, and its last velocity in flight. */
+    private static final class Thrown {
+        final ServerPlayer caster;
+        final long until;
+        final double speed;
+        Vec3 last;
+
+        Thrown(ServerPlayer caster, long until, double speed, Vec3 last) {
+            this.caster = caster;
+            this.until = until;
+            this.speed = speed;
+            this.last = last;
+        }
+    }
 
     private record Charging(ServerPlayer caster, Power power, long start) {}
+
+    /** A front still running past the range spells are drawn at, and who has been told of it. */
+    private record Front(ServerLevel level, PowerPayloads.Front msg, long until, java.util.Set<UUID> told) {}
+
+    private final List<Front> fronts = new ArrayList<>();
 
     private PowerManager() {}
 
@@ -93,6 +111,11 @@ public final class PowerManager {
         // a world change abandons a held cast: the charge is dropped and the grip lets go, nothing is thrown or cast
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer p) INSTANCE.cancel(p);
+        });
+        // a blow on something Stasis holds leaves a restrained notch where it landed (its stored motion lands later)
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post e) -> {
+            if (!(e.getEntity().level() instanceof ServerLevel level) || !ServerSpell.held(e.getEntity())) return;
+            INSTANCE.notch(level, e.getEntity(), e.getSource(), e.getNewDamage());
         });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) -> {
             if (!e.getLevel().isClientSide()) ServerSpell.thawStale(e.getEntity());
@@ -217,6 +240,8 @@ public final class PowerManager {
             }
             float k = Overcharge.level(held);
             p.resetFallDistance();
+            // Ember gathers in the hand: no torn ground and no pressure wave (it stays a bolt)
+            if (c.power() == Power.EMBER) continue;
             if (k > 0.2f && held % 3 == 0 && PowerConfig.destructive()) {
                 Vec3 into = p.position().add(0, 2.2 + 1.5 * k, 0);
                 PowerTerrain.tearUp(level, p.position(), 3 + 10 * k, 1 + Math.round(3 * k), into, p, level.random);
@@ -429,7 +454,7 @@ public final class PowerManager {
         if (flung) {
             Vec3 v = p.getLookAngle().scale(THROW_SPEED);
             push(t, v);
-            thrown.put(t, new Thrown(p, p.serverLevel().getGameTime() + THROWN_TICKS, v.length()));
+            thrown.put(t, new Thrown(p, p.serverLevel().getGameTime() + THROWN_TICKS, v.length(), v));
         }
         broadcast(p.serverLevel(), p.position(), new PowerPayloads.Grip(p.getId(), -1, flung));
     }
@@ -461,27 +486,65 @@ public final class PowerManager {
         });
     }
 
+    /**
+     * A thrown body meets something: it and whatever it struck are hurt (as before). The contact is described from the
+     * velocity it had just before the collision stopped it: which face it met (wall, floor, ceiling, water or a body) and
+     * from which way, so every client lays the dust fan against the real face. No crater and no shock wave: a throw is
+     * a throw, not a blast.
+     */
     private void tickThrown(long now) {
         thrown.entrySet().removeIf(entry -> {
             Entity t = entry.getKey();
             Thrown th = entry.getValue();
-            if (!t.isAlive() || now > th.until()) return true;
-            boolean hitWall = t.horizontalCollision || (t.verticalCollision && t.getDeltaMovement().y < 0 && now > th.until() - THROWN_TICKS + 3);
-            List<Entity> struck = t.level().getEntities(t, t.getBoundingBox().inflate(0.4), e -> affectable(th.caster(), e) && e instanceof LivingEntity);
-            if (!hitWall && struck.isEmpty()) return false;
-            float impact = (float) (3 + th.speed() * 3);
-            hurt(th.caster(), t, impact, false);
-            // a body thrown hard enough punches a hole where it lands
-            if (PowerConfig.destructive() && t.level() instanceof ServerLevel sl) {
-                PowerTerrain.crater(sl, t.position(), (float) (2 + th.speed() * 0.9), 12, 1.0f, th.caster(), sl.random, null);
+            if (!t.isAlive() || now > th.until) return true;
+            Vec3 v = t.getDeltaMovement();
+            boolean hitWall = t.horizontalCollision || (t.verticalCollision && v.y <= 0 && now > th.until - THROWN_TICKS + 3);
+            List<Entity> struck = t.level().getEntities(t, t.getBoundingBox().inflate(0.4), e -> affectable(th.caster, e) && e instanceof LivingEntity);
+            boolean wet = t.isInWater() && now > th.until - THROWN_TICKS + 2;
+            if (!hitWall && struck.isEmpty() && !wet) {
+                // kept while it flies: a collision zeroes the velocity before this sees it
+                if (v.lengthSqr() > 0.01) th.last = v;
+                return false;
             }
-            if (t.level() instanceof ServerLevel sl) PowerTerrain.shockwave(sl, t.position(), Blast.THROWN, th.caster(), sl.random, PowerConfig.destructive());
+            float impact = (float) (3 + th.speed * 3);
+            hurt(th.caster, t, impact, false);
             for (Entity e : struck) {
-                hurt(th.caster(), e, impact, false);
-                push(e, t.getDeltaMovement().scale(0.8).add(0, 0.4, 0));
+                hurt(th.caster, e, impact, false);
+                push(e, th.last.scale(0.8).add(0, 0.4, 0));
             }
             if (t.level() instanceof ServerLevel level) {
-                broadcast(level, t.position(), new PowerPayloads.Beat(0, PowerPayloads.Beat.IMPACT, t.position(), impact));
+                Vec3 in = th.last.lengthSqr() < 1e-6 ? new Vec3(0, -1, 0) : th.last.normalize();
+                Vec3 normal;
+                byte kind;
+                int material = -1;
+                Vec3 at = t.position().add(0, t.getBbHeight() * 0.5, 0);
+                if (!struck.isEmpty()) {
+                    normal = in.scale(-1);
+                    kind = PowerPayloads.Strike.BODY;
+                } else if (wet) {
+                    normal = new Vec3(0, 1, 0);
+                    kind = PowerPayloads.Strike.WATER;
+                } else if (t.horizontalCollision) {
+                    // the axis whose motion the wall stopped
+                    boolean xStopped = Math.abs(th.last.x) > 0.05 && Math.abs(v.x) < Math.abs(th.last.x) * 0.3;
+                    boolean zStopped = Math.abs(th.last.z) > 0.05 && Math.abs(v.z) < Math.abs(th.last.z) * 0.3;
+                    if (xStopped && (!zStopped || Math.abs(th.last.x) >= Math.abs(th.last.z))) normal = new Vec3(-Math.signum(th.last.x), 0, 0);
+                    else normal = new Vec3(0, 0, -Math.signum(th.last.z == 0 ? 1 : th.last.z));
+                    kind = PowerPayloads.Strike.WALL;
+                    at = at.add(normal.scale(-t.getBbWidth() * 0.5));
+                } else {
+                    boolean up = th.last.y > 0;
+                    normal = new Vec3(0, up ? -1 : 1, 0);
+                    kind = up ? PowerPayloads.Strike.CEILING : PowerPayloads.Strike.FLOOR;
+                    at = up ? t.position().add(0, t.getBbHeight(), 0) : t.position();
+                }
+                if (kind == PowerPayloads.Strike.WALL || kind == PowerPayloads.Strike.FLOOR || kind == PowerPayloads.Strike.CEILING) {
+                    BlockPos hitBlock = BlockPos.containing(at.subtract(normal.scale(0.3)));
+                    material = net.minecraft.world.level.block.Block.getId(level.getBlockState(hitBlock));
+                }
+                PowerPayloads.Strike strike = new PowerPayloads.Strike(0, Power.TELEKINESIS, at, normal, in, kind, material, (float) th.speed);
+                ServerSpell.LAST_STRIKE.put(Power.TELEKINESIS, strike);
+                broadcast(level, at, strike);
             }
             return true;
         });
@@ -490,7 +553,7 @@ public final class PowerManager {
     // ------------------------------------------------------------------ ticking
 
     private void tick(int serverTick) {
-        if (spells.isEmpty() && grips.isEmpty() && thrown.isEmpty() && charging.isEmpty()) {
+        if (spells.isEmpty() && grips.isEmpty() && thrown.isEmpty() && charging.isEmpty() && fronts.isEmpty()) {
             PowerTerrain.tick();
             return;
         }
@@ -499,6 +562,7 @@ public final class PowerManager {
         tickGrips();
         tickCharges();
         tickThrown(server.overworld().getGameTime());
+        tickFronts(serverTick);
         spells.removeIf(s -> {
             boolean done = s.tick();
             if (done) s.end();
@@ -506,6 +570,22 @@ public final class PowerManager {
         });
         PowerTerrain.tick();
         if (serverTick % 1200 == 0) server.getAllLevels().forEach(PowerTerrain::prune);
+    }
+
+    /** A held entity was struck: where on it the blow landed (toward whatever dealt it), told to the watchers. */
+    private void notch(ServerLevel level, Entity held, DamageSource source, float amount) {
+        for (ServerSpell s : spells) {
+            if (s.power != Power.STASIS || !s.holds(held)) continue;
+            Vec3 mid = held.position().add(0, held.getBbHeight() * 0.5, 0);
+            Vec3 from = source.getSourcePosition();
+            Vec3 at = mid;
+            if (from != null && from.distanceToSqr(mid) > 1e-4) {
+                Vec3 dir = from.subtract(mid).normalize();
+                at = mid.add(dir.multiply(held.getBbWidth() * 0.5, held.getBbHeight() * 0.5, held.getBbWidth() * 0.5));
+            }
+            broadcast(level, at, new PowerPayloads.Beat(s.id, PowerPayloads.Beat.NOTCH, at, amount));
+            return;
+        }
     }
 
     /** Stops a spell where it is, leaving nothing behind (tests: a spell must not outlive its test). */
@@ -516,6 +596,35 @@ public final class PowerManager {
     /** Runs every live spell to its end now (tests). */
     public List<ServerSpell> running() {
         return spells;
+    }
+
+    /**
+     * A blast's front: players past {@link #VIEW} but inside its reach (and anyone who comes into reach while it runs)
+     * are told once, in the same dimension only, so they see it on the horizon and hear it arrive on time.
+     */
+    void front(ServerLevel level, int id, Power power, Vec3 at, Blast spec) {
+        if (spec.wave <= VIEW) return;
+        long now = level.getGameTime();
+        PowerPayloads.Front msg = new PowerPayloads.Front(id, power, at, now, spec.wave, spec.scale);
+        Front f = new Front(level, msg, now + (long) Blast.arrival(spec.wave) + 20, new java.util.HashSet<>());
+        if (fronts.size() < 32) fronts.add(f);
+        tellFront(f);
+    }
+
+    private void tellFront(Front f) {
+        double reach = f.msg().reach() + 32;
+        for (ServerPlayer p : f.level().players()) {
+            double d = p.position().distanceTo(f.msg().at());
+            if (d <= VIEW || d > reach || f.told().contains(p.getUUID())) continue;
+            f.told().add(p.getUUID());
+            CoreNet.send(p, f.msg());
+        }
+    }
+
+    private void tickFronts(long now) {
+        if (fronts.isEmpty()) return;
+        fronts.removeIf(f -> f.level().getGameTime() > f.until());
+        if (now % 10 == 0) for (Front f : fronts) tellFront(f);
     }
 
     void broadcast(ServerLevel level, Vec3 center, CustomPacketPayload payload) {
@@ -536,9 +645,11 @@ public final class PowerManager {
     private void clear() {
         for (ServerSpell s : spells) s.end();
         spells.clear();
+        ServerSpell.forgetHolds();
         grips.clear();
         thrown.clear();
         charging.clear();
+        fronts.clear();
         readyAt.clear();
         PowerTerrain.clear();
     }

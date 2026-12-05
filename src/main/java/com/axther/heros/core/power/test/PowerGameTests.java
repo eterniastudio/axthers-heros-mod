@@ -53,6 +53,7 @@ public final class PowerGameTests {
         HeroGameTests.register("powers/rewind_reaches_far_and_flies_blocks_home", 180, PowerGameTests::farRewind, "hero_powers_far");
         HeroGameTests.register("powers/rewind_restores_what_power_fire_burnt", 20, PowerGameTests::fireDamage, "hero_powers_fire");
         PowerShapeTests.register();
+        PowerIdentityTests.register();
     }
 
     private static ServerPlayer caster(GameTestHelper helper, Vec3 at, float yaw, float pitch) {

@@ -352,11 +352,17 @@ public final class PowerTerrain {
         final @Nullable BlockState rim;
         final int[] columns;
         final float throwChance;
+        /** Non-zero: the ejecta rise as Starfall's broken crown, from this seed. */
+        final int crown;
+        /** The bowl steps down in rings (Zenith's heat terraces). */
+        final boolean terraced;
         int next, thrownLeft;
 
         Carve(ServerLevel level, Vec3 center, float radius, float launch, int thrown, @Nullable ServerPlayer caster,
-              RandomSource random, @Nullable BlockState rim) {
+              RandomSource random, @Nullable BlockState rim, int crown, boolean terraced) {
             super(level, center, true);
+            this.crown = crown;
+            this.terraced = terraced;
             this.radius = radius;
             this.launch = launch;
             this.thrownLeft = thrown;
@@ -387,6 +393,11 @@ public final class PowerTerrain {
             double hx = x + 0.5 - center.x, hz = z + 0.5 - center.z;
             double h2 = hx * hx + hz * hz;
             double ang = Math.atan2(hz, hx);
+            if (terraced) {
+                // concentric steps three blocks wide, each a level floor
+                double hs = Math.ceil(Math.sqrt(h2) / 3.0) * 3.0;
+                h2 = hs * hs;
+            }
             double room = Math.max(0, radius * radius - h2);
             int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
             int low = Mth.floor(center.y - Math.sqrt(room / 2.0)) - 1;
@@ -406,12 +417,16 @@ public final class PowerTerrain {
                     continue;
                 }
                 if (!breakable(level, m, state, caster)) continue;
-                if (thrownLeft > 0 && random.nextFloat() < throwChance && state.getRenderShape() == RenderShape.MODEL) {
+                double lobe = crown != 0 ? ImpactShapes.crown(crown, ang) : 1.0;
+                if (thrownLeft > 0 && random.nextFloat() < throwChance * lobe && state.getRenderShape() == RenderShape.MODEL) {
                     Vec3 at = Vec3.atCenterOf(m);
                     Vec3 out = at.subtract(center).multiply(1, 0, 1);
                     out = out.lengthSqr() < 1e-3 ? new Vec3(random.nextDouble() - 0.5, 0, random.nextDouble() - 0.5) : out.normalize();
                     double k = 0.55 + random.nextDouble() * 0.9;
-                    Vec3 v = out.scale(launch * k).add(0, launch * (0.7 + random.nextDouble() * 0.9), 0);
+                    // a crown: steep and uneven, so heavy chunks peak and fall at different times
+                    Vec3 v = crown != 0
+                            ? out.scale(launch * k * 0.55 * lobe).add(0, launch * lobe * (0.9 + random.nextDouble() * 1.1), 0)
+                            : out.scale(launch * k).add(0, launch * (0.7 + random.nextDouble() * 0.9), 0);
                     throwChunk(level, at, v, state, null, random, caster, m.immutable());
                     thrownLeft--;
                 }
@@ -443,7 +458,13 @@ public final class PowerTerrain {
      */
     static void crater(ServerLevel level, Vec3 center, float radius, int thrown, float launch, @Nullable ServerPlayer caster,
                        RandomSource random, @Nullable BlockState rim) {
-        Carve job = new Carve(level, center, radius, launch, thrown, caster, random, rim);
+        crater(level, center, radius, thrown, launch, caster, random, rim, 0, false);
+    }
+
+    /** As above; a non-zero {@code crown} throws the ejecta as a seeded broken crown, and {@code terraced} steps the bowl. */
+    static void crater(ServerLevel level, Vec3 center, float radius, int thrown, float launch, @Nullable ServerPlayer caster,
+                       RandomSource random, @Nullable BlockState rim, int crown, boolean terraced) {
+        Carve job = new Carve(level, center, radius, launch, thrown, caster, random, rim, crown, terraced);
         // the heart of it goes at once
         if (!run(job, System.nanoTime() + BUDGET_NS / 4)) JOBS.add(job);
     }
@@ -575,8 +596,16 @@ public final class PowerTerrain {
         final int surfaceY;
         int next;
 
+        /** Share of the top blocks kicked up as chunks. */
+        final float kick;
+
         Fissures(ServerLevel level, Vec3 center, double[] steps, @Nullable ServerPlayer caster, RandomSource random) {
+            this(level, center, steps, caster, random, 0.18f);
+        }
+
+        Fissures(ServerLevel level, Vec3 center, double[] steps, @Nullable ServerPlayer caster, RandomSource random, float kick) {
             super(level, center, true);
+            this.kick = kick;
             this.steps = steps;
             this.caster = caster;
             this.random = random;
@@ -600,7 +629,7 @@ public final class PowerTerrain {
                     BlockPos pos = top.below(y);
                     BlockState state = level.getBlockState(pos);
                     if (!breakable(level, pos, state, caster)) break;
-                    if (y == 0 && random.nextFloat() < 0.18f && state.getRenderShape() == RenderShape.MODEL) {
+                    if (y == 0 && random.nextFloat() < kick && state.getRenderShape() == RenderShape.MODEL) {
                         throwChunk(level, Vec3.atCenterOf(pos), new Vec3((random.nextDouble() - 0.5) * 0.4, 0.6 + random.nextDouble() * 0.5,
                                 (random.nextDouble() - 0.5) * 0.4), state, null, random, caster, pos);
                     }
@@ -717,24 +746,235 @@ public final class PowerTerrain {
 
     // ------------------------------------------------------------------ small marks
 
-    /** Frost's mark: water in the cone freezes and open ground is laid with snow (all logged). */
-    static void freeze(ServerLevel level, Vec3 origin, Vec3 aim, float range, @Nullable ServerPlayer caster) {
-        BlockPos c = BlockPos.containing(origin);
-        int r = Mth.ceil(range);
-        for (BlockPos pos : BlockPos.betweenClosed(c.offset(-r, -r, -r), c.offset(r, r, r))) {
-            Vec3 to = Vec3.atCenterOf(pos).subtract(origin);
-            double len = to.length();
-            if (len > range || len < 1 || to.scale(1 / len).dot(aim) < 0.74) continue;
-            BlockState state = level.getBlockState(pos);
-            if (state.is(Blocks.WATER) && state.getFluidState().isSource()) {
-                if (caster == null || mayPlace(level, pos, caster)) set(level, pos, Blocks.ICE.defaultBlockState());
-            } else if (state.isAir() && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) {
-                if (caster == null || mayPlace(level, pos, caster)) {
-                    int layers = Mth.clamp(5 - (int) (len / 5), 1, 5);
-                    set(level, pos, Blocks.SNOW.defaultBlockState().setValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS, layers));
+    /**
+     * Frost's mark, over the next ticks: still water inside the real cone freezes (where the caster may build) and fire
+     * in it goes out. Nothing new is laid down: the frost drawn on stone and ground is the client's, and leaves no block.
+     * Fire a power lit is logged, so Rewind restores what it burnt; other fire is simply put out.
+     */
+    private static final class Freeze extends Job {
+        final ImpactShapes.Cone cone;
+        final @Nullable ServerPlayer caster;
+        final int r;
+        final BlockPos c;
+        int next;
+
+        Freeze(ServerLevel level, ImpactShapes.Cone cone, @Nullable ServerPlayer caster) {
+            super(level, cone.origin(), true);
+            this.cone = cone;
+            this.caster = caster;
+            this.r = Mth.ceil(cone.range());
+            this.c = BlockPos.containing(cone.origin());
+        }
+
+        @Override
+        boolean step(long deadline) {
+            int side = 2 * r + 1, total = side * side * side, steps = 0;
+            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+            Long2ObjectLinkedOpenHashMap<Entry> log = log(level);
+            while (next < total) {
+                if (over(deadline, steps)) return false;
+                int i = next++;
+                steps++;
+                m.set(c.getX() - r + i % side, c.getY() - r + (i / side) % side, c.getZ() - r + i / (side * side));
+                Vec3 at = Vec3.atCenterOf(m);
+                if (at.distanceToSqr(cone.origin()) < 1 || !cone.inside(at)) continue;
+                if (!level.hasChunk(m.getX() >> 4, m.getZ() >> 4)) continue;
+                BlockState state = level.getBlockState(m);
+                if (state.is(Blocks.WATER) && state.getFluidState().isSource()) {
+                    if (caster == null || mayPlace(level, m, caster)) set(level, m, Blocks.ICE.defaultBlockState());
+                } else if (state.is(BlockTags.FIRE)) {
+                    if (caster != null && !level.mayInteract(caster, m)) continue;
+                    if (log.containsKey(m.asLong())) set(level, m, Blocks.AIR.defaultBlockState());
+                    else level.setBlock(m, Blocks.AIR.defaultBlockState(), FLAGS);
                 }
             }
+            return true;
         }
+    }
+
+    static void freeze(ServerLevel level, ImpactShapes.Cone cone, @Nullable ServerPlayer caster) {
+        Freeze job = new Freeze(level, cone, caster);
+        if (!run(job, System.nanoTime() + BUDGET_NS / 8)) JOBS.add(job);
+    }
+
+    // ------------------------------------------------------------------ Ember's mark
+
+    /**
+     * Where an Ember bolt met the world: on a floor, a short fan of scorch ahead of the bolt (grass burnt to coarse dirt,
+     * a few flames); on a wall, flames climbing its face where fire can hold. Small, and only where fire can live.
+     */
+    static void emberScorch(ServerLevel level, Vec3 at, Vec3 normal, Vec3 aim, boolean wall, float scale, @Nullable ServerPlayer caster,
+                            RandomSource random) {
+        long was = cause;
+        cause = BlockPos.containing(at).asLong();
+        try {
+            float k = (float) Math.sqrt(Math.max(1f, scale));
+            if (!wall) {
+                Vec3 fwd = ImpactShapes.heading(aim, random.nextInt());
+                double reach = 2.2 + 1.3 * k;
+                for (double d = 0.5; d <= reach; d += 0.7) {
+                    for (double a = -0.7; a <= 0.7; a += 0.35) {
+                        Vec3 dir = new Vec3(fwd.x * Math.cos(a) - fwd.z * Math.sin(a), 0, fwd.x * Math.sin(a) + fwd.z * Math.cos(a));
+                        BlockPos top = surface(level, BlockPos.containing(at.add(dir.scale(d)).add(0, 1.5, 0)), 4);
+                        if (top == null) continue;
+                        BlockState s = level.getBlockState(top);
+                        if ((s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.PODZOL) || s.is(Blocks.MYCELIUM)) && d < reach * 0.75 && breakable(level, top, s, caster)) {
+                            set(level, top, Blocks.COARSE_DIRT.defaultBlockState());
+                        }
+                        BlockPos above = top.above();
+                        if (random.nextFloat() < 0.3f && level.getBlockState(above).isAir() && level.getBlockState(top).isFaceSturdy(level, top, Direction.UP)
+                                && (caster == null || mayPlace(level, above, caster))) {
+                            set(level, above, Blocks.FIRE.defaultBlockState());
+                        }
+                    }
+                }
+            } else {
+                // up the face: the air just in front of the wall, as far up as fire can cling
+                Vec3 face = normal.normalize();
+                Vec3 side = face.cross(new Vec3(0, 1, 0)).normalize();
+                for (int up = 0; up <= 1 + Math.round(k); up++) {
+                    for (int s = -1; s <= 1; s++) {
+                        BlockPos p = BlockPos.containing(at.add(face.scale(0.5)).add(side.scale(s)).add(0, up, 0));
+                        if (!level.getBlockState(p).isAir() || random.nextFloat() > 0.6f) continue;
+                        BlockState fire = net.minecraft.world.level.block.BaseFireBlock.getState(level, p);
+                        if (!fire.canSurvive(level, p) || (caster != null && !mayPlace(level, p, caster))) continue;
+                        set(level, p, fire);
+                    }
+                }
+            }
+        } finally {
+            cause = was;
+        }
+    }
+
+    // ------------------------------------------------------------------ Black Sun's ring
+
+    /** The corona's rim, landed: a shallow trench round the ring (one block, two near its middle line). The centre is left alone. */
+    static void ringScar(ServerLevel level, ImpactShapes.Annulus ring, @Nullable ServerPlayer caster, RandomSource random) {
+        List<double[]> cells = new ArrayList<>();
+        int r = Mth.ceil(ring.outer());
+        double mid = (ring.inner() + ring.outer()) / 2, halfWidth = (ring.outer() - ring.inner()) / 2;
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                double h = Math.hypot(dx + 0.5, dz + 0.5);
+                if (h < ring.inner() || h > ring.outer()) continue;
+                int deep = Math.abs(h - mid) < halfWidth * 0.45 ? 2 : 1;
+                cells.add(new double[]{ring.center().x + dx + 0.5, ring.center().z + dz + 0.5, deep});
+            }
+        }
+        double[] flat = new double[cells.size() * 3];
+        for (int i = 0; i < cells.size(); i++) System.arraycopy(cells.get(i), 0, flat, i * 3, 3);
+        Fissures job = new Fissures(level, ring.center(), flat, caster, random, 0f);
+        if (!run(job, System.nanoTime() + BUDGET_NS / 8)) JOBS.add(job);
+    }
+
+    // ------------------------------------------------------------------ Singularity's flutes
+
+    /**
+     * Grooves running in toward a pinched middle: a few seeded flutes, deepening as they near the centre, and a small
+     * deep pit at the heart. Nothing is thrown out (the eye swallowed it).
+     */
+    static void flutes(ServerLevel level, Vec3 ground, float radius, int seed, @Nullable ServerPlayer caster, RandomSource random) {
+        RandomSource r = RandomSource.create(seed * 31L + 7);
+        int n = 6 + Math.floorMod(seed, 3);
+        double phase = r.nextDouble() * Math.PI * 2;
+        List<double[]> cells = new ArrayList<>();
+        for (int k = 0; k < n; k++) {
+            double a = phase + k * Math.PI * 2 / n;
+            for (double d = radius; d >= 1.2; d -= 0.6) {
+                // each flute curls a little as it falls in, the way the dust orbited
+                double ang = a + (radius - d) * 0.06;
+                int deep = 1 + (int) Math.round(2 * (1 - d / radius));
+                cells.add(new double[]{ground.x + Math.cos(ang) * d, ground.z + Math.sin(ang) * d, deep});
+            }
+        }
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) cells.add(new double[]{ground.x + dx, ground.z + dz, dx == 0 && dz == 0 ? 4 : 3});
+        // outermost first: the ground is drawn in toward the point
+        double[] flat = new double[cells.size() * 3];
+        for (int i = 0; i < cells.size(); i++) System.arraycopy(cells.get(i), 0, flat, i * 3, 3);
+        Fissures job = new Fissures(level, ground, flat, caster, random, 0f);
+        if (!run(job, System.nanoTime() + BUDGET_NS / 8)) JOBS.add(job);
+    }
+
+    // ------------------------------------------------------------------ Horizon Cleave's cut
+
+    /**
+     * The level cut, column by column as the front reaches it (nearest first, at the wafer's own speed): the block at the
+     * plane is cut, and what stood on it slides off outward a few ticks later and comes down where it falls.
+     */
+    private static final class Cleave extends Job {
+        final ImpactShapes.Wafer wafer;
+        final @Nullable ServerPlayer caster;
+        final RandomSource random;
+        final int[] columns;
+        final long born;
+        final int y;
+        int next, cut;
+        /** Cut columns whose tops slide off later: x, z, when. */
+        final List<long[]> slides = new ArrayList<>();
+
+        Cleave(ServerLevel level, ImpactShapes.Wafer wafer, double reach, @Nullable ServerPlayer caster, RandomSource random) {
+            super(level, wafer.center(), true);
+            this.wafer = wafer;
+            this.caster = caster;
+            this.random = random;
+            this.columns = columns((float) reach);
+            this.born = level.getGameTime();
+            this.y = Mth.floor(wafer.height());
+        }
+
+        @Override
+        boolean step(long deadline) {
+            long now = level.getGameTime();
+            double front = (now - born + 1) * ServerSpell.CLEAVE_SPEED;
+            double front2 = front * front;
+            int steps = 0;
+            int cx = Mth.floor(wafer.center().x), cz = Mth.floor(wafer.center().z);
+            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+            while (next < columns.length && cut < 9000) {
+                int packed = columns[next];
+                int dx = dxOf(packed), dz = dzOf(packed);
+                double d2 = (double) dx * dx + (double) dz * dz;
+                if (d2 > front2) break;
+                if (over(deadline, steps)) return false;
+                next++;
+                steps++;
+                if (d2 < 2.2 * 2.2) continue;
+                m.set(cx + dx, y, cz + dz);
+                if (!level.hasChunk(m.getX() >> 4, m.getZ() >> 4)) continue;
+                BlockState state = level.getBlockState(m);
+                if (!breakable(level, m, state, caster)) continue;
+                set(level, m, Blocks.AIR.defaultBlockState(), wafer.center());
+                cut++;
+                slides.add(new long[]{m.getX(), m.getZ(), now + 3 + random.nextInt(4)});
+            }
+            for (var it = slides.iterator(); it.hasNext(); ) {
+                long[] s = it.next();
+                if (s[2] > now) continue;
+                if (over(deadline, steps)) return false;
+                it.remove();
+                Vec3 out = new Vec3(s[0] + 0.5 - wafer.center().x, 0, s[1] + 0.5 - wafer.center().z);
+                out = out.lengthSqr() < 1e-3 ? new Vec3(1, 0, 0) : out.normalize();
+                for (int up = 1; up <= 12; up++) {
+                    m.set(s[0], y + up, s[1]);
+                    BlockState above = level.getBlockState(m);
+                    if (!breakable(level, m, above, caster)) break;
+                    steps++;
+                    // the top slides away whole: each block shoved out and a little down, landing where it falls
+                    if (above.getRenderShape() == RenderShape.MODEL) {
+                        throwChunk(level, Vec3.atCenterOf(m), out.scale(0.32 + up * 0.02 + random.nextDouble() * 0.08).add(0, 0.05, 0), above,
+                                null, random, caster, m.immutable());
+                    }
+                    set(level, m, Blocks.AIR.defaultBlockState(), wafer.center());
+                    cut++;
+                }
+            }
+            return next >= columns.length && slides.isEmpty() || cut >= 9000 && slides.isEmpty();
+        }
+    }
+
+    static void cleave(ServerLevel level, ImpactShapes.Wafer wafer, double reach, @Nullable ServerPlayer caster, RandomSource random) {
+        JOBS.add(new Cleave(level, wafer, reach, caster, random));
     }
 
     /**
@@ -1076,6 +1316,12 @@ public final class PowerTerrain {
             return done;
         }
 
+        /** Everything this Rewind has found to put back so far (done plus still waiting). */
+        int total() {
+            return done + Math.max(0, keys.length - next) + ready.size() + later.size()
+                    + waiting.values().stream().mapToInt(LongArrayList::size).sum();
+        }
+
         boolean finished() {
             return next >= keys.length && ready.isEmpty() && waiting.isEmpty() && later.isEmpty();
         }
@@ -1110,6 +1356,14 @@ public final class PowerTerrain {
     /** Blocks flying home now (tests). */
     public static int flying() {
         return FLYING.size();
+    }
+
+    /** Blocks flying home near {@code center} in {@code level}. */
+    static int flyingIn(ServerLevel level, Vec3 center, double radius) {
+        int n = 0;
+        double r2 = radius * radius;
+        for (Flight f : FLYING) if (f.level == level && f.pos.distToCenterSqr(center) <= r2) n++;
+        return n;
     }
 
     /** Putting out fire column by column, where the caster may build (fire from a power is logged and stays so). */

@@ -119,7 +119,11 @@ public final class FlightAvatarRenderer extends GeoReplacedEntityRenderer<Abstra
 
     static final String[] ACTIONS = {"takeoff", "land", "land_hard", "launch_stride", "touchdown_step", "landing_skid", "landing_crater", "brake",
             "water_dive", "water_breach", "reverse_turn", "touchdown_run", "takeoff_vertical"};
-    static final String[] GESTURES = {"cast", "swing", "flinch", "release"};
+    static final String[] GESTURES = {"cast", "swing", "flinch", "release",
+            // each power's own hand (art/powers/power_gestures.py), with a left-leading twin
+            "cast_grip", "cast_flick", "cast_sweep", "cast_cut", "cast_level", "cast_raise", "cast_draw", "cast_turn",
+            "cast_grip_mirror", "cast_flick_mirror", "cast_sweep_mirror", "cast_cut_mirror", "cast_level_mirror", "cast_raise_mirror",
+            "cast_draw_mirror", "cast_turn_mirror"};
     /** One-shot sustained clips: played once and held on their last frame. */
     private static final Set<String> HELD = Set.of("afterimage_pullout");
 

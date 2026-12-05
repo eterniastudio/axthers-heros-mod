@@ -18,6 +18,7 @@ public final class PowerModule {
 
     public static void init(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.SERVER, PowerConfig.SPEC, "axthers_heros-powers-server.toml");
+        PowerSounds.init(modBus);
         modBus.addListener(PowerModule::registerPayloads);
         modBus.addListener((net.neoforged.fml.event.config.ModConfigEvent.Reloading e) -> {
             if (e.getConfig().getSpec() == PowerConfig.SPEC) PowerManager.sendRules();
@@ -37,6 +38,9 @@ public final class PowerModule {
         registrar.playToClient(PowerPayloads.Beat.TYPE, PowerPayloads.Beat.CODEC, (msg, ctx) -> SpellFx.onBeat(msg));
         registrar.playToClient(PowerPayloads.Returns.TYPE, PowerPayloads.Returns.CODEC, (msg, ctx) -> com.axther.heros.core.client.power.Returns.onReturns(msg));
         registrar.playToClient(PowerPayloads.Grip.TYPE, PowerPayloads.Grip.CODEC, (msg, ctx) -> SpellFx.onGrip(msg));
+        registrar.playToClient(PowerPayloads.Strike.TYPE, PowerPayloads.Strike.CODEC, (msg, ctx) -> SpellFx.onStrike(msg));
+        registrar.playToClient(PowerPayloads.Marked.TYPE, PowerPayloads.Marked.CODEC, (msg, ctx) -> SpellFx.onMarked(msg));
+        registrar.playToClient(PowerPayloads.Front.TYPE, PowerPayloads.Front.CODEC, (msg, ctx) -> com.axther.heros.core.client.power.Distant.onFront(msg));
         registrar.playToClient(PowerPayloads.Rules.TYPE, PowerPayloads.Rules.CODEC, (msg, ctx) -> com.axther.heros.core.client.power.PowerClient.onRules(msg));
         registrar.playToClient(PowerPayloads.Cooldown.TYPE, PowerPayloads.Cooldown.CODEC, (msg, ctx) -> SpellFx.onCooldown(msg));
     }

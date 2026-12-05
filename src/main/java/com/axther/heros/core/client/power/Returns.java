@@ -71,6 +71,28 @@ public final class Returns {
     }
 
     private static final List<Ghost> GHOSTS = new ArrayList<>();
+
+    /** Damage too far off for a flying block: a pinprick of gold answers where it is put back. */
+    private record Prick(Vec3 at, long when) {}
+    private static final List<Prick> PRICKS = new ArrayList<>();
+    private static final int PRICK_LIMIT = 600;
+
+    static boolean hasMarks() {
+        return !PRICKS.isEmpty();
+    }
+
+    /** The far pinpricks: thin gold sparks standing up where Rewind's work lands out of sight of the flights. */
+    static void marks(long now, float pt) {
+        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        for (Prick p : PRICKS) {
+            float age = now - p.when() + pt;
+            float k = 1 - Math.min(1, age / 30f);
+            if (k <= 0) continue;
+            double d = cam.distanceTo(p.at());
+            float w = (float) Math.max(0.15, d * 0.004);
+            WorldMarks.line(true, p.at(), p.at().add(0, 1.5 + d * 0.01, 0), w, WorldMarks.argb(0.9f * k, 0xFFE8A0), WorldMarks.argb(0, GOLD));
+        }
+    }
     private static ClientLevel owner;
     private static int most, landedThisTick;
 
@@ -86,7 +108,10 @@ public final class Returns {
         for (int i = 0; i < msg.pos().length && GHOSTS.size() < LIMIT; i++) {
             BlockPos pos = BlockPos.of(msg.pos()[i]);
             Vec3 end = Vec3.atCenterOf(pos);
-            if (end.distanceToSqr(eye) > REACH * REACH) continue;
+            if (end.distanceToSqr(eye) > REACH * REACH) {
+                if (PRICKS.size() < PRICK_LIMIT && (i & 3) == 0) PRICKS.add(new Prick(end, level.getGameTime()));
+                continue;
+            }
             BlockState state = Block.stateById(msg.state()[i]);
             if (state.isAir()) continue;
             int ticks = Math.max(4, msg.ticks()[i] & 63);
@@ -152,6 +177,8 @@ public final class Returns {
             return;
         }
         landedThisTick = 0;
+        long now = level.getGameTime();
+        PRICKS.removeIf(p -> now - p.when() > 30);
         Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
         GHOSTS.removeIf(g -> {
             BlockDisplay d = g.display;
@@ -218,6 +245,7 @@ public final class Returns {
     static void clear() {
         for (Ghost g : GHOSTS) g.display.discard();
         GHOSTS.clear();
+        PRICKS.clear();
         owner = null;
     }
 }

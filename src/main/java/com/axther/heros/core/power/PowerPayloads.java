@@ -106,9 +106,13 @@ public final class PowerPayloads {
         }
     }
 
-    /** Server to clients: a moment inside a running spell that only the server knows (where a bolt struck). */
+    /**
+     * Server to clients: a moment inside a running spell that only the server knows. {@link #NOTCH}: a blow landed on
+     * something Stasis holds, at {@code at}. {@link #PROGRESS}: Rewind's real work so far ({@code at} = done, total,
+     * still flying). {@link #DONE}: Rewind has put the last block back. {@link #EMPTY}: Rewind found nothing to undo.
+     */
     public record Beat(int id, int beat, Vec3 at, float value) implements CustomPacketPayload {
-        public static final int IMPACT = 1, RESTORED = 2, END = 3, MOVE = 4;
+        public static final int IMPACT = 1, RESTORED = 2, END = 3, MOVE = 4, NOTCH = 5, PROGRESS = 6, DONE = 7, EMPTY = 8;
         public static final Type<Beat> TYPE = new Type<>(AxthersHeros.id("power_beat"));
         public static final StreamCodec<ByteBuf, Beat> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Beat::id, ByteBufCodecs.VAR_INT, Beat::beat, VEC3, Beat::at, ByteBufCodecs.FLOAT, Beat::value, Beat::new);
@@ -161,6 +165,110 @@ public final class PowerPayloads {
 
         @Override
         public Type<Returns> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * Server to clients: where a moving thing struck, and how it met the world. {@code normal} is the face it met (pointing
+     * back out of it), {@code incoming} its direction of travel just before (kept from before the collision stopped it),
+     * {@code kind} what it met ({@link #AIR} for a bolt spent in mid-air, then floor, wall, ceiling, water or a body), and
+     * {@code material} the struck block's state id (-1: none), for the sound of what was hit. {@code id} is the spell
+     * (0: a body thrown by telekinesis).
+     */
+    public record Strike(int id, Power power, Vec3 at, Vec3 normal, Vec3 incoming, byte kind, int material, float value) implements CustomPacketPayload {
+        public static final byte AIR = 0, FLOOR = 1, WALL = 2, CEILING = 3, WATER = 4, BODY = 5;
+        public static final Type<Strike> TYPE = new Type<>(AxthersHeros.id("power_strike"));
+        public static final StreamCodec<ByteBuf, Strike> CODEC = new StreamCodec<>() {
+            @Override
+            public Strike decode(ByteBuf buf) {
+                return new Strike(ByteBufCodecs.VAR_INT.decode(buf), Power.CODEC.decode(buf), VEC3.decode(buf), VEC3.decode(buf), VEC3.decode(buf),
+                        buf.readByte(), ByteBufCodecs.VAR_INT.decode(buf), buf.readFloat());
+            }
+
+            @Override
+            public void encode(ByteBuf buf, Strike s) {
+                ByteBufCodecs.VAR_INT.encode(buf, s.id);
+                Power.CODEC.encode(buf, s.power);
+                VEC3.encode(buf, s.at);
+                VEC3.encode(buf, s.normal);
+                VEC3.encode(buf, s.incoming);
+                buf.writeByte(s.kind);
+                ByteBufCodecs.VAR_INT.encode(buf, s.material);
+                buf.writeFloat(s.value);
+            }
+        };
+
+        @Override
+        public Type<Strike> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * Server to clients: the entities a spell really caught ({@link #FROSTED}: inside Frost's cone and slowed;
+     * {@link #FROZEN}: held by Stasis), so the look marks exactly those and implies nothing about the rest.
+     */
+    public record Marked(int id, byte what, int[] entities) implements CustomPacketPayload {
+        public static final byte FROSTED = 1, FROZEN = 2;
+        public static final int MAX = 512;
+        public static final Type<Marked> TYPE = new Type<>(AxthersHeros.id("power_marked"));
+        public static final StreamCodec<ByteBuf, Marked> CODEC = new StreamCodec<>() {
+            @Override
+            public Marked decode(ByteBuf buf) {
+                int id = ByteBufCodecs.VAR_INT.decode(buf);
+                byte what = buf.readByte();
+                int n = ByteBufCodecs.VAR_INT.decode(buf);
+                if (n < 0 || n > MAX) throw new IllegalArgumentException("too many marked entities: " + n);
+                int[] e = new int[n];
+                for (int i = 0; i < n; i++) e[i] = ByteBufCodecs.VAR_INT.decode(buf);
+                return new Marked(id, what, e);
+            }
+
+            @Override
+            public void encode(ByteBuf buf, Marked m) {
+                ByteBufCodecs.VAR_INT.encode(buf, m.id);
+                buf.writeByte(m.what);
+                int n = Math.min(MAX, m.entities.length);
+                ByteBufCodecs.VAR_INT.encode(buf, n);
+                for (int i = 0; i < n; i++) ByteBufCodecs.VAR_INT.encode(buf, m.entities[i]);
+            }
+        };
+
+        @Override
+        public Type<Marked> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * Server to a distant player (past the range spells are drawn at, yet inside a front's reach): a front set off at
+     * {@code at} at {@code start} (game time) and runs {@code reach} blocks at {@link Blast#WAVE_SPEED}. The client shows a
+     * marker on the horizon and plays the boom when the front really reaches it. Sent once per player per front, also
+     * to a player who comes into reach after it started.
+     */
+    public record Front(int id, Power power, Vec3 at, long start, float reach, float size) implements CustomPacketPayload {
+        public static final Type<Front> TYPE = new Type<>(AxthersHeros.id("power_front"));
+        public static final StreamCodec<ByteBuf, Front> CODEC = new StreamCodec<>() {
+            @Override
+            public Front decode(ByteBuf buf) {
+                return new Front(ByteBufCodecs.VAR_INT.decode(buf), Power.CODEC.decode(buf), VEC3.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf),
+                        Mth.clamp(buf.readFloat(), 0f, Blast.MAX_WAVE), Mth.clamp(buf.readFloat(), 0f, 200f));
+            }
+
+            @Override
+            public void encode(ByteBuf buf, Front f) {
+                ByteBufCodecs.VAR_INT.encode(buf, f.id);
+                Power.CODEC.encode(buf, f.power);
+                VEC3.encode(buf, f.at);
+                ByteBufCodecs.VAR_LONG.encode(buf, f.start);
+                buf.writeFloat(f.reach);
+                buf.writeFloat(f.size);
+            }
+        };
+
+        @Override
+        public Type<Front> type() {
             return TYPE;
         }
     }
