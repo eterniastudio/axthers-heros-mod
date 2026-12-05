@@ -733,7 +733,13 @@ public final class FlightCourse {
             }
             if (t == 76) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
             if (t == 77) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+            if (t == 77 + 26) shot("p41-rewind-restoring-a");
             if (t == 77 + 34) shot("p41-rewind-restoring");
+            if (t == 77 + 44) {
+                shot("p41-rewind-restoring-c");
+                int most = com.axther.heros.core.client.power.PowerPostAccess.mostReturning();
+                expect(most > 100, "Rewind flies the village home: " + most + " blocks in the air at once");
+            }
             if (t == 159) {
                 shot("p42-rewind-restored");
                 var srv = mc().getSingleplayerServer();
@@ -741,6 +747,13 @@ public final class FlightCourse {
                 expect(left == 0, "Rewind puts every broken block back (" + left + " of " + broken + " left)");
                 int back = villageLeft(srv.overworld());
                 expect(back == villageBlocks, "Rewind rebuilds the village: " + back + " of " + villageBlocks + " blocks");
+                if (back != villageBlocks) {
+                    for (var e : village.entrySet()) {
+                        var now = srv.overworld().getBlockState(e.getKey());
+                        if (!now.is(e.getValue().getBlock())) System.out.println("COURSE_NOTE village block missing at " + e.getKey().toShortString()
+                                + ": wanted " + e.getValue() + ", found " + now + "; still flying " + com.axther.heros.core.power.PowerTerrain.flying());
+                    }
+                }
                 int fires = firesNear(srv.overworld(), player().blockPosition(), 48);
                 expect(fires == 0, "Rewind puts out the blast's fire and all it spread to (" + firesBefore + " burning before, " + fires + " after)");
             }
@@ -787,7 +800,14 @@ public final class FlightCourse {
                 expect(broken > 2000, "the overcharged Detonation broke " + broken + " blocks");
                 com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.REWIND);
             }
+            // high over the crater, to watch it fill back in
+            if (t == 420) teleport(POWER_X + 260 - 40, GROUND + 46, -40, -45, 42);
             if (t == 422) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
+            for (int k : new int[]{26, 34, 44, 60}) if (t == 422 + k) shot(String.format("p52-overcharge-rewinding-%02d", k));
+            if (t == 422 + 61) {
+                int most = com.axther.heros.core.client.power.PowerPostAccess.mostReturning();
+                expect(most > 300, "Rewind flies the crater home: " + most + " blocks in the air at once");
+            }
             if (t == 423) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
             if (t == 559) {
                 shot("p52-overcharge-rewound");

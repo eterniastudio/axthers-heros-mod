@@ -33,7 +33,7 @@ Thirteen powers sit on a **power wheel**. **Hold Z** to open it: move the mouse 
 | **Detonation** | Three magic circles stack into a pillar of light, then a blast that climbs into a mushroom cloud. |
 | **Singularity** | A violet eye that swallows everything loose around it (mobs, items, arrows), then implodes. |
 | **Tempest** | Calls down a tornado that follows your aim and whirls up whatever it touches. |
-| **Rewind** | A golden clock runs backward: you heal, fires go out, and terrain your powers broke flies back into place. |
+| **Rewind** | A golden clock runs backward: you heal, fires go out, and every block your powers broke within 1,024 blocks flies back into place. |
 | **Stasis** | Time stops in a 20-block sphere. Blows landed while it holds all land at once when it breaks. |
 | **Horizon Cleave** | A ring of light sweeps out from you at chest height and cuts through everything at that height. |
 | **Starfall** | An eclipse gathers the ground into a boulder, sets it burning and drops it. |
@@ -92,7 +92,14 @@ Fully overcharged (the default 2.5×):
 
 The server never stalls for it: craters, waves, fissures and Rewind all work through a shared time budget each tick.
 
-Every change is logged, so **Rewind puts it all back** within 224 blocks, however much broke: it first stops anything still flying and any wave still running, then restores each block where nothing has been built since. Fire a blast sets spreads like any fire, and the log follows it: every block that fire (or fire spread from it) burns, and every spot it spreads to, is logged, so Rewind puts out the fire and puts back what it burnt. TNT the fire sets off is not brought back, and fire that spreads beyond Rewind's 224 blocks is out of its reach. Claims and spawn protection are respected (powers ask the same break and place events a player would), and chests and other block entities are never touched. To keep the ground intact, set `destructive = false` in `axthers_heros-powers-server.toml`; the ground then shatters only visually.
+Every change is logged, so **Rewind puts it all back** within 1,024 blocks, however much broke: it first stops anything still flying and any wave still running, then restores each block where nothing has been built since. Chunks out there that nobody has loaded are loaded for it while it works.
+
+**You see it happen backward.** The last block broken goes home first, so a blast runs in reverse, its far edge first and its centre last, over about three seconds:
+- a block the blast tore out falls back in from beyond its spot and high above it, spinning, and settles exactly into place with its own placing sound;
+- a chunk that came down somewhere lifts off where it lay and arcs home;
+- a block fire burnt re-forms out of golden embers.
+
+Up to 1,800 blocks fly at once on each player's screen; any more simply appear as they land. The server sets each block only when its flight lands, and only if nothing was built there meanwhile. Fire a blast sets spreads like any fire, and the log follows it: every block that fire (or fire spread from it) burns, and every spot it spreads to, is logged, so Rewind puts out the fire and puts back what it burnt. TNT the fire sets off is not brought back, and fire that spreads beyond Rewind's 1,024 blocks is out of its reach. Claims and spawn protection are respected (powers ask the same break and place events a player would), and chests and other block entities are never touched. To keep the ground intact, set `destructive = false` in `axthers_heros-powers-server.toml`; the ground then shatters only visually.
 
 **Impact frames.** Every big hit plays like an anime impact. For about a quarter of a second the screen flips through flat ink frames: black silhouettes on white, white on black, the power's colour, with manga speed lines bursting from the hit. The nukes get eight frames, one of them the picture's own negative, then a blinding overexposed flash. The world freezes for a beat, the lens slams in with a radial blur and split colour, shock rings tear through the air and across the ground, a wave of dust runs out along it, and the speed lines fade over the real picture. The frames and the freeze can each be switched off in `axthers_heros-powers-client.toml` (`impact_frames`, `hit_stop`), for anyone bothered by flashing images.
 

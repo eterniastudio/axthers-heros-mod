@@ -19,6 +19,11 @@ public final class PowerTestAccess {
         return PowerTerrain.restore(level, center, radius, 10_000, null);
     }
 
+    /** Breaks the block at {@code pos} as a blast at {@code by} would (logged). */
+    public static void breakBlock(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos, Vec3 by) {
+        PowerTerrain.set(level, pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), by);
+    }
+
     /** Lights fire at {@code pos} as a power does (logged). */
     public static void fire(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos) {
         PowerTerrain.set(level, pos, net.minecraft.world.level.block.Blocks.FIRE.defaultBlockState());

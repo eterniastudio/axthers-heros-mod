@@ -282,6 +282,7 @@ public final class SpellFx {
         Charges.tick(level);
         Nukes.tick(level);
         ShardField.tick(level);
+        Returns.tick(level);
     }
 
     private static void tickCast(ClientLevel level, Cast c, int a) {
@@ -811,6 +812,7 @@ public final class SpellFx {
         THROWN.clear();
         POPS.clear();
         ShardField.clear();
+        Returns.clear();
         Nukes.clear();
         Charges.clear();
         java.util.Arrays.fill(READY, 0);

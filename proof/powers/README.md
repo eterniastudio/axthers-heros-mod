@@ -1,6 +1,6 @@
-# Proof: Super Human Era 0.13.0, powers
+# Proof: Super Human Era 0.14.0, powers
 
-Everything here comes from automated runs of the packaged `axthers_heros-0.13.0+1.21.1.jar`, loaded from the game's `mods` folder in a hidden window that never takes focus. The same JAR is in `releases/`.
+Everything here comes from automated runs of the packaged `axthers_heros-0.14.0+1.21.1.jar`, loaded from the game's `mods` folder in a hidden window that never takes focus. The same JAR is in `releases/`.
 
 ## What changed in 0.13.0: limit break
 
@@ -18,6 +18,20 @@ Everything here comes from automated runs of the packaged `axthers_heros-0.13.0+
 - **Fixes found on the way:**
   - In one run, fire spreading from the blast burnt a single village leaf that Rewind could not restore. Fixed in 0.13.1 (below).
   - The Singularity and overcharge GameTests cancel their spells before ending, so a late implosion can no longer land on the next test.
+
+## 0.14.0: Rewind reaches 1,024 blocks, and the blocks fly home
+
+- **Reach:** 224 → 1,024 blocks. Spots in chunks nobody has loaded are loaded for Rewind (a non-ticking ticket that lapses after 40 seconds) and wait until they are; any that never load stay logged for a later Rewind. Rewind still puts out unlogged fire, but only within 128 blocks (power fire is logged, so it is put back wherever it reached).
+- **The animation** (`sheet-41-rewind.jpg`, `sheet-52-overcharge.jpg`):
+  - Every logged change remembers what caused it (the blast's centre, the pull's point, or fire).
+  - Rewind first puts out every fire a power lit in its reach (and while it runs, such fire stands still and takes nothing more), then sends the spots home newest first, at least 240 a tick and enough to finish within three seconds. It clears each spot (putting out its fire) and sends the players watching that chunk the block, its source and its flight time; the server sets the block only when the flight lands, and only if the spot is still empty.
+  - On the client each block is a block display only that player sees: torn-out blocks fall back in from beyond and above, spinning down to rest; landed chunks lift off where they lay and arc home; burnt blocks re-form from embers. A third glow gold; they settle with a puff of gold and (the nearest four a tick) their own placing sound. At most 1,800 fly at once.
+- **Checked:**
+  - New GameTest `rewind_reaches_far_and_flies_blocks_home`: a block broken 700 blocks away comes back; a block beside the caster is still empty three ticks in (in flight), then is back. All 71 GameTests pass.
+  - Course: the village and the ×2.5 crater each had 1,800 blocks in the air at once (the cap); the village was rebuilt 624 of 624 and the crater's 10,000+ changes all put back.
+  - One full run, before fire was frozen during Rewind, rebuilt the village 623 of 624 (fire burning as Rewind began took one more block, put back only after the check). With the fix, four more full runs and the village leg alone (several times) all rebuilt 624 of 624.
+  - Frame times (full run): the destruction leg averaged 2.3 ms (p99 8.3 ms, worst 55–58 ms) and the overcharge leg 2.1 ms (p99 5.7 ms, worst 30–32 ms). The worst frames are higher than 0.13's (34 and 30 ms); which moment they fall on was not isolated.
+  - In the screenshot taken a few ticks into Rewind, some fire still shows; the server had already put it all out (checked tick by tick). The client was still redrawing the changed chunks.
 
 ## 0.13.1: Rewind restores fire damage
 

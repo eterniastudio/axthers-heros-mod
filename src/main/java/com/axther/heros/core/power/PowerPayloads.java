@@ -93,6 +93,52 @@ public final class PowerPayloads {
         }
     }
 
+    /**
+     * Server to the players watching one chunk: Rewind sent these blocks home at {@code start} (game time). Each lands
+     * (is set on the server) {@code ticks & 63} ticks later at {@code pos}, flying in from {@code from}: the spot its
+     * chunk landed ({@code ticks & 64}), the blast that took it, or {@link #NOWHERE} (it burnt: it re-forms in place).
+     */
+    public record Returns(long start, long[] pos, int[] state, long[] from, byte[] ticks) implements CustomPacketPayload {
+        public static final long NOWHERE = Long.MIN_VALUE;
+        public static final int LANDED = 64, MAX = 4096;
+        public static final Type<Returns> TYPE = new Type<>(AxthersHeros.id("power_returns"));
+        public static final StreamCodec<ByteBuf, Returns> CODEC = new StreamCodec<>() {
+            @Override
+            public Returns decode(ByteBuf buf) {
+                long start = ByteBufCodecs.VAR_LONG.decode(buf);
+                int n = ByteBufCodecs.VAR_INT.decode(buf);
+                if (n < 0 || n > MAX) throw new IllegalArgumentException("too many returning blocks: " + n);
+                long[] pos = new long[n], from = new long[n];
+                int[] state = new int[n];
+                byte[] ticks = new byte[n];
+                for (int i = 0; i < n; i++) {
+                    pos[i] = buf.readLong();
+                    state[i] = ByteBufCodecs.VAR_INT.decode(buf);
+                    from[i] = buf.readLong();
+                    ticks[i] = buf.readByte();
+                }
+                return new Returns(start, pos, state, from, ticks);
+            }
+
+            @Override
+            public void encode(ByteBuf buf, Returns r) {
+                ByteBufCodecs.VAR_LONG.encode(buf, r.start);
+                ByteBufCodecs.VAR_INT.encode(buf, r.pos.length);
+                for (int i = 0; i < r.pos.length; i++) {
+                    buf.writeLong(r.pos[i]);
+                    ByteBufCodecs.VAR_INT.encode(buf, r.state[i]);
+                    buf.writeLong(r.from[i]);
+                    buf.writeByte(r.ticks[i]);
+                }
+            }
+        };
+
+        @Override
+        public Type<Returns> type() {
+            return TYPE;
+        }
+    }
+
     /** Server to clients: a telekinetic grip took hold of {@code target} (-1: let go; {@code thrown}: flung). */
     public record Grip(int caster, int target, boolean thrown) implements CustomPacketPayload {
         public static final Type<Grip> TYPE = new Type<>(AxthersHeros.id("power_grip"));

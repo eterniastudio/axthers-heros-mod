@@ -24,9 +24,14 @@ abstract class PowerFireMixin {
     private static final String TICK = "tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;"
             + "Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V";
 
-    @Inject(method = TICK, at = @At("HEAD"))
+    @Inject(method = TICK, at = @At("HEAD"), cancellable = true)
     private void axthersHeros$fireTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random, CallbackInfo ci) {
-        PowerTerrain.fireTick(level, pos);
+        // a power's fire stands still while a Rewind in reach puts back what it took (and then puts it out)
+        if (PowerTerrain.fireTick(level, pos)) {
+            // still ticking later, should Rewind be refused this spot (a claim) and leave the fire burning
+            level.scheduleTick(pos, state.getBlock(), 20);
+            ci.cancel();
+        }
     }
 
     @Inject(method = TICK, at = @At("RETURN"))

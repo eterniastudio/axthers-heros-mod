@@ -1,6 +1,7 @@
 package com.axther.heros.core.power;
 
 import com.mojang.math.Transformation;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -11,12 +12,14 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -27,11 +30,13 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -61,8 +66,14 @@ public final class PowerTerrain {
     private static final float LAND_SHARE = 0.55f;
     private static final long LOG_LIFE = 20L * 60 * 30;
 
-    /** The block before a power touched the spot, and what the power left there. */
-    private record Entry(BlockState state, BlockState left, long at) {}
+    /**
+     * The block before a power touched the spot, what the power left there, when, and what did it (the packed position
+     * of the blast or pull that took it, or {@link PowerPayloads.Returns#NOWHERE}: fire). Rewind flies it home from there.
+     */
+    private record Entry(BlockState state, BlockState left, long at, long cause) {}
+
+    /** What the changes being made now are blamed on (see {@link Entry#cause}). */
+    private static long cause = PowerPayloads.Returns.NOWHERE;
 
     /** Per dimension, oldest first, keyed by {@link BlockPos#asLong}. */
     private static final Map<ResourceKey<Level>, Long2ObjectLinkedOpenHashMap<Entry>> LOG = new HashMap<>();
@@ -124,6 +135,16 @@ public final class PowerTerrain {
     }
 
     private static final List<Job> JOBS = new ArrayList<>();
+
+    /** Steps a job, with what it changes blamed on its centre. */
+    private static boolean run(Job job, long deadline) {
+        cause = BlockPos.containing(job.center).asLong();
+        try {
+            return job.step(deadline);
+        } finally {
+            cause = PowerPayloads.Returns.NOWHERE;
+        }
+    }
 
     private static boolean over(long deadline, int steps) {
         return steps >= MIN_STEPS && (steps & 7) == 0 && System.nanoTime() > deadline;
@@ -187,6 +208,17 @@ public final class PowerTerrain {
         level.setBlock(pos, to, FLAGS);
     }
 
+    /** As {@link #set(ServerLevel, BlockPos, BlockState)}, blamed on {@code by} (Rewind flies the block home from there). */
+    static void set(ServerLevel level, BlockPos pos, BlockState to, Vec3 by) {
+        long was = cause;
+        cause = BlockPos.containing(by).asLong();
+        try {
+            set(level, pos, to);
+        } finally {
+            cause = was;
+        }
+    }
+
     /** Logs that {@code pos} is about to become {@code to} (its original state only the first time). */
     private static void note(ServerLevel level, BlockPos pos, BlockState to) {
         Long2ObjectLinkedOpenHashMap<Entry> log = log(level);
@@ -194,9 +226,9 @@ public final class PowerTerrain {
         Entry e = log.get(key);
         if (e == null) {
             if (log.size() >= LOG_LIMIT) log.removeFirst();
-            log.put(key, new Entry(level.getBlockState(pos), to, level.getGameTime()));
+            log.put(key, new Entry(level.getBlockState(pos), to, level.getGameTime(), cause));
         } else {
-            log.put(key, new Entry(e.state(), to, e.at()));
+            log.put(key, new Entry(e.state(), to, e.at(), e.cause()));
         }
     }
 
@@ -208,10 +240,20 @@ public final class PowerTerrain {
     /**
      * A fire block is about to tick (called from {@code PowerFireMixin}). Fire a power set is logged, and so is every
      * spot fire spreading from it reaches, so fire lit by a power carries the log with it however far it spreads.
+     * True when the tick is to be skipped: the fire is a power's and a Rewind in reach is undoing it.
      */
-    public static void fireTick(ServerLevel level, BlockPos pos) {
+    public static boolean fireTick(ServerLevel level, BlockPos pos) {
         Long2ObjectLinkedOpenHashMap<Entry> log = LOG.get(level.dimension());
         powerFire = log != null && log.containsKey(pos.asLong());
+        if (!powerFire) return false;
+        // while Rewind is putting this fire's work back, the fire stands still: it can take nothing more
+        for (Job job : JOBS) {
+            if (job instanceof Restore r && r.level == level && pos.distToCenterSqr(r.center) <= r.radius * r.radius) {
+                powerFire = false;
+                return true;
+            }
+        }
+        return false;
     }
 
     public static void fireTickDone() {
@@ -343,7 +385,7 @@ public final class PowerTerrain {
                        RandomSource random, @Nullable BlockState rim) {
         Carve job = new Carve(level, center, radius, launch, thrown, caster, random, rim);
         // the heart of it goes at once
-        if (!job.step(System.nanoTime() + BUDGET_NS / 4)) JOBS.add(job);
+        if (!run(job, System.nanoTime() + BUDGET_NS / 4)) JOBS.add(job);
     }
 
     // ------------------------------------------------------------------ the shock wave
@@ -538,7 +580,7 @@ public final class PowerTerrain {
         double[] flat = new double[steps.size() * 3];
         for (int i = 0; i < steps.size(); i++) System.arraycopy(steps.get(i), 0, flat, i * 3, 3);
         Fissures job = new Fissures(level, center, flat, caster, random);
-        if (!job.step(System.nanoTime() + BUDGET_NS / 8)) JOBS.add(job);
+        if (!run(job, System.nanoTime() + BUDGET_NS / 8)) JOBS.add(job);
     }
 
     // ------------------------------------------------------------------ small marks
@@ -579,7 +621,7 @@ public final class PowerTerrain {
             if (state.getDestroySpeed(level, top) > 3.5f || state.getRenderShape() != RenderShape.MODEL) continue;
             if (!breakable(level, top, state, caster)) continue;
             Vec3 at = Vec3.atCenterOf(top);
-            set(level, top, Blocks.AIR.defaultBlockState());
+            set(level, top, Blocks.AIR.defaultBlockState(), into);
             throwChunk(level, at, new Vec3(0, 0.35 + random.nextDouble() * 0.3, 0), state, into, random, caster, (BlockPos) null);
             torn++;
         }
@@ -599,11 +641,24 @@ public final class PowerTerrain {
 
     // ------------------------------------------------------------------ putting it back
 
+    /** Chunks Rewind keeps loaded (not ticking) while it puts their blocks back. */
+    private static final TicketType<ChunkPos> REWIND_TICKET = TicketType.create("axthers_heros_rewind", Comparator.comparingLong(ChunkPos::toLong), 20 * 40);
+
+    /** A restored block on its way home: the server sets it when it lands, at {@code arrive}. */
+    private record Flight(ServerLevel level, BlockPos pos, BlockState state, long arrive) {}
+
+    private static final List<Flight> FLYING = new ArrayList<>();
+
+    /** This tick's flights, per level and chunk, for the players watching each chunk. */
+    private static final Map<ServerLevel, Long2ObjectOpenHashMap<List<long[]>>> OUTBOX = new HashMap<>();
+
     /**
      * Puts one logged spot back, if it still holds what the power left there (nothing built over it since), is no block
-     * entity, and {@code caster} may build there. True when the block was restored.
+     * entity, and {@code caster} may build there. True when the block was restored. With a {@code job}, a block that
+     * was torn out (not merely changed) flies home and is set when it lands.
      */
-    private static boolean restoreOne(ServerLevel level, Long2ObjectLinkedOpenHashMap<Entry> log, long key, @Nullable ServerPlayer caster) {
+    private static boolean restoreOne(ServerLevel level, Long2ObjectLinkedOpenHashMap<Entry> log, long key, @Nullable ServerPlayer caster,
+                                      @Nullable Restore job) {
         // whatever happens to this spot now, the log no longer speaks for it
         Entry entry = log.remove(key);
         if (entry == null) return false;
@@ -616,6 +671,12 @@ public final class PowerTerrain {
         boolean open = leftOpen ? now == left || now.isAir() || now.is(BlockTags.FIRE) : now == left;
         if (!open || level.getBlockEntity(pos) != null) return false;
         if (caster != null && !mayPlace(level, pos, caster)) return false;
+        long from = entry.cause();
+        boolean fromLanding = false;
+        if (job != null && job.landedFrom.containsKey(key)) {
+            from = job.landedFrom.remove(key);
+            fromLanding = true;
+        }
         Long2ObjectOpenHashMap<Landing> landed = LANDED.get(level.dimension());
         Landing landing = landed == null ? null : landed.remove(key);
         if (landing != null) {
@@ -624,9 +685,63 @@ public final class PowerTerrain {
             if (level.getBlockState(at) != landing.state()) return false;
             Entry there = log.get(landing.at());
             level.setBlock(at, there == null ? Blocks.AIR.defaultBlockState() : there.state(), FLAGS);
+            from = landing.at();
+            fromLanding = true;
         }
-        level.setBlock(pos, entry.state(), FLAGS);
+        BlockState state = entry.state();
+        if (job == null || !leftOpen || state.isAir() || state.getRenderShape() != RenderShape.MODEL) {
+            level.setBlock(pos, state, FLAGS);
+            return true;
+        }
+        // torn out or burnt away: the spot is cleared now, and the block flies home and is set where it lands
+        if (!now.isAir()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), FLAGS);
+        double dist = from == PowerPayloads.Returns.NOWHERE ? 0 : Math.sqrt(BlockPos.of(from).distSqr(pos));
+        int ticks = fromLanding ? 10 + Math.min(14, (int) (dist * 0.5)) + level.random.nextInt(4) : 12 + level.random.nextInt(11);
+        long start = level.getGameTime();
+        FLYING.add(new Flight(level, pos, state, start + ticks));
+        OUTBOX.computeIfAbsent(level, k -> new Long2ObjectOpenHashMap<>())
+                .computeIfAbsent(ChunkPos.asLong(pos), k -> new ArrayList<>())
+                .add(new long[]{key, Block.getId(state), from, ticks | (fromLanding ? PowerPayloads.Returns.LANDED : 0), start});
         return true;
+    }
+
+    /** Sets every flying block whose time has come, where its spot is still open. */
+    private static void land(boolean all) {
+        if (FLYING.isEmpty()) return;
+        FLYING.removeIf(f -> {
+            if (!all && f.level.getGameTime() < f.arrive) return false;
+            BlockState now = f.level.getBlockState(f.pos);
+            // somebody built in the hole while it flew: theirs stays
+            if ((now.isAir() || now.is(BlockTags.FIRE)) && f.level.getBlockEntity(f.pos) == null) f.level.setBlock(f.pos, f.state, FLAGS);
+            return true;
+        });
+    }
+
+    /** Tells the players watching each chunk which blocks set off home there this tick. */
+    private static void sendFlights() {
+        if (OUTBOX.isEmpty()) return;
+        for (var byLevel : OUTBOX.entrySet()) {
+            ServerLevel level = byLevel.getKey();
+            for (var chunk : byLevel.getValue().long2ObjectEntrySet()) {
+                List<long[]> list = chunk.getValue();
+                for (int from = 0; from < list.size(); from += PowerPayloads.Returns.MAX) {
+                    int n = Math.min(PowerPayloads.Returns.MAX, list.size() - from);
+                    long[] pos = new long[n], src = new long[n];
+                    int[] state = new int[n];
+                    byte[] ticks = new byte[n];
+                    for (int i = 0; i < n; i++) {
+                        long[] f = list.get(from + i);
+                        pos[i] = f[0];
+                        state[i] = (int) f[1];
+                        src[i] = f[2];
+                        ticks[i] = (byte) f[3];
+                    }
+                    PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(chunk.getLongKey()),
+                            new PowerPayloads.Returns(list.get(from)[4], pos, state, src, ticks));
+                }
+            }
+        }
+        OUTBOX.clear();
     }
 
     /**
@@ -634,22 +749,24 @@ public final class PowerTerrain {
      * back (its landing spot gets what was there before it fell) and the torn spot can then be restored. If the chunk
      * is gone (mined), the torn spot is dropped from the log and stays empty, so it can never be doubled. Done for every
      * spot before any is restored, so a chunk that fell into another torn spot never blocks that spot's own restore.
+     * Returns where the chunk lay (it flies home from there), or {@link PowerPayloads.Returns#NOWHERE}.
      */
-    private static void undoLanding(ServerLevel level, Long2ObjectLinkedOpenHashMap<Entry> log, @Nullable Long2ObjectOpenHashMap<Landing> landed,
+    private static long undoLanding(ServerLevel level, Long2ObjectLinkedOpenHashMap<Entry> log, @Nullable Long2ObjectOpenHashMap<Landing> landed,
                                     long source, @Nullable ServerPlayer caster) {
-        if (landed == null) return;
+        if (landed == null) return PowerPayloads.Returns.NOWHERE;
         Landing landing = landed.get(source);
-        if (landing == null) return;
+        if (landing == null) return PowerPayloads.Returns.NOWHERE;
         BlockPos at = BlockPos.of(landing.at());
         if (level.getBlockState(at) != landing.state()) {
             landed.remove(source);
             log.remove(source);
-            return;
+            return PowerPayloads.Returns.NOWHERE;
         }
-        if (level.getBlockEntity(at) != null || (caster != null && !mayPlace(level, at, caster))) return;
+        if (level.getBlockEntity(at) != null || (caster != null && !mayPlace(level, at, caster))) return PowerPayloads.Returns.NOWHERE;
         landed.remove(source);
         Entry there = log.remove(landing.at());
         level.setBlock(at, there == null ? Blocks.AIR.defaultBlockState() : there.state(), FLAGS);
+        return landing.at();
     }
 
     private static long[] loggedNear(Long2ObjectLinkedOpenHashMap<Entry> log, Vec3 center, double radius) {
@@ -663,21 +780,68 @@ public final class PowerTerrain {
     }
 
     /**
-     * Rewind's work: every logged spot near its caster, put back a share each tick. Fire still burning while it works
-     * may take more, so when a pass is done the log is read again and anything new is put back too.
+     * Rewind's work: every logged spot near its caster, the last broken first (so a blast runs backward, its far edge
+     * home before its middle), at a rate that puts even a city-sized blast back in about three seconds. Spots in chunks
+     * nobody has loaded wait while Rewind loads them. Fire still burning while it works may take more, so when a pass is
+     * done the log is read again and anything new is put back too.
      */
     static final class Restore extends Job {
-        private static final int PASSES = 8;
+        private static final int PASSES = 8, WAIT = 20 * 30, SPAN = 60, LEAST = 240;
         final @Nullable ServerPlayer caster;
         final double radius;
         long[] keys;
-        int next, done, landingsNext, passes;
+        int next, done, landingsNext, passes, waited, perTick, fires;
+        /** Torn spots whose landed chunk was taken back, to where it lay. */
+        final Long2LongOpenHashMap landedFrom = new Long2LongOpenHashMap();
+        /** Spots waiting for their chunk to load, by chunk; and spots whose chunk has loaded. */
+        final Long2ObjectOpenHashMap<LongArrayList> waiting = new Long2ObjectOpenHashMap<>();
+        final LongArrayList ready = new LongArrayList();
 
         Restore(ServerLevel level, Vec3 center, double radius, long[] keys, @Nullable ServerPlayer caster) {
             super(level, center, false);
             this.radius = radius;
-            this.keys = keys;
             this.caster = caster;
+            order(keys);
+        }
+
+        /**
+         * Fire first (it is put out at once), then the spots with a landed chunk (it vanishes as Rewind starts and flies
+         * straight home), then the rest newest first.
+         */
+        private void order(long[] logged) {
+            Long2ObjectOpenHashMap<Landing> landed = LANDED.get(level.dimension());
+            Long2ObjectLinkedOpenHashMap<Entry> log = LOG.get(level.dimension());
+            LongArrayList fire = new LongArrayList(), first = new LongArrayList(), rest = new LongArrayList();
+            for (int i = logged.length - 1; i >= 0; i--) {
+                long key = logged[i];
+                Entry e = log == null ? null : log.get(key);
+                if (e != null && e.left().is(BlockTags.FIRE)) fire.add(key);
+                else (landed != null && landed.containsKey(key) ? first : rest).add(key);
+            }
+            fires = fire.size();
+            fire.addAll(first);
+            fire.addAll(rest);
+            first = fire;
+            keys = first.toLongArray();
+            next = landingsNext = 0;
+            perTick = Math.max(LEAST, keys.length / SPAN + 1);
+        }
+
+        /** Whether the spot (and the spot its chunk landed on) is loaded; if not, Rewind loads it and the spot waits. */
+        private boolean loaded(long key, @Nullable Long2ObjectOpenHashMap<Landing> landed) {
+            boolean ok = load(key);
+            Landing landing = landed == null ? null : landed.get(key);
+            if (landing != null) ok &= load(landing.at());
+            if (!ok) waiting.computeIfAbsent(ChunkPos.asLong(BlockPos.of(key)), k -> new LongArrayList()).add(key);
+            return ok;
+        }
+
+        private boolean load(long key) {
+            int cx = BlockPos.getX(key) >> 4, cz = BlockPos.getZ(key) >> 4;
+            if (level.hasChunk(cx, cz)) return true;
+            ChunkPos cp = new ChunkPos(cx, cz);
+            level.getChunkSource().addRegionTicket(REWIND_TICKET, cp, 0, cp);
+            return false;
         }
 
         @Override
@@ -686,36 +850,67 @@ public final class PowerTerrain {
             if (log == null) return true;
             Long2ObjectOpenHashMap<Landing> landed = LANDED.get(level.dimension());
             int steps = 0;
-            // every landed chunk goes home first, then the spots are restored
+            // the fire goes out at once, however much else there is to put back
+            while (next < fires) {
+                if (over(deadline, steps)) return false;
+                long key = keys[next++];
+                steps++;
+                if (log.containsKey(key) && loaded(key, landed) && restoreOne(level, log, key, caster, this)) done++;
+            }
+            // every landed chunk is taken up next, then the rest are restored
             while (landingsNext < keys.length) {
                 if (over(deadline, steps)) return false;
-                undoLanding(level, log, landed, keys[landingsNext++], caster);
+                long key = keys[landingsNext++];
                 steps++;
+                if (landed == null || !landed.containsKey(key)) continue;
+                Landing landing = landed.get(key);
+                if (!level.hasChunk(BlockPos.getX(key) >> 4, BlockPos.getZ(key) >> 4)
+                        || !level.hasChunk(BlockPos.getX(landing.at()) >> 4, BlockPos.getZ(landing.at()) >> 4)) continue;
+                long from = undoLanding(level, log, landed, key, caster);
+                if (from != PowerPayloads.Returns.NOWHERE) landedFrom.put(key, from);
             }
-            while (next < keys.length) {
+            int sent = 0;
+            while (sent < perTick && (!ready.isEmpty() || next < keys.length)) {
                 if (over(deadline, steps)) return false;
-                if (restoreOne(level, log, keys[next++], caster)) done++;
+                long key = !ready.isEmpty() ? ready.popLong() : keys[next++];
                 steps++;
+                if (!log.containsKey(key) || !loaded(key, landed)) continue;
+                if (restoreOne(level, log, key, caster, this)) {
+                    done++;
+                    sent++;
+                }
+            }
+            if (sent >= perTick) return false;
+            if (!waiting.isEmpty()) {
+                for (var it = waiting.long2ObjectEntrySet().fastIterator(); it.hasNext(); ) {
+                    var e = it.next();
+                    if (!level.hasChunk(ChunkPos.getX(e.getLongKey()), ChunkPos.getZ(e.getLongKey()))) continue;
+                    ready.addAll(e.getValue());
+                    it.remove();
+                }
+                if (!ready.isEmpty()) return false;
+                // chunks that never load (the world is closing, or they are gone) keep their spots logged for later
+                if (++waited < WAIT) return false;
+                waiting.clear();
             }
             // every spot it read has left the log, so whatever is logged in reach now is new
             if (passes++ < PASSES) {
                 long[] more = loggedNear(log, center, radius);
-                if (more.length > 0) {
-                    keys = more;
-                    next = landingsNext = 0;
+                if (more.length > 0 && waited < WAIT) {
+                    order(more);
                     return false;
                 }
             }
             return true;
         }
 
-        /** Blocks put back so far. */
+        /** Blocks put back so far (those still flying home included). */
         int done() {
             return done;
         }
 
         boolean finished() {
-            return next >= keys.length;
+            return next >= keys.length && ready.isEmpty() && waiting.isEmpty();
         }
     }
 
@@ -726,11 +921,11 @@ public final class PowerTerrain {
     static Restore rewind(ServerLevel level, Vec3 center, double radius, @Nullable ServerPlayer caster) {
         Long2ObjectLinkedOpenHashMap<Entry> log = log(level);
         Restore job = new Restore(level, center, radius, loggedNear(log, center, radius), caster);
-        if (!job.step(System.nanoTime() + BUDGET_NS / 4)) JOBS.add(job);
+        if (!run(job, System.nanoTime() + BUDGET_NS / 4)) JOBS.add(job);
         return job;
     }
 
-    /** Puts back at most {@code budget} logged blocks within {@code radius} now; returns how many (tests). */
+    /** Puts back at most {@code budget} logged blocks within {@code radius} now, without flight; returns how many (tests). */
     static int restore(ServerLevel level, Vec3 center, double radius, int budget, @Nullable ServerPlayer caster) {
         Long2ObjectLinkedOpenHashMap<Entry> log = LOG.get(level.dimension());
         if (log == null || log.isEmpty()) return 0;
@@ -740,9 +935,14 @@ public final class PowerTerrain {
         for (long key : keys) undoLanding(level, log, landed, key, caster);
         for (long key : keys) {
             if (done >= budget) break;
-            if (restoreOne(level, log, key, caster)) done++;
+            if (restoreOne(level, log, key, caster, null)) done++;
         }
         return done;
+    }
+
+    /** Blocks flying home now (tests). */
+    public static int flying() {
+        return FLYING.size();
     }
 
     /** Putting out fire column by column, where the caster may build (fire from a power is logged and stays so). */
@@ -788,7 +988,7 @@ public final class PowerTerrain {
     /** Puts out fire within {@code radius} over the next ticks, where the caster may build. */
     static void extinguish(ServerLevel level, Vec3 center, double radius, @Nullable ServerPlayer caster) {
         Extinguish job = new Extinguish(level, center, (float) radius, caster);
-        if (!job.step(System.nanoTime() + BUDGET_NS / 8)) JOBS.add(job);
+        if (!run(job, System.nanoTime() + BUDGET_NS / 8)) JOBS.add(job);
     }
 
     /** Rewind's first move: chunks still in the air, craters still opening and waves still running near {@code center} stop. */
@@ -859,13 +1059,19 @@ public final class PowerTerrain {
 
     /** Runs the terrain jobs within the tick's budget, moves every chunk a tick, and lands or bursts the ones that hit. */
     static void tick() {
+        tickJobs();
+        land(false);
+        sendFlights();
+    }
+
+    private static void tickJobs() {
         if (!JOBS.isEmpty()) {
             long start = System.nanoTime();
             long share = Math.max(BUDGET_NS / 8, BUDGET_NS / JOBS.size());
             List<Job> now = new ArrayList<>(JOBS);
             for (Job job : now) {
                 long left = start + BUDGET_NS - System.nanoTime();
-                if (job.step(System.nanoTime() + Math.min(share, Math.max(left, 0)))) JOBS.remove(job);
+                if (run(job, System.nanoTime() + Math.min(share, Math.max(left, 0)))) JOBS.remove(job);
             }
         }
         DEBRIS.removeIf(d -> {
@@ -934,6 +1140,9 @@ public final class PowerTerrain {
     }
 
     static void clear() {
+        // blocks still flying home are set now, so stopping the world never loses one
+        land(true);
+        OUTBOX.clear();
         JOBS.clear();
         LANDED.clear();
         for (Debris d : DEBRIS) d.display.discard();

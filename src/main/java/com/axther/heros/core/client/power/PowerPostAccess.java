@@ -16,6 +16,15 @@ public final class PowerPostAccess {
         return SpellFx.lastScale();
     }
 
+    /** Blocks Rewind is flying home now, and the most at once. */
+    public static int returning() {
+        return Returns.count();
+    }
+
+    public static int mostReturning() {
+        return Returns.most();
+    }
+
     public static boolean gripping() {
         return SpellFx.gripping();
     }

@@ -47,9 +47,10 @@ public final class PowerGameTests {
         HeroGameTests.register("powers/stasis_freezes_then_releases", 200, PowerGameTests::stasis, "hero_powers_stasis");
         HeroGameTests.register("powers/singularity_pulls_loose_items", 80, PowerGameTests::singularity, "hero_powers_singularity");
         HeroGameTests.register("powers/telekinesis_grips_and_throws", 60, PowerGameTests::telekinesis);
-        HeroGameTests.register("powers/rewind_restores_destruction", 160, PowerGameTests::rewind, "hero_powers_destructive");
+        HeroGameTests.register("powers/rewind_restores_destruction", 220, PowerGameTests::rewind, "hero_powers_destructive");
         HeroGameTests.register("powers/rewind_never_duplicates_a_landed_block", 20, PowerGameTests::noDupe, "hero_powers_destructive");
         HeroGameTests.register("powers/overcharge_grows_the_blast", 120, PowerGameTests::overcharge, "hero_powers_overcharge");
+        HeroGameTests.register("powers/rewind_reaches_far_and_flies_blocks_home", 140, PowerGameTests::farRewind, "hero_powers_far");
         HeroGameTests.register("powers/rewind_restores_what_power_fire_burnt", 20, PowerGameTests::fireDamage, "hero_powers_fire");
     }
 
@@ -258,7 +259,8 @@ public final class PowerGameTests {
             if (broken[0] == 0) h.fail("destructive Detonation broke nothing");
             if (PowerManager.INSTANCE.start(p, Power.REWIND) == null) h.fail("Rewind did not start");
         });
-        h.runAfterDelay(ServerSpell.DETONATE + 2 + ServerSpell.REWIND_TO + 4, () -> {
+        // the blocks fly home for a second or two after Rewind's spell ends
+        h.runAfterDelay(ServerSpell.DETONATE + 2 + ServerSpell.REWIND_TO + 60, () -> {
             for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) h.assertBlockPresent(Blocks.STONE, new BlockPos(x, 1, z));
             int left = PowerTerrain.logged(h.getLevel(), center, 20);
             if (left != 0) h.fail("Rewind left " + left + " of " + broken[0] + " changes unrestored");
@@ -313,5 +315,37 @@ public final class PowerGameTests {
         int left = PowerTerrain.logged(level, center, 10);
         if (left != 0) h.fail("Rewind left " + left + " fire changes unrestored");
         h.succeed();
+    }
+
+    /**
+     * Rewind's reach: a block broken 700 blocks away (far past the old 224, its chunk perhaps unloaded by the time
+     * Rewind runs) comes back, and a block broken beside the caster flies home before it is set.
+     */
+    private static void farRewind(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        floor(h, 1, 5);
+        BlockPos near = h.absolutePos(new BlockPos(3, 1, 3));
+        BlockPos far = near.offset(700, 0, 0);
+        level.setBlock(far, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+        PowerTestAccess.breakBlock(level, near, h.absoluteVec(new Vec3(0.5, 2, 0.5)));
+        PowerTestAccess.breakBlock(level, far, Vec3.atCenterOf(far).add(-6, 0, 0));
+        if (!level.getBlockState(near).isAir() || !level.getBlockState(far).isAir()) h.fail("the blocks were not broken");
+        ServerPlayer p = caster(h, new Vec3(1.5, 2, 1.5), 0, 90);
+        PowerTestAccess.resetCooldowns(p);
+        if (PowerManager.INSTANCE.start(p, Power.REWIND) == null) h.fail("Rewind did not start");
+        boolean[] flew = new boolean[1];
+        h.runAfterDelay(ServerSpell.REWIND_FROM + 3, () -> {
+            flew[0] = PowerTerrain.flying() > 0;
+            if (!flew[0]) h.fail("no block was flying home three ticks into Rewind");
+            if (!level.getBlockState(near).isAir()) h.fail("the block beside the caster was set before its flight landed");
+        });
+        h.runAfterDelay(ServerSpell.REWIND_FROM + 90, () -> {
+            h.assertBlockPresent(Blocks.STONE, new BlockPos(3, 1, 3));
+            if (!level.getBlockState(far).is(Blocks.GOLD_BLOCK)) h.fail("Rewind did not reach the block 700 blocks away: " + level.getBlockState(far));
+            if (PowerTerrain.logged(level, Vec3.atCenterOf(far), 4) != 0) h.fail("the far block is still logged");
+            if (PowerTerrain.flying() != 0) h.fail(PowerTerrain.flying() + " blocks still flying after Rewind ended");
+            level.setBlock(far, Blocks.AIR.defaultBlockState(), 3);
+            h.succeed();
+        });
     }
 }

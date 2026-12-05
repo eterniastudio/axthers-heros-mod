@@ -35,7 +35,9 @@ public final class ServerSpell {
             TEMPEST_RISE = 25, TEMPEST_END = 160, REWIND_FROM = 20, REWIND_TO = 52, STASIS_FROM = 10, STASIS_TO = 130,
             CLEAVE_FROM = 16, CLEAVE_TO = 40, STARFALL_FALL = 100, STARFALL_IMPACT = 125, ZENITH_DESCEND = 110, ZENITH_IMPACT = 170;
     /** Reaches past the biggest overcharged blast's flattened ring ({@link Blast#MAX_FLATTEN}). */
-    public static final double REWIND_RADIUS = 224;
+    public static final double REWIND_RADIUS = 1024;
+    /** How far round the caster Rewind also puts out fire no power lit (a power's own fire is logged, so put back). */
+    public static final double REWIND_DOUSE = 128;
     public static final double STASIS_RADIUS = 20, CLEAVE_SPEED = 3.0, BLACK_SUN_HEIGHT = 14, STARFALL_HEIGHT = 36;
     public static final float EMBER_SPEED = 1.6f;
 
@@ -338,7 +340,7 @@ public final class ServerSpell {
             if (top == null) continue;
             var state = level.getBlockState(top);
             if (state.getDestroySpeed(level, top) > 3.5f || !PowerTerrain.breakable(level, top, state, caster)) continue;
-            PowerTerrain.set(level, top, Blocks.AIR.defaultBlockState());
+            PowerTerrain.set(level, top, Blocks.AIR.defaultBlockState(), at);
             Vec3 tangent = new Vec3(-Math.sin(a), 0, Math.cos(a));
             Vec3 v = tangent.scale(0.9 + random.nextDouble() * 0.6).add(Math.cos(a) * 0.3, 1.1 + random.nextDouble() * 0.8, Math.sin(a) * 0.3);
             PowerTerrain.throwChunk(level, Vec3.atCenterOf(top), v, state, null, random, caster, top);
@@ -355,7 +357,7 @@ public final class ServerSpell {
         // logged block in reach is put back, a share each tick until all of it is done
         if (age == REWIND_FROM) {
             PowerTerrain.recall(level, caster.position(), REWIND_RADIUS + 16);
-            PowerTerrain.extinguish(level, caster.position(), REWIND_RADIUS, caster);
+            PowerTerrain.extinguish(level, caster.position(), REWIND_DOUSE, caster);
             restoring = PowerTerrain.rewind(level, caster.position(), REWIND_RADIUS, caster);
         }
         if (restoring != null) restored = restoring.done();

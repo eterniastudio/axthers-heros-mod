@@ -12,7 +12,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 /** Entry point of powers (common side). The client half is {@code core.client.power.PowerClient}. */
 public final class PowerModule {
     /** Bump when any power payload's wire format changes. */
-    private static final String PROTOCOL = "2";
+    private static final String PROTOCOL = "3";
 
     private PowerModule() {}
 
@@ -32,6 +32,7 @@ public final class PowerModule {
         registrar.playToClient(PowerPayloads.Spell.TYPE, PowerPayloads.Spell.CODEC, (msg, ctx) -> SpellFx.onSpell(msg));
         registrar.playToClient(PowerPayloads.Charge.TYPE, PowerPayloads.Charge.CODEC, (msg, ctx) -> com.axther.heros.core.client.power.Charges.onCharge(msg));
         registrar.playToClient(PowerPayloads.Beat.TYPE, PowerPayloads.Beat.CODEC, (msg, ctx) -> SpellFx.onBeat(msg));
+        registrar.playToClient(PowerPayloads.Returns.TYPE, PowerPayloads.Returns.CODEC, (msg, ctx) -> com.axther.heros.core.client.power.Returns.onReturns(msg));
         registrar.playToClient(PowerPayloads.Grip.TYPE, PowerPayloads.Grip.CODEC, (msg, ctx) -> SpellFx.onGrip(msg));
         registrar.playToClient(PowerPayloads.Cooldown.TYPE, PowerPayloads.Cooldown.CODEC, (msg, ctx) -> SpellFx.onCooldown(msg));
     }
