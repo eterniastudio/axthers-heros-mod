@@ -18,6 +18,8 @@ final class GuiDraw {
         g.flush();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
+        // the GUI culls back faces: these flat shapes are drawn whichever way they wind
+        RenderSystem.disableCull();
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         return Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
     }
@@ -25,6 +27,7 @@ final class GuiDraw {
     private static void end(BufferBuilder b) {
         var mesh = b.build();
         if (mesh != null) BufferUploader.drawWithShader(mesh);
+        RenderSystem.enableCull();
         RenderSystem.disableBlend();
     }
 

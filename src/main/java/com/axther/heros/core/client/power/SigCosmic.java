@@ -216,7 +216,7 @@ final class SigCosmic {
                     double rad = reach * (1 - k) + 0.25;
                     double ang = phase + a * 0.12 * (1 + f * 0.05) + k * 2.6;
                     Vec3 p = t.add(Math.cos(ang) * rad, Math.sin(ang) * rad * tilt, Math.sin(ang) * rad);
-                    if (prev != null) WorldMarks.line(true, prev, p, 0.04f + 0.04f * (float) k, WorldMarks.argb(pull * (0.25f + 0.55f * (float) k), f < 3 ? 0xE0C8FF : VIOLET));
+                    if (prev != null) WorldMarks.line(true, prev, p, 0.08f + 0.08f * (float) k, WorldMarks.argb(pull * (0.25f + 0.55f * (float) k), f < 3 ? 0xE0C8FF : VIOLET));
                     prev = p;
                 }
             }

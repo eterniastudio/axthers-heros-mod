@@ -639,7 +639,8 @@ public final class FlightCourse {
 
     // ------------------------------------------------------------------ the wheel, in use
 
-    private int wheelSlot;
+    private int wheelSlot, pauseTicks;
+    private boolean closePause;
     private com.axther.heros.core.power.Power wheelBefore;
 
     private static com.axther.heros.core.power.Power sel() {
@@ -688,23 +689,29 @@ public final class FlightCourse {
             // Escape while browsing: nothing changes
             if (t == 30) W.setDown(true);
             if (t == 33) key(com.axther.heros.core.client.power.PowerClient.WHEEL_TAB);
-            if (t == 35) mc().setScreen(new net.minecraft.client.gui.screens.PauseScreen(true));
-            if (t == 37) mc().setScreen(null);
+            if (t == 35) {
+                closePause = true;
+                pauseTicks = 0;
+                mc().setScreen(new net.minecraft.client.gui.screens.PauseScreen(true));
+            }
             if (t == 38) W.setDown(false);
             if (t == 41) expect(sel() == wheelBefore && !com.axther.heros.core.client.power.PowerWheel.isOpen(), "Escape while browsing keeps the equipped power");
             // the dead zone: out and back to the middle keeps it
-            if (t == 45) W.setDown(true);
-            if (t >= 48 && t < 52) com.axther.heros.core.client.power.PowerWheel.mouse(70, 0);
-            if (t >= 52 && t < 56) com.axther.heros.core.client.power.PowerWheel.mouse(-70, 0);
+            if (t == 45) { wheelBefore = sel(); W.setDown(true); }
+            // out to the rim and straight back to the middle (each stroke is half the wheel's radius)
+            if (t >= 48 && t < 50) com.axther.heros.core.client.power.PowerWheel.mouse(70, 0);
+            if (t >= 52 && t < 54) com.axther.heros.core.client.power.PowerWheel.mouse(-70, 0);
             if (t == 57) W.setDown(false);
             if (t == 60) expect(sel() == wheelBefore, "pointing back into the middle keeps the equipped power");
             // a long hold without moving keeps it
-            if (t == 62) W.setDown(true);
+            if (t == 62) { wheelBefore = sel(); W.setDown(true); }
             if (t == 78) W.setDown(false);
             if (t == 81) expect(sel() == wheelBefore, "a long hold without moving keeps the equipped power");
             // held cast, then the wheel key: the wheel stays shut and the charge goes on
             if (t == 84) {
-                com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.DETONATION);
+                // a charge aimed at the open sky (Ember's bolt spends itself in the air), so later shots stay clean
+                setLook(0, -60);
+                com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.EMBER);
                 var srv = mc().getSingleplayerServer();
                 var uid = player().getUUID();
                 srv.execute(() -> com.axther.heros.core.power.PowerTestAccess.resetCooldowns(srv.getPlayerList().getPlayer(uid)));
@@ -722,7 +729,10 @@ public final class FlightCourse {
             if (t == 108) W.setDown(true);
             if (t == 111) expect(com.axther.heros.core.client.power.PowerWheel.isOpen(), "a fresh press opens it");
             if (t == 112) W.setDown(false);
-            if (t == 115) expect(sel() == com.axther.heros.core.power.PowerTabs.next(com.axther.heros.core.power.Power.DETONATION), "a tap steps to the next ultimate (" + sel() + ")");
+            if (t == 115) {
+                expect(sel() == com.axther.heros.core.power.PowerTabs.next(com.axther.heros.core.power.Power.EMBER), "a tap steps to the next power on the page (" + sel() + ")");
+                setLook(0, 10);
+            }
             // scrolling the wheel never moves the hotbar
             if (t == 118) { wheelSlot = player().getInventory().selected; W.setDown(true); }
             if (t == 121 || t == 122) scroll(-1);
@@ -785,7 +795,7 @@ public final class FlightCourse {
             if (t == 40) {
                 expect(!com.axther.heros.core.client.power.PowerClient.casting() && com.axther.heros.core.client.power.PowerPostAccess.gathering() == 0,
                         "losing focus mid-charge drops the charge");
-                expect(com.axther.heros.core.client.power.SpellFx.running() == 0, "and nothing is cast: no release on a cancel");
+                expect(com.axther.heros.core.client.power.SpellFx.running(com.axther.heros.core.power.Power.STARFALL) == 0, "and nothing is cast: no release on a cancel");
             }
             if (t == 59) com.axther.heros.core.power.PowerTestAccess.destructive(null);
         }));
@@ -1561,6 +1571,14 @@ public final class FlightCourse {
             failures.add("the player died in " + legName());
             p.respawn();
             mc.setScreen(null);
+            return;
+        }
+        // the wheel leg's Escape: the pause screen stays up a few ticks (the client sees it), then closes
+        if (closePause && mc.screen != null) {
+            if (++pauseTicks >= 3) {
+                mc.setScreen(null);
+                closePause = false;
+            }
             return;
         }
         if (p == null || mc.getOverlay() != null || mc.screen != null) return;

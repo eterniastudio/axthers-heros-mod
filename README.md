@@ -21,87 +21,57 @@ Every key is rebindable in Controls. Boost moved from B to R, and tricks from R 
 
 ## Powers
 
-Thirteen powers sit on a **power wheel**. **Hold Z** to open it: move the mouse toward a power (the view stays still) or scroll, and let go to choose it. **Tap Z** to step to the next power. **V** uses the chosen one. The icon beside the hotbar shows the chosen power and its cooldown. Every power works on foot or in flight.
+Thirteen powers sit on a **power wheel** with two pages: **Powers** (Telekinesis, Ember, Frost) and **Ultimates** (the other ten). Every power works on foot or in flight.
 
-| Power | What it does |
+| Control | Action |
 | --- | --- |
-| **Telekinesis** | Hold V to grip what you look at (mobs, players when PvP is on, items, arrows) and carry it where you aim; let go to throw it. Something thrown hurts what it hits. With nothing in reach, V is a shove of force. |
-| **Ember** | A fast fire bolt that bursts into a fireball and sets things alight. |
-| **Frost** | A cone of cold that freezes, slows and puts out fire. |
-| **Crimson Rift** | The world turns red and black, a rune circle fills the screen and binds the ground, then one cut splits the view and shatters it. |
-| **Black Sun** | A black hole in a crimson sky bends the world behind it and drags everything up into it, then collapses. |
-| **Detonation** | Three magic circles stack into a pillar of light, then a blast that climbs into a mushroom cloud. |
-| **Singularity** | A violet eye that swallows everything loose around it (mobs, items, arrows), then implodes. |
-| **Tempest** | Calls down a tornado that follows your aim and whirls up whatever it touches. |
-| **Rewind** | A golden clock runs backward: you heal, fires go out, and every block your powers broke within 1,024 blocks flies back into place. |
-| **Stasis** | Time stops in a 20-block sphere. Blows landed while it holds all land at once when it breaks. |
-| **Horizon Cleave** | A ring of light sweeps out from you at chest height and cuts through everything at that height. |
-| **Starfall** | An eclipse gathers the ground into a boulder, sets it burning and drops it. |
-| **Zenith** | A sun grows over your head, lights the land below it, then falls where you aim, like a nuke. |
+| **Hold Z** | Open the wheel on the equipped power's page. Point with the mouse or scroll (the view stays still), and let go to equip what you point at. Pointing back into the middle, Escape, or losing focus keeps what was equipped. |
+| **Tab** (while the wheel is open) | Show the other page. It equips nothing until you let go of Z. The player list waits while the wheel owns Tab. |
+| **← / →** (while the wheel is open) | Step to the previous or next slot, for playing without the mouse. |
+| **Tap Z** | Step to the next power on the equipped page. |
+| **V** | Use the equipped power (never the one the wheel is pointing at). Hold it on a blast power to charge. |
 
-**Limit break.** Hold V on any blast power (Ember, Crimson Rift, Black Sun, Detonation, Singularity, Starfall, Zenith) to overcharge it, and let go to cast it. A tap casts it as usual.
-- **While you gather it:**
-  - a flaming aura wraps you, with lightning crawling over it;
-  - magic circles turn under your feet;
-  - the ground tears loose and rocks lift off to hang round you;
-  - the world drains dark and outlines itself in the power's colour, under a storm sky;
-  - the lens narrows and the ground shakes harder and harder.
-- **At full charge (3.5 seconds):** a pillar of light climbs to the sky and a heartbeat starts. The meter over the hotbar reads **LIMIT BREAK**.
-- **When you let go:** the rocks are thrown out in a ring of force and the lens kicks open. The blast goes off up to **2.5 times bigger**: fireball, mushroom cloud, crater, shock wave and damage.
-  - An overcharged Ember, Black Sun or Singularity grows from a fireball into a full mushroom cloud.
-  - Past about twice the size, every blast melts its crater floor.
-- **On the server:** it times the hold itself. `overcharge` in `axthers_heros-powers-server.toml` sets the most a full charge gives (1 to 4; 1 turns it off). Sizes are capped (crater 72, shock wave 400, flattened ground 200) so even a 4× Zenith fits the server's log and Rewind's reach.
+The wheel's slots never move: three wide wedges on Powers (the grip at the top, Ember clockwise, Frost counterclockwise), ten equal sectors on Ultimates. The equipped one has a notch, the one under the pointer extends its rim, a cooling one shows a shrinking arc and its seconds, and a page the server switched off shows a lock and says so. The middle shows the glyph, the name, one line on how to use it, and whether it is ready; beside the wheel, a card with what it does and a small diagram of where it reaches. The hotbar shows the same glyph with the page's mark, a charge rim and the cooldown. Opening the wheel while you hold V does nothing until V is let go and Z pressed again, so browsing can never throw a grip or fire a charge.
 
-The big set pieces are drawn by their own Veil post pipeline, `axthers_heros:powers`:
-- magic circles, and black holes that lens the world behind them;
-- suns, a molten boulder and light pillars;
-- a raymarched tornado, the stasis bubble and a geodesic cage;
-- **raymarched fireballs and mushroom clouds**, which billow, roll, burn white, then orange, then out to smoke lit by the sky.
+**Each power leaves its own mark.** One second of the impact, or what it leaves behind, should name it, with the HUD hidden and no colour to go on:
 
-All of it is tested against the world's depth, so terrain hides it correctly. The pipeline renders in HDR, with real bloom, god rays and a lens streak from a blast's light, and a tonemap that keeps fire's colour as it burns white. A blast also **lights the land around it, with shadows**, and Zenith's falling sun and Starfall's meteor light the ground below them as they come.
+| Power | What it does | What it leaves |
+| --- | --- | --- |
+| **Telekinesis** | Hold V to grip what you look at: four brackets pinch shut round it and two tension lines bend as it lags behind your hand. Let go to throw it; it trails its own outline and hurts what it hits. With nothing in reach, a palm of force. | Dust pressed flat against the face it hit (on a wall the fan lies on the wall). No crater. |
+| **Ember** | A fast bolt with a bright seed and a tail of split cinders. Hold V to charge a **Cinder Bloom**: sparks creep in to your knuckles. | It opens like a flower against what it hit: a floor takes a fan of scorch ahead of it, a wall takes flames up its face, water only hisses and steams. |
+| **Frost** | A breath of cold that shows its real cone as it goes; what it catches is chilled and slowed and crusts with facets. | Rime drawn over the surfaces inside the cone, trunk first, needles second; still water freezes, fire goes out. No snow is laid. |
+| **Crimson Rift** | A binding circle; red registration marks at the two ends of one slanted plane; then the cut: a hairline of daylight, dust leaving its two faces in opposite directions. Only what the plane passes through is struck. | A long narrow fault down the aim and a slanted incision through a wall, the same plane in both. The seam opens black, edged in crimson, and shuts like a book. |
+| **Black Sun** | A black sun high over the mark: the horizon takes a thin crimson rim and dust and shadow stand up off the ground, drawn upward. The corona turns edge-on. | Its rim falls as a dark ring; a band of light sweeps out along the ground; a shallow ring scar with a quiet middle. |
+| **Detonation** | Three seals lock in turn, each with its own mechanism: the bottom bolts to the ground, the middle turns home, the top slams down. | A white core launches a column and a **mushroom cloud** (the only one). A bowl. |
+| **Singularity** | A compact violet eye near the ground: everything loose (mobs, items, arrows) slides sideways into tightening orbits and in. | At its tightest, one bright point in an emptied space and a dry click. The ground is fluted in toward a pinched middle. |
+| **Tempest** | A tornado that follows your aim: gravel skips off its leading toe, leaves climb its wall, water throws a spray band. | A ragged track along the path it really took, so from above you see where you turned. |
+| **Rewind** | A clock at your feet turns back. Every block your powers broke within 1,024 blocks flies home, the last broken first; far-off work answers with pinpricks of gold. | The clock fills with the real share done and closes when the last block has really landed, with one forward tick. With nothing to undo it says so. |
+| **Stasis** | A faceted boundary runs out to 20 blocks and time stops inside: flecks hang still, stopped arrows keep thin echoes, and a blow leaves a restrained notch. | When it breaks the notches go dark together, the pane comes apart in triangles, and every stored blow lands at once. |
+| **Horizon Cleave** | An edge-on glint at chest height, then a thin level wafer running out, bright where it passes through solid blocks. | A line of same-height cuts across every post it went through; what stood on the cut slides off after the front reaches it. |
+| **Starfall** | The casting ground is gathered into a dark rock overhead; as it falls only its leading face burns. | The mass stays in sight as the ground gives way: a pit, a jagged crown of ejecta whose heavy chunks land one by one, cracks in the ground. No fire, no mushroom. |
+| **Zenith** | A second sun grows over your head (a dark surface under a bright rim, prominences looping off it) and falls where you aim. | Its lower half spreads into a broad disk and a wall of light rolls out over the land; concentric heat terraces with a molten middle; arches of plasma collapsing round it. |
 
-**Powers blow up the world, like a nuke going off.** Every big hit sends a **shock wave** racing out at 60 blocks a second. It throws and hurts everything it passes, and tears down trees, walls and roofs. It burns the ground black and sets it alight, and fuses sand near the middle to glass.
+Casting on the flight rig plays each power's own hand: a guiding hand for the grip, a flick for Ember, an open sweep for Frost, two fingers cutting for the Rift, a level palm for the Cleave, an arm raised for Zenith, elbows drawn in for Singularity, a hand turned like a clock for Rewind. Left-handed fliers use the other side. On foot the arm swings as before.
 
-| Power | Crater radius | Shock wave reach | Flattened within |
-| --- | --- | --- | --- |
-| Zenith | 42 | 176 | 100 |
-| Starfall | 28 | 128 | 66 |
-| Detonation | 20 | 96 | 48 |
-| Black Sun | 14 | 72 | 36 |
-| Crimson Rift | 14 | 60 | 30 |
+**Limit break.** Hold V on a blast power (Ember, Crimson Rift, Black Sun, Detonation, Singularity, Starfall, Zenith) to charge it, and let go to cast it. A tap casts it as usual. At full charge (3.5 seconds) the meter over the hotbar reads **LIMIT BREAK** and the cast goes off up to **2.5 times bigger** (`overcharge` in `axthers_heros-powers-server.toml`, 1 to 4; 1 turns it off). A charge only makes a power bigger, never another kind: there is no mushroom on anything but Detonation and no molten floor on anything but Zenith. Each has its own full-charge form: Cinder Bloom (two ranks of petals), Misprint (the cut's two faint copies slide into register), Totality (broken corona arcs swing into one disk), Cathedral (the cap punches through two condensation collars), Event Knot (three loops braid round the eye and vanish in reverse), Crownfall (bright fragments streak through the ejecta) and Last Dawn (arches open like petals round the horizon). These are all looks; none adds a hit. Ember charges in the hand; the others gather an aura, circles and hovering rocks as before. Losing focus or opening a screen mid-charge drops it (nothing is cast), and a dropped charge still costs part of the cooldown.
 
-Fully overcharged (the default 2.5×):
+**What powers do to the world.** Every change is logged, so **Rewind puts it all back** within 1,024 blocks. It first stops anything still flying and any wave still running, then restores each block where nothing has been built since; a block a player put down after the fight stays. Grass that crept onto dirt a crater laid bare, or died under a fallen chunk, is put back too. Chunks out there that nobody has loaded are loaded for it while it works, at most 48 at a time per Rewind. You see it happen backward: torn-out blocks fall back in, landed chunks lift off and arc home, burnt blocks re-form from embers. Fire a power lights spreads like any fire and the log follows it, so Rewind restores what it burnt. Claims and spawn protection are respected (powers ask the same break and place events a player would), and chests and other block entities are never touched. With `destructive = false` in `axthers_heros-powers-server.toml` no block is changed at all; every mark above is then drawn without touching the ground.
 
-| Power | Crater radius | Shock wave reach | Flattened within |
-| --- | --- | --- | --- |
-| Zenith | 72 | 400 | 200 |
-| Starfall | 48 | 320 | 144 |
-| Detonation | 35 | 240 | 104 |
-| Black Sun | 24 | 180 | 78 |
-| Crimson Rift | 24 | 150 | 65 |
+| Power | Shape (default, then fully charged) |
+| --- | --- |
+| Zenith | terraced bowl 42 (72), widest wave 176 (400) with fire |
+| Starfall | pit 28 (48), crown and cracks, wave 128 (320), no fire |
+| Detonation | bowl 20 (35), wave 96 (240) |
+| Black Sun | ring 8-12.5 (12.6-19.8), wave 72 (180), no bowl |
+| Singularity | flutes 9 (14), no wave |
+| Crimson Rift | one plane 26 long (41), 1.4 thick, no wave |
+| Horizon Cleave | a level cut out to 72 |
 
-- Craters open from the middle out, and Starfall and Zenith leave molten floors and magma lips.
-- Forked fissures crack out across the land, and hundreds of chunks fly, trail smoke and come down as real blocks.
-- Tempest rips up the ground it passes over, and Horizon Cleave cuts everything at chest height out to 72 blocks so the tops slide off.
-- Frost freezes water and lays snow, and a body thrown with telekinesis punches a hole and sends out a small wave.
+**Seen from afar.** The flash comes first; the sound, the shake and a gust of grit arrive only when a blast's front reaches you, at its real speed. A player past the 192 blocks spells are drawn at but inside a front's reach (a full-charge Detonation, Starfall or Zenith) still sees a column of its light on the horizon and hears it arrive on time, even one who comes into range after it started.
 
-**Seen from afar:**
-- The flash comes first.
-- The sound, the shake and a gust of grit arrive only when the shock wave reaches you, at its real speed, as with a real blast.
-- Smoke climbs from the burning ground, and ash falls for a while afterwards.
+**Every shape is drawn as plain world geometry** (seams, rings, ribbons, facets), so it holds with post effects off and under a shaderpack. The Veil post pipeline `axthers_heros:powers` adds light on top: black holes that lens the world, suns, raymarched fireballs and mushroom clouds in HDR, bloom, god rays, a blast's light with shadows. Big hits can also play an anime **impact frame** and a beat of **hit-stop**. **Reduced effects** (`reduced_effects` in `axthers_heros-powers-client.toml`) turns off flashes, whiteouts, inverted ink frames, colour grades, the screen-wide slash and lens kicks, and halves the shake, keeping every shape and warning; each of those can also be switched off on its own.
 
-The server never stalls for it: craters, waves, fissures and Rewind all work through a shared time budget each tick.
-
-Every change is logged, so **Rewind puts it all back** within 1,024 blocks, however much broke: it first stops anything still flying and any wave still running, then restores each block where nothing has been built since. Chunks out there that nobody has loaded are loaded for it while it works, at most 48 at a time per Rewind, so a long reach never floods the server with chunk loads.
-
-**You see it happen backward.** The last block broken goes home first, so a blast runs in reverse, its far edge first and its centre last, over about three seconds:
-- a block the blast tore out falls back in from beyond its spot and high above it, spinning, and settles exactly into place with its own placing sound;
-- a chunk that came down somewhere lifts off where it lay and arcs home;
-- a block fire burnt re-forms out of golden embers.
-
-Up to 1,800 blocks fly at once on each player's screen; any more simply appear as they land. The server sets each block only when its flight lands, and only if nothing was built there meanwhile. Fire a blast sets spreads like any fire, and the log follows it: every block that fire (or fire spread from it) burns, and every spot it spreads to, is logged, so Rewind puts out the fire and puts back what it burnt. TNT the fire sets off is not brought back, and fire that spreads beyond Rewind's 1,024 blocks is out of its reach. Claims and spawn protection are respected (powers ask the same break and place events a player would), and chests and other block entities are never touched. To keep the ground intact, set `destructive = false` in `axthers_heros-powers-server.toml`; the ground then shatters only visually.
-
-**Impact frames.** Every big hit plays like an anime impact. For about a quarter of a second the screen flips through flat ink frames: black silhouettes on white, white on black, the power's colour, with manga speed lines bursting from the hit. The nukes get eight frames, one of them the picture's own negative, then a blinding overexposed flash. The world freezes for a beat, the lens slams in with a radial blur and split colour, shock rings tear through the air and across the ground, a wave of dust runs out along it, and the speed lines fade over the real picture. The frames and the freeze can each be switched off in `axthers_heros-powers-client.toml` (`impact_frames`, `hit_stop`), for anyone bothered by flashing images.
+**Sound.** Twelve of the powers' sounds are original, synthesised for this mod (`art/powers/make_sounds.py`): the grip's tension and snap, the Singularity's whistle and click, the Black Sun's choir, the Stasis escapement and restart, the Cleave's wire, Zenith's chord, Starfall's howl, Rewind's turning hand and its last tick. The rest are vanilla sound events, referenced, not copied. Every sound has a subtitle.
 
 ## Water
 
@@ -143,8 +113,8 @@ The flight wind is built on Minecraft's elytra flight sound. Booms use the **War
 | `axthers_heros-flight-server.toml` (synced to clients) | Speeds and boost cap, survival costs, crash and landing damage, movement validation. `[water]`: `water_skim`, `skim_clearance` (0.15), `dive_angle` (85), `dive_exit_angle` (80), `dive_intent_ticks` (2). |
 | `axthers_heros-flight-client.toml` | Camera roll (0 keeps the horizon level, 1 is full cinematic roll), chase camera, shake, speed and dive FOV, landing hitch, speed lines, wind volume, coach. |
 | `axthers_heros-visuals-client.toml` | Post effects, glow and glow strength, dynamic lights, shockwave distortion, speed blur, chromatic aberration, flash. Every effect can be turned off. |
-| `axthers_heros-powers-server.toml` (server) | Powers on or off, ultimates on or off, `destructive` (on), whether powers hit players (follows PvP), damage and cooldown scale. |
-| `axthers_heros-powers-client.toml` | Impact frames, hit-stop, and the power the wheel last chose. |
+| `axthers_heros-powers-server.toml` (server) | Powers on or off, ultimates on or off, `destructive` (on), whether powers hit players (follows PvP), damage and cooldown scale, `overcharge`. The wheel shows the server's choices. |
+| `axthers_heros-powers-client.toml` | The equipped power, the wheel's page and each page's last choice (saved by id), compact wheel, `reduced_effects`, impact frames, hit-stop, flashes, lens effects, screen shake. |
 
 ## Install
 

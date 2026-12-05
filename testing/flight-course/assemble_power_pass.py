@@ -67,17 +67,17 @@ def first(*names):
 
 POWERS = [("telekinesis", 3, ["p01-telekinesis-hold.png", "p02-telekinesis-throw.png"]),
           ("ember", 4, ["p04-ember-009.png", "p04-ember-014.png"]),
-          ("frost", 5, ["p05-frost-003.png"]),
-          ("crimson_rift", 6, ["p06-crimson_rift-042.png", "p06-crimson_rift-046.png"]),
-          ("black_sun", 7, ["p07-black_sun-112.png", "p07-black_sun-100.png"]),
-          ("detonation", 8, ["p08-detonation-044.png", "p08-detonation-060.png"]),
+          ("frost", 5, ["p05-frost-020.png", "p05-frost-008.png", "p05-frost-003.png"]),
+          ("crimson_rift", 6, ["p06-crimson_rift-054.png", "p06-crimson_rift-046.png"]),
+          ("black_sun", 7, ["p07-black_sun-100.png", "p07-black_sun-060.png"]),
+          ("detonation", 8, ["p08-detonation-080.png", "p08-detonation-110.png"]),
           ("singularity", 9, ["p09-singularity-070.png", "p09-singularity-101.png"]),
           ("tempest", 10, ["p10-tempest-110.png", "p10-tempest-050.png"]),
           ("rewind", 11, ["p11-rewind-034.png"]),
           ("stasis", 12, ["p12-stasis-030.png"]),
           ("horizon_cleave", 13, ["p13-horizon_cleave-024.png", "p13-horizon_cleave-019.png"]),
-          ("starfall", 14, ["p14-starfall-127.png", "p14-starfall-140.png"]),
-          ("zenith", 15, ["p15-zenith-176.png", "p15-zenith-185.png"])]
+          ("starfall", 14, ["p14-starfall-160.png", "p14-starfall-200.png"]),
+          ("zenith", 15, ["p15-zenith-210.png", "p15-zenith-240.png"])]
 
 STATIONS = [("crimson_rift", "041"), ("horizon_cleave", "024"), ("frost", "006"), ("black_sun", "114"), ("starfall", "126"),
             ("detonation", "036"), ("singularity", "101"), ("zenith", "172"), ("ember", "009")]

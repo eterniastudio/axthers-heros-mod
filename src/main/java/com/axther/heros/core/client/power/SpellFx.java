@@ -457,6 +457,13 @@ public final class SpellFx {
         return CASTS.size();
     }
 
+    /** Casts of one power this client is drawing (for the test harness). */
+    public static int running(Power power) {
+        int n = 0;
+        for (Cast c : CASTS) if (c.msg.power() == power) n++;
+        return n;
+    }
+
     /** The newest Rewind's real progress: done, total, flying, and whether it finished (for the HUD and the harness). */
     static Cast lastRewind() {
         for (int i = CASTS.size() - 1; i >= 0; i--) if (CASTS.get(i).msg.power() == Power.REWIND) return CASTS.get(i);

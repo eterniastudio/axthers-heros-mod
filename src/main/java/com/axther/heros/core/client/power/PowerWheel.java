@@ -183,13 +183,13 @@ public final class PowerWheel {
         Font font = mc.font;
         float pt = delta.getGameTimeDeltaPartialTick(false);
         int w = g.guiWidth(), h = g.guiHeight();
-        float cx = w / 2f, cy = h / 2f + 6;
+        float cx = w / 2f, cy = h / 2f - 2;
         if (statusOnly) {
             drawStatus(g, font, cx, cy);
             return;
         }
         boolean compact = PowerClientConfig.compact() || h < 250 || w < 360;
-        float outer = Math.min(w, h) * (compact ? 0.30f : 0.33f), inner = outer * 0.5f;
+        float outer = Math.min(w, h) * (compact ? 0.26f : 0.29f), inner = outer * 0.5f;
         float grow = Mth.clamp((System.currentTimeMillis() - openedAt) / 110f, 0f, 1f);
         grow = 1 - (1 - grow) * (1 - grow);
         float r1 = outer * (0.9f + 0.1f * grow);
@@ -255,9 +255,13 @@ public final class PowerWheel {
             }
         }
 
-        drawTabs(g, font, cx, cy - r1 * 1.16f - 16, pageOff);
+        float tabsY = Math.max(24, cy - r1 * 1.16f - 16);
+        drawTabs(g, font, cx, tabsY, pageOff);
         drawCenter(g, font, slots, cx, cy, inner, pageOff, compact, pt);
-        drawHint(g, font, cx, cy + r1 * 1.16f + 6, compact);
+        // the controls above the page names, clear of the wheel and the hotbar
+        // on a short screen the one-line hint (and the one-time tip under it) fit above the tabs
+        boolean shortHint = compact || h < 320;
+        drawHint(g, font, cx, Math.max(2, tabsY - (shortHint ? 26 : 36)), shortHint);
         if (!compact && hovered >= 0) drawCard(g, font, slots.get(hovered), cx + r1 * 1.16f + 10, cy - 46, w, now);
     }
 
