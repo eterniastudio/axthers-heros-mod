@@ -38,6 +38,16 @@ public final class PowerTestAccess {
         PowerManager.INSTANCE.resetCooldowns(p);
     }
 
+    /** The Rift's cut for a cast (the same one the client draws). */
+    public static ImpactShapes.Seam seam(ServerSpell spell) {
+        return spell.seam();
+    }
+
+    /** Every logged spot within {@code radius} of {@code center}, packed. */
+    public static long[] loggedKeys(net.minecraft.server.level.ServerLevel level, Vec3 center, double radius) {
+        return PowerTerrain.loggedKeys(level, center, radius);
+    }
+
     /** Forces destruction on or off (null: back to the config). */
     public static void destructive(@Nullable Boolean on) {
         PowerConfig.destructiveOverride = on;

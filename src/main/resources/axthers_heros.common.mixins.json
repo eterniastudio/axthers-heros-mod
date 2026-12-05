@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "com.axther.heros.core.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["PlayerFlightHitboxMixin", "PowerFireMixin"],
+  "mixins": ["PlayerFlightHitboxMixin", "PowerFireMixin", "PowerGroundMixin"],
   "injectors": {
     "defaultRequire": 1
   }

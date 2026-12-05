@@ -220,7 +220,21 @@ public final class ServerSpell {
         }
     }
 
+    private ImpactShapes.Seam seamShape;
+
+    /** The Rift's cut for this cast (the client works out the same one). */
+    public ImpactShapes.Seam seam() {
+        if (seamShape == null) seamShape = ImpactShapes.Seam.rift(target, aim, seed, scale);
+        return seamShape;
+    }
+
+    /**
+     * Crimson Rift: the binding slows what stands near the mark, then one oblique plane is cut through the world. Only
+     * what the plane passes through is struck (thrown off the face it stood on) and only the plane is carved: a long
+     * narrow fault, not a bowl. Eight ticks later the seam shuts, striking once more what is still in it.
+     */
     private void rift() {
+        ImpactShapes.Seam s = seam();
         if (age < RIFT_SLASH) {
             if (age % 10 == 0) {
                 for (Entity e : around(target, 16, false)) {
@@ -228,17 +242,19 @@ public final class ServerSpell {
                 }
             }
         } else if (age == RIFT_SLASH) {
-            for (Entity e : around(target, 16, true)) {
-                Vec3 to = mid(e).subtract(target);
-                double k = 1 - Math.min(1, to.length() / 16);
-                PowerManager.hurt(caster, e, (float) (9 + 9 * k), false);
-                Vec3 out = new Vec3(to.x, 0, to.z);
-                out = out.lengthSqr() < 1e-4 ? Vec3.ZERO : out.normalize();
-                PowerManager.push(e, out.scale(0.5).add(0, 1.1 * (0.5 + k), 0));
+            float k0 = (float) Math.sqrt(scale);
+            for (Entity e : around(target, s.reach() + 2, true)) {
+                if (!s.hits(e.getBoundingBox(), 0.3)) continue;
+                double k = 1 - Math.min(1, Math.abs(s.alongOf(mid(e))) / s.halfLength());
+                PowerManager.hurt(caster, e, (float) ((9 + 9 * k) * k0), false);
+                double face = s.side(mid(e)) >= 0 ? 1 : -1;
+                PowerManager.push(e, s.normal().scale(face * (0.7 + 0.4 * k)).add(0, 0.45 + 0.3 * k, 0));
             }
-            detonate(target, Blast.CRIMSON_RIFT, 10, 50, 6);
+            if (real()) PowerTerrain.seam(level, s, caster, random);
         } else if (age == RIFT_SLASH + 8) {
-            for (Entity e : around(target, 10, false)) PowerManager.hurt(caster, e, 6, false);
+            for (Entity e : around(target, s.reach() + 2, false)) {
+                if (s.hits(e.getBoundingBox(), 0)) PowerManager.hurt(caster, e, 6, false);
+            }
         }
     }
 
@@ -269,8 +285,9 @@ public final class ServerSpell {
 
     private void detonation() {
         if (age == DETONATE) {
+            // the bowl and the outward pressure; cracks belong to the meteor, not the bomb
             blast(target.add(0, 1, 0), Blast.DETONATION.scaled(scale).crater, 26, 4, 2.4, 6);
-            detonate(target, Blast.DETONATION, 10, 60, 5);
+            detonate(target, Blast.DETONATION, 0, 0, 0);
         } else if (age > DETONATE && age < 60) {
             for (Entity e : around(target, 5, false)) e.igniteForSeconds(4);
         }

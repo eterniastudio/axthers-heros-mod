@@ -87,6 +87,28 @@ public final class PowerTerrain {
      */
     private static final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<Landing>> LANDED = new HashMap<>();
 
+    /** Per dimension, the reverse of {@link #LANDED}: where a chunk lies, to the spot it was torn from. */
+    private static final Map<ResourceKey<Level>, Long2LongOpenHashMap> LANDED_AT = new HashMap<>();
+
+    /** Per dimension, spots with a restored block still flying home to them (the ground beside them holds still). */
+    private static final Map<ResourceKey<Level>, it.unimi.dsi.fastutil.longs.LongOpenHashSet> INBOUND = new HashMap<>();
+
+    private static void link(ServerLevel level, long source, long at, BlockState state) {
+        LANDED.computeIfAbsent(level.dimension(), k -> new Long2ObjectOpenHashMap<>()).put(source, new Landing(at, state));
+        LANDED_AT.computeIfAbsent(level.dimension(), k -> new Long2LongOpenHashMap()).put(at, source);
+    }
+
+    private static void unlinkAt(ServerLevel level, long at) {
+        Long2LongOpenHashMap rev = LANDED_AT.get(level.dimension());
+        if (rev == null || !rev.containsKey(at)) return;
+        long source = rev.remove(at);
+        Long2ObjectOpenHashMap<Landing> landed = LANDED.get(level.dimension());
+        if (landed != null) {
+            Landing l = landed.get(source);
+            if (l != null && l.at() == at) landed.remove(source);
+        }
+    }
+
     /** A thrown chunk: flies under gravity ({@code toward} null) or homes on a point and is swallowed there. */
     private static final class Debris {
         final Display.BlockDisplay display;
@@ -223,6 +245,10 @@ public final class PowerTerrain {
     private static void note(ServerLevel level, BlockPos pos, BlockState to) {
         Long2ObjectLinkedOpenHashMap<Entry> log = log(level);
         long key = pos.asLong();
+        // a power (or the fire it lit) is changing a spot where a thrown chunk lies: the chunk is gone without a drop, so
+        // its source is no longer tied to it and Rewind puts the source back as it was (only a player taking the chunk
+        // must leave the source empty, so the block is never doubled)
+        unlinkAt(level, key);
         Entry e = log.get(key);
         if (e == null) {
             if (log.size() >= LOG_LIMIT) log.removeFirst();
@@ -269,6 +295,40 @@ public final class PowerTerrain {
         if (!powerFire || !(level instanceof ServerLevel server)) return;
         if (level.getBlockState(pos).is(Blocks.TNT)) return;
         note(server, pos, to);
+    }
+
+    /**
+     * Grass is about to spread onto {@code pos} or die there (called from {@code PowerGroundMixin}). On or beside a
+     * logged spot this is a consequence of power damage (dirt a crater laid bare, grass under a fallen chunk), so it is
+     * logged too and Rewind restores the ground exactly. Ground nowhere near a power's work is left alone.
+     */
+    public static boolean groundChanges(ServerLevel level, BlockPos pos, BlockState to) {
+        // beside a block Rewind is flying home, the ground holds still until it lands
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet inbound = INBOUND.get(level.dimension());
+        if (inbound != null && !inbound.isEmpty()) {
+            if (inbound.contains(pos.asLong())) return false;
+            for (Direction d : Direction.values()) if (inbound.contains(pos.relative(d).asLong())) return false;
+        }
+        Long2ObjectLinkedOpenHashMap<Entry> log = LOG.get(level.dimension());
+        if (log == null || log.isEmpty()) return true;
+        boolean near = log.containsKey(pos.asLong());
+        for (Direction d : Direction.values()) {
+            if (near) break;
+            near = log.containsKey(pos.relative(d).asLong());
+        }
+        if (near) note(level, pos, to);
+        return true;
+    }
+
+    /** After a block is put back over grass or dirt, that ground's snowy look follows what now lies on it. */
+    private static void settleBelow(ServerLevel level, BlockPos pos, BlockState placed) {
+        BlockPos below = pos.below();
+        BlockState under = level.getBlockState(below);
+        if (!under.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.SNOWY)) return;
+        boolean snowy = placed.is(BlockTags.SNOW);
+        if (under.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.SNOWY) != snowy) {
+            level.setBlock(below, under.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.SNOWY, snowy), FLAGS);
+        }
     }
 
     /** The ground itself (rock, soil, sand, ore, water): what a shock wave scours but does not tear away. */
@@ -583,6 +643,78 @@ public final class PowerTerrain {
         if (!run(job, System.nanoTime() + BUDGET_NS / 8)) JOBS.add(job);
     }
 
+    // ------------------------------------------------------------------ Crimson Rift's seam
+
+    /**
+     * The Rift's fault: every block the plane passes through, from the middle of the cut outward (it opens like a zip).
+     * A few splinters are thrown off either face. Each block is blamed on a point just across the plane from it, so
+     * Rewind flies it back in from the far face and the seam closes.
+     */
+    private static final class Slab extends Job {
+        final ImpactShapes.Seam seam;
+        final @Nullable ServerPlayer caster;
+        final RandomSource random;
+        final long[] cells;
+        int next;
+
+        Slab(ServerLevel level, ImpactShapes.Seam seam, long[] cells, @Nullable ServerPlayer caster, RandomSource random) {
+            super(level, seam.center(), true);
+            this.seam = seam;
+            this.cells = cells;
+            this.caster = caster;
+            this.random = random;
+        }
+
+        @Override
+        boolean step(long deadline) {
+            int steps = 0;
+            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+            while (next < cells.length) {
+                if (over(deadline, steps)) return false;
+                m.set(cells[next++]);
+                steps++;
+                if (!level.hasChunk(m.getX() >> 4, m.getZ() >> 4)) continue;
+                BlockState state = level.getBlockState(m);
+                if (!breakable(level, m, state, caster)) continue;
+                Vec3 at = Vec3.atCenterOf(m);
+                double face = seam.side(at) >= 0 ? 1 : -1;
+                if (state.getRenderShape() == RenderShape.MODEL && random.nextFloat() < 0.06f) {
+                    Vec3 v = seam.normal().scale(face * (0.25 + random.nextDouble() * 0.2)).add(0, 0.2 + random.nextDouble() * 0.25, 0);
+                    throwChunk(level, at, v, state, null, random, caster, m.immutable());
+                }
+                set(level, m, Blocks.AIR.defaultBlockState(), at.subtract(seam.normal().scale(face * 1.5)));
+            }
+            return true;
+        }
+    }
+
+    /** Cuts the Rift's plane through the world over the next ticks (the heart of it at once). */
+    static void seam(ServerLevel level, ImpactShapes.Seam s, @Nullable ServerPlayer caster, RandomSource random) {
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet found = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        for (double a = -s.halfLength(); a <= s.halfLength(); a += 0.5) {
+            for (double u = -s.below(); u <= s.above(); u += 0.5) {
+                Vec3 p = s.at(a, u);
+                for (double w = -s.halfThick(); w <= s.halfThick() + 1e-6; w += 0.35) {
+                    BlockPos b = BlockPos.containing(p.add(s.normal().scale(w)));
+                    if (level.isInWorldBounds(b) && Math.abs(s.side(Vec3.atCenterOf(b))) <= s.halfThick() + 0.2) found.add(b.asLong());
+                }
+            }
+        }
+        // from the middle of the cut outward
+        long[] cells = found.toLongArray();
+        double[] key = new double[cells.length];
+        Integer[] order = new Integer[cells.length];
+        for (int i = 0; i < cells.length; i++) {
+            key[i] = Math.abs(s.alongOf(Vec3.atCenterOf(BlockPos.of(cells[i]))));
+            order[i] = i;
+        }
+        java.util.Arrays.sort(order, Comparator.comparingDouble(i -> key[i]));
+        long[] sorted = new long[cells.length];
+        for (int i = 0; i < cells.length; i++) sorted[i] = cells[order[i]];
+        Slab job = new Slab(level, s, sorted, caster, random);
+        if (!run(job, System.nanoTime() + BUDGET_NS / 4)) JOBS.add(job);
+    }
+
     // ------------------------------------------------------------------ small marks
 
     /** Frost's mark: water in the cone freezes and open ground is laid with snow (all logged). */
@@ -679,6 +811,7 @@ public final class PowerTerrain {
         }
         Long2ObjectOpenHashMap<Landing> landed = LANDED.get(level.dimension());
         Landing landing = landed == null ? null : landed.remove(key);
+        if (landing != null) forgetAt(level, landing.at());
         if (landing != null) {
             // the chunk torn from here came down elsewhere: take it back, or if it is gone (mined), leave the hole
             BlockPos at = BlockPos.of(landing.at());
@@ -691,6 +824,7 @@ public final class PowerTerrain {
         BlockState state = entry.state();
         if (job == null || !leftOpen || state.isAir() || state.getRenderShape() != RenderShape.MODEL) {
             level.setBlock(pos, state, FLAGS);
+            settleBelow(level, pos, state);
             return true;
         }
         // torn out or burnt away: the spot is cleared now, and the block flies home and is set where it lands
@@ -699,6 +833,7 @@ public final class PowerTerrain {
         int ticks = fromLanding ? 10 + Math.min(14, (int) (dist * 0.5)) + level.random.nextInt(4) : 12 + level.random.nextInt(11);
         long start = level.getGameTime();
         FLYING.add(new Flight(level, pos, state, start + ticks));
+        INBOUND.computeIfAbsent(level.dimension(), k -> new it.unimi.dsi.fastutil.longs.LongOpenHashSet()).add(key);
         OUTBOX.computeIfAbsent(level, k -> new Long2ObjectOpenHashMap<>())
                 .computeIfAbsent(ChunkPos.asLong(pos), k -> new ArrayList<>())
                 .add(new long[]{key, Block.getId(state), from, ticks | (fromLanding ? PowerPayloads.Returns.LANDED : 0), start});
@@ -710,9 +845,14 @@ public final class PowerTerrain {
         if (FLYING.isEmpty()) return;
         FLYING.removeIf(f -> {
             if (!all && f.level.getGameTime() < f.arrive) return false;
+            var inbound = INBOUND.get(f.level.dimension());
+            if (inbound != null) inbound.remove(f.pos.asLong());
             BlockState now = f.level.getBlockState(f.pos);
             // somebody built in the hole while it flew: theirs stays
-            if ((now.isAir() || now.is(BlockTags.FIRE)) && f.level.getBlockEntity(f.pos) == null) f.level.setBlock(f.pos, f.state, FLAGS);
+            if ((now.isAir() || now.is(BlockTags.FIRE)) && f.level.getBlockEntity(f.pos) == null) {
+                f.level.setBlock(f.pos, f.state, FLAGS);
+                settleBelow(f.level, f.pos, f.state);
+            }
             return true;
         });
     }
@@ -759,11 +899,13 @@ public final class PowerTerrain {
         BlockPos at = BlockPos.of(landing.at());
         if (level.getBlockState(at) != landing.state()) {
             landed.remove(source);
+            forgetAt(level, landing.at());
             log.remove(source);
             return PowerPayloads.Returns.NOWHERE;
         }
         if (level.getBlockEntity(at) != null || (caster != null && !mayPlace(level, at, caster))) return PowerPayloads.Returns.NOWHERE;
         landed.remove(source);
+        forgetAt(level, landing.at());
         Entry there = log.remove(landing.at());
         level.setBlock(at, there == null ? Blocks.AIR.defaultBlockState() : there.state(), FLAGS);
         return landing.at();
@@ -1032,7 +1174,12 @@ public final class PowerTerrain {
         BlockState state = level.getBlockState(from);
         set(level, from, Blocks.AIR.defaultBlockState());
         set(level, to, state);
-        LANDED.computeIfAbsent(level.dimension(), k -> new Long2ObjectOpenHashMap<>()).put(from.asLong(), new Landing(to.asLong(), state));
+        link(level, from.asLong(), to.asLong(), state);
+    }
+
+    private static void forgetAt(ServerLevel level, long at) {
+        Long2LongOpenHashMap rev = LANDED_AT.get(level.dimension());
+        if (rev != null) rev.remove(at);
     }
 
     /** Logged changes still waiting near {@code center} (for tests and the HUD). */
@@ -1040,6 +1187,12 @@ public final class PowerTerrain {
         Long2ObjectLinkedOpenHashMap<Entry> log = LOG.get(level.dimension());
         if (log == null) return 0;
         return loggedNear(log, center, radius).length;
+    }
+
+    /** Every logged spot near {@code center} (tests). */
+    static long[] loggedKeys(ServerLevel level, Vec3 center, double radius) {
+        Long2ObjectLinkedOpenHashMap<Entry> log = LOG.get(level.dimension());
+        return log == null ? new long[0] : loggedNear(log, center, radius);
     }
 
     /** Terrain jobs still running (tests). */
@@ -1129,7 +1282,7 @@ public final class PowerTerrain {
                 if (hit && d.lands && level.random.nextFloat() < LAND_SHARE && level.getBlockState(spot).canBeReplaced()
                         && level.getBlockState(spot).getFluidState().isEmpty() && (d.caster == null || mayPlace(level, spot, d.caster))) {
                     set(level, spot, block);
-                    LANDED.computeIfAbsent(level.dimension(), k -> new Long2ObjectOpenHashMap<>()).put(d.source.asLong(), new Landing(spot.asLong(), block));
+                    link(level, d.source.asLong(), spot.asLong(), block);
                     placed = true;
                 }
                 level.levelEvent(2001, placed ? spot : at.above(), Block.getId(block));
@@ -1170,6 +1323,8 @@ public final class PowerTerrain {
         OUTBOX.clear();
         JOBS.clear();
         LANDED.clear();
+        LANDED_AT.clear();
+        INBOUND.clear();
         for (Debris d : DEBRIS) d.display.discard();
         DEBRIS.clear();
         LOG.clear();

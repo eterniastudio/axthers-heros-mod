@@ -13,7 +13,8 @@ package com.axther.heros.core.power;
  * </ul>
  *
  * An overcharged cast blows each one up by {@link #scaled}: the fireball and the wave grow with the charge, the crater
- * and the flattened ring a little slower (they cost the server the most), every size capped.
+ * and the flattened ring a little slower (they cost the server the most), every size capped. Its kind (fireball or
+ * mushroom, molten or not) is the power's own and never changes with the charge.
  */
 public final class Blast {
     // name, scale, crater, wave, flatten, scorch, fire, thrown, launch, damage, fling, molten, style, tint
@@ -77,9 +78,10 @@ public final class Blast {
         this.launch = b.launch * (float) Math.pow(k, 0.4);
         this.damage = b.damage * k;
         this.fling = b.fling * (float) Math.sqrt(k);
-        // overcharged far enough, a blast melts the ground, and a fireball grows into a mushroom cloud
-        this.molten = b.molten || k >= 1.9f;
-        this.style = b.style == Style.FIREBALL && scale >= 20f ? Style.MUSHROOM : b.style;
+        // an overcharge makes a blast bigger, never a different kind: only the powers authored to melt the ground or
+        // raise a mushroom do so (0.13 promoted every big fireball to a mushroom and melted every crater past x1.9)
+        this.molten = b.molten;
+        this.style = b.style;
         this.tint = b.tint;
     }
 

@@ -118,6 +118,8 @@ public final class PowerManager {
     /** A cast key went down or up, or the press was abandoned ({@link PowerPayloads.Cast#CANCEL}). */
     public void cast(ServerPlayer p, Power power, byte action) {
         if (action == PowerPayloads.Cast.CANCEL) {
+            // never rate-limited: a dropped cancel would leave the charge to go off by itself. A cancel with nothing held
+            // does nothing, and a cancelled charge costs cooldown (see cancel), so spamming it gains nothing
             cancel(p);
             return;
         }
@@ -164,7 +166,17 @@ public final class PowerManager {
         release(p, false);
         Charging c = charging.remove(p.getUUID());
         if (c != null) {
-            broadcast(p.serverLevel(), p.position(), new PowerPayloads.Charge(p.getId(), c.power(), c.start(), PowerConfig.overcharge(), false, true));
+            // the gathering already did work (tearing ground, shoving, at full charge hurting): a dropped charge costs the
+            // power's cooldown in proportion to how far it got, never less than a quarter, so charge-and-cancel cannot
+            // be repeated for free
+            ServerLevel level = p.serverLevel();
+            long now = level.getGameTime();
+            float k = Math.max(0.25f, Overcharge.level(now - c.start()));
+            int cooldown = (int) Math.round(c.power().cooldown * PowerConfig.get(PowerConfig.COOLDOWN_SCALE) * k);
+            long[] ready = readyAt.computeIfAbsent(p.getUUID(), id -> new long[Power.values().length]);
+            ready[c.power().ordinal()] = Math.max(ready[c.power().ordinal()], now + cooldown);
+            CoreNet.send(p, new PowerPayloads.Cooldown(c.power(), cooldown));
+            broadcast(level, p.position(), new PowerPayloads.Charge(p.getId(), c.power(), c.start(), PowerConfig.overcharge(), false, true));
         }
     }
 

@@ -90,7 +90,9 @@ public final class PowerClient {
         var bus = NeoForge.EVENT_BUS;
         bus.addListener(PowerClient::tick);
         bus.addListener((RenderLevelStageEvent e) -> {
-            if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+            if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+                SpellFx.marks(e.getPoseStack(), e.getCamera().getPosition(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
+            } else if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
                 com.axther.heros.core.client.fx.HeroCamera.capture(e);
                 SpellFx.frame(e.getPartialTick().getGameTimeDeltaPartialTick(false));
             }

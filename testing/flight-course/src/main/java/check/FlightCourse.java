@@ -666,13 +666,13 @@ public final class FlightCourse {
     }
 
     private void witnessCamera(int sx) {
-        double cx = sx + 0.5 - 30, cy = GROUND + 14, cz = WITNESS_Z + 0.5 - 8;
+        double cx = sx + 0.5 - 17, cy = GROUND + 9, cz = WITNESS_Z + 0.5 - 3;
         double tx = sx + 0.5, ty = GROUND + 3, tz = WITNESS_Z + 14;
         teleport(cx, cy, cz, yawTo(tx - cx, tz - cz), pitchTo(tx - cx, ty - cy, tz - cz));
     }
 
     private void witnessLeg(com.axther.heros.core.power.Power power, int sx, int settle, int[] mids) {
-        int cast = 16, rewindAt = cast + settle + 6, length = rewindAt + 150;
+        int cast = 46, rewindAt = cast + settle + 6, length = rewindAt + 150;
         String id = power.id;
         legs.add(new Leg("witness-" + id, length, t -> {
             var srv = mc().getSingleplayerServer();
@@ -689,9 +689,10 @@ public final class FlightCourse {
                 witnessCamera(sx);
             }
             if (t == 2) mc().options.hideGui = true;
-            if (t == 7) shot("w-" + id + "-0-before");
+            // the far chunks load first
+            if (t == 36) shot("w-" + id + "-0-before");
             // the caster on the ground before the wall, aiming at its foot
-            if (t == 9) teleport(sx + 0.5, GROUND, WITNESS_Z + 0.5, 0, 6);
+            if (t == 38) teleport(sx + 0.5, GROUND, WITNESS_Z + 0.5, 0, 6);
             if (t == cast) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
             if (t == cast + 1) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
             if (t == cast + 2) witnessCamera(sx);
@@ -750,6 +751,8 @@ public final class FlightCourse {
             var level = srv.overworld();
             int z0 = WITNESS_Z;
             BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+            // a stone footing under the wall and the posts: grass under a built wall dies on its own, whatever powers do
+            for (int x = -7; x <= 7; x++) for (int z = 13; z <= 21; z++) level.setBlock(m.set(sx + x, GROUND - 1, z0 + z), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
             for (int x = -6; x <= 6; x++) for (int y = 0; y <= 6; y++) level.setBlock(m.set(sx + x, GROUND + y, z0 + 14), Blocks.WHITE_CONCRETE.defaultBlockState(), 3);
             for (int x = -6; x <= 6; x += 3) for (int y = 0; y <= 7; y++) level.setBlock(m.set(sx + x, GROUND + y, z0 + 20), Blocks.QUARTZ_PILLAR.defaultBlockState(), 3);
             for (int x = -3; x <= 3; x++) for (int z = 9; z <= 11; z++) level.setBlock(m.set(sx + x, GROUND - 1, z0 + z), Blocks.WATER.defaultBlockState(), 3);
@@ -880,7 +883,8 @@ public final class FlightCourse {
             if (t == 21) com.axther.heros.core.client.power.PowerClient.WHEEL.setDown(false);
             if (t == 26) {
                 int now = com.axther.heros.core.client.power.PowerClient.selected().ordinal();
-                expect(now == (landedAt + 1) % com.axther.heros.core.power.Power.values().length, "a quick tap of the wheel key steps to the next power");
+                var want = com.axther.heros.core.power.PowerTabs.next(com.axther.heros.core.power.Power.values()[landedAt]);
+                expect(now == want.ordinal(), "a quick tap of the wheel key steps to the next power on the same page (" + want + ")");
             }
         }));
         legs.add(new Leg("power-telekinesis", 70, t -> {
@@ -901,7 +905,7 @@ public final class FlightCourse {
         // after each cast the camera turns aside (yaw, pitch) so the hero does not hide the set piece
         castLeg("power-ember", com.axther.heros.core.power.Power.EMBER, 90, 4, new int[]{5, 9, 14, 20, 30, 50, 80}, 2, 14, 2);
         castLeg("power-frost", com.axther.heros.core.power.Power.FROST, 40, 4, new int[]{3}, 1, 24, 6);
-        castLeg("power-crimson-rift", com.axther.heros.core.power.Power.CRIMSON_RIFT, 90, 14, new int[]{20, 38, 40, 41, 42, 46, 54}, 3, 24, 8);
+        castLeg("power-crimson-rift", com.axther.heros.core.power.Power.CRIMSON_RIFT, 90, 14, new int[]{20, 38, 40, 41, 42, 46, 54}, 2, 24, 8);
         castLeg("power-black-sun", com.axther.heros.core.power.Power.BLACK_SUN, 150, 6, new int[]{24, 60, 100, 112}, 2, 22, -10);
         castLeg("power-detonation", com.axther.heros.core.power.Power.DETONATION, 320, 10, new int[]{18, 31, 34, 35, 36, 37, 44, 60, 80, 110, 160, 230, 300}, 3, 26, -10);
         castLeg("power-singularity", com.axther.heros.core.power.Power.SINGULARITY, 130, 10, new int[]{30, 70, 101}, 2, 22, 2);
@@ -1126,11 +1130,15 @@ public final class FlightCourse {
                 if (t == 9 + shots[i]) shot(String.format("p%02d-%s-%03d", 3 + power.ordinal(), power.id, shots[i]));
             }
             if (t == 12) expect(com.axther.heros.core.client.power.SpellFx.running() > 0, power.id + " starts its look on the client");
-            if (t == length - 1) expect(mostThisLeg >= minObjects, power.id + " draws " + mostThisLeg + " set pieces at once (at least " + minObjects + ")");
+            if (t == 0) mostMarks = 0;
+            if (t == length - 1) {
+                expect(mostThisLeg >= minObjects, power.id + " draws " + mostThisLeg + " set pieces at once (at least " + minObjects + ")");
+                expect(mostMarks > 0, power.id + " draws its shape as world geometry too (" + mostMarks + " shapes at most in a frame)");
+            }
         }));
     }
 
-    private int mostThisLeg, gatherSeen;
+    private int mostThisLeg, gatherSeen, mostMarks;
 
     private void spawnPigs(double x, double z, double ahead, int n) {
         var srv = mc().getSingleplayerServer();
@@ -1151,6 +1159,7 @@ public final class FlightCourse {
         int described = com.axther.heros.core.client.power.PowerPost.described();
         mostDescribed = Math.max(mostDescribed, described);
         mostThisLeg = Math.max(mostThisLeg, described);
+        mostMarks = Math.max(mostMarks, com.axther.heros.core.client.power.PowerPostAccess.marks());
         // chunks of ground in the air: this client's own (destruction off) and the server's (destruction on)
         int flying = 0;
         for (var e : mc().level.entitiesForRendering()) if (e instanceof net.minecraft.world.entity.Display.BlockDisplay) flying++;

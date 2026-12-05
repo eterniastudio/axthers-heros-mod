@@ -25,6 +25,11 @@ public final class PowerPostAccess {
         return Returns.most();
     }
 
+    /** World-space shapes the last frame drew (seams, rings, ribbons: the post-free part of every signature). */
+    public static int marks() {
+        return WorldMarks.lastQuads();
+    }
+
     public static boolean gripping() {
         return SpellFx.gripping();
     }

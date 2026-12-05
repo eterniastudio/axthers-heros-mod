@@ -52,6 +52,7 @@ public final class PowerGameTests {
         HeroGameTests.register("powers/overcharge_grows_the_blast", 120, PowerGameTests::overcharge, "hero_powers_overcharge");
         HeroGameTests.register("powers/rewind_reaches_far_and_flies_blocks_home", 180, PowerGameTests::farRewind, "hero_powers_far");
         HeroGameTests.register("powers/rewind_restores_what_power_fire_burnt", 20, PowerGameTests::fireDamage, "hero_powers_fire");
+        PowerShapeTests.register();
     }
 
     private static ServerPlayer caster(GameTestHelper helper, Vec3 at, float yaw, float pitch) {
@@ -144,7 +145,13 @@ public final class PowerGameTests {
             if (!(bigger.wave > Blast.DETONATION.wave && bigger.scale > Blast.DETONATION.scale && bigger.damage > Blast.DETONATION.damage)) {
                 h.fail("an overcharged Detonation is no bigger");
             }
-            if (Blast.BLACK_SUN.scaled(2.5f).style != Blast.Style.MUSHROOM) h.fail("an overcharged Black Sun did not grow into a mushroom cloud");
+            // an overcharge makes a blast bigger, never another kind: only Detonation raises a mushroom, and only the
+            // powers authored to melt the ground melt it (0.13 turned every big fireball into a mushroom)
+            for (Blast b : new Blast[]{Blast.EMBER, Blast.BLACK_SUN, Blast.DETONATION, Blast.SINGULARITY, Blast.STARFALL, Blast.ZENITH}) {
+                Blast at4 = b.scaled(4f);
+                if (at4.style != b.style || at4.molten != b.molten) h.fail("an overcharged " + b.name + " changed kind: " + at4.style + ", molten " + at4.molten);
+            }
+            if (Blast.DETONATION.style != Blast.Style.MUSHROOM) h.fail("Detonation lost its mushroom");
             h.succeed();
         });
     }
