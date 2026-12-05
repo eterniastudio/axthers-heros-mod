@@ -783,7 +783,9 @@ public final class PowerTerrain {
                 if (state.is(Blocks.WATER) && state.getFluidState().isSource()) {
                     if (caster == null || mayPlace(level, m, caster)) set(level, m, Blocks.ICE.defaultBlockState());
                 } else if (state.is(BlockTags.FIRE)) {
-                    if (caster != null && !level.mayInteract(caster, m)) continue;
+                    // the same gate as Rewind's douse: spawn protection and the break event, so claims hold
+                    if (caster != null && (!level.mayInteract(caster, m)
+                            || NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, m, state, caster)).isCanceled())) continue;
                     if (log.containsKey(m.asLong())) set(level, m, Blocks.AIR.defaultBlockState());
                     else level.setBlock(m, Blocks.AIR.defaultBlockState(), FLAGS);
                 }

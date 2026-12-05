@@ -536,7 +536,7 @@ final class SigRegular {
             Vec3 center = cone.origin().add(cone.aim().scale(front));
             float r = (float) (front * tan);
             WorldMarks.ring(true, center, uv[0], uv[1], r * 0.86f, r, 0, Math.PI * 2, WorldMarks.argb(0.5f * breath, FROST), WorldMarks.argb(0.1f * breath, FROST));
-            WorldMarks.ring(false, center, uv[0], uv[1], 0, r * 0.86f, 0, Math.PI * 2, WorldMarks.argb(0.12f * breath, 0xFFFFFF), WorldMarks.argb(0.2f * breath, 0xFFFFFF));
+            WorldMarks.ring(false, center, uv[0], uv[1], 0, r * 0.86f, 0, Math.PI * 2, WorldMarks.argb(0.03f * breath, 0xFFFFFF), WorldMarks.argb(0.07f * breath, 0xFFFFFF));
             // the cone's edge, so what was just outside it reads as spared
             for (int k = 0; k < 6; k++) {
                 double ang = k * Math.PI / 3;

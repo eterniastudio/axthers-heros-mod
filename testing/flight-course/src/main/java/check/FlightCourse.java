@@ -629,8 +629,261 @@ public final class FlightCourse {
             }
         }));
         powerLegs();
+        wheelLegs();
+        focusLeg();
+        chargeLegs();
+        lowFxLegs();
         witnessLegs();
         perfLegs();
+    }
+
+    // ------------------------------------------------------------------ the wheel, in use
+
+    private int wheelSlot;
+    private com.axther.heros.core.power.Power wheelBefore;
+
+    private static com.axther.heros.core.power.Power sel() {
+        return com.axther.heros.core.client.power.PowerClient.selected();
+    }
+
+    private static void key(KeyMapping k) {
+        KeyMapping.click(k.getKey());
+    }
+
+    /**
+     * The two pages, the page key, keyboard stepping, Escape, the dead zone, a long hold, held cast then wheel, the
+     * hotbar left alone by scrolling, the compact wheel, a big GUI scale, ultimates switched off, and night.
+     */
+    private void wheelLegs() {
+        legs.add(new Leg("wheel-pages", 190, t -> {
+            var W = com.axther.heros.core.client.power.PowerClient.WHEEL;
+            if (t == 0) {
+                release(); teleport(POWER_X, GROUND + 6, 30, 0, 10); third();
+                com.axther.heros.core.power.PowerTestAccess.destructive(false);
+                com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.EMBER);
+            }
+            if (t == 5) W.setDown(true);
+            if (t == 12) {
+                shot("p00-wheel-powers");
+                expect(com.axther.heros.core.client.power.PowerWheel.isOpen() && com.axther.heros.core.client.power.PowerWheel.page() == com.axther.heros.core.power.PowerTabs.Tab.POWERS,
+                        "the wheel opens on the equipped power's page (Powers)");
+                expect(com.axther.heros.core.client.power.PowerWheel.hovered() == com.axther.heros.core.power.PowerTabs.slot(com.axther.heros.core.power.Power.EMBER),
+                        "and points at the equipped power");
+            }
+            if (t == 13) key(com.axther.heros.core.client.power.PowerClient.WHEEL_TAB);
+            if (t == 17) {
+                shot("p00-wheel-ultimates");
+                expect(com.axther.heros.core.client.power.PowerWheel.page() == com.axther.heros.core.power.PowerTabs.Tab.ULTIMATES, "the page key shows the Ultimates page");
+                expect(sel() == com.axther.heros.core.power.Power.EMBER, "switching page equips nothing");
+                wheelSlot = com.axther.heros.core.client.power.PowerWheel.hovered();
+            }
+            if (t == 18 || t == 19) key(com.axther.heros.core.client.power.PowerClient.WHEEL_RIGHT);
+            if (t == 23) W.setDown(false);
+            if (t == 26) {
+                var want = com.axther.heros.core.power.PowerTabs.members(com.axther.heros.core.power.PowerTabs.Tab.ULTIMATES)
+                        .get(com.axther.heros.core.power.PowerTabs.step(com.axther.heros.core.power.PowerTabs.Tab.ULTIMATES, wheelSlot, 2));
+                expect(sel() == want, "two steps with the keyboard and a release equip " + want + " (got " + sel() + ")");
+                wheelBefore = sel();
+            }
+            // Escape while browsing: nothing changes
+            if (t == 30) W.setDown(true);
+            if (t == 33) key(com.axther.heros.core.client.power.PowerClient.WHEEL_TAB);
+            if (t == 35) mc().setScreen(new net.minecraft.client.gui.screens.PauseScreen(true));
+            if (t == 37) mc().setScreen(null);
+            if (t == 38) W.setDown(false);
+            if (t == 41) expect(sel() == wheelBefore && !com.axther.heros.core.client.power.PowerWheel.isOpen(), "Escape while browsing keeps the equipped power");
+            // the dead zone: out and back to the middle keeps it
+            if (t == 45) W.setDown(true);
+            if (t >= 48 && t < 52) com.axther.heros.core.client.power.PowerWheel.mouse(70, 0);
+            if (t >= 52 && t < 56) com.axther.heros.core.client.power.PowerWheel.mouse(-70, 0);
+            if (t == 57) W.setDown(false);
+            if (t == 60) expect(sel() == wheelBefore, "pointing back into the middle keeps the equipped power");
+            // a long hold without moving keeps it
+            if (t == 62) W.setDown(true);
+            if (t == 78) W.setDown(false);
+            if (t == 81) expect(sel() == wheelBefore, "a long hold without moving keeps the equipped power");
+            // held cast, then the wheel key: the wheel stays shut and the charge goes on
+            if (t == 84) {
+                com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.DETONATION);
+                var srv = mc().getSingleplayerServer();
+                var uid = player().getUUID();
+                srv.execute(() -> com.axther.heros.core.power.PowerTestAccess.resetCooldowns(srv.getPlayerList().getPlayer(uid)));
+            }
+            if (t == 86) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
+            if (t == 92) W.setDown(true);
+            if (t == 98) {
+                expect(!com.axther.heros.core.client.power.PowerWheel.isOpen(), "the wheel key does not open the wheel over a held cast");
+                expect(com.axther.heros.core.client.power.PowerClient.casting() && com.axther.heros.core.client.power.PowerPostAccess.gathering() > 0,
+                        "and the held charge goes on gathering (no release)");
+            }
+            if (t == 100) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+            if (t == 104) expect(!com.axther.heros.core.client.power.PowerWheel.isOpen(), "the wheel key still held after the cast is let go does not open it");
+            if (t == 106) W.setDown(false);
+            if (t == 108) W.setDown(true);
+            if (t == 111) expect(com.axther.heros.core.client.power.PowerWheel.isOpen(), "a fresh press opens it");
+            if (t == 112) W.setDown(false);
+            if (t == 115) expect(sel() == com.axther.heros.core.power.PowerTabs.next(com.axther.heros.core.power.Power.DETONATION), "a tap steps to the next ultimate (" + sel() + ")");
+            // scrolling the wheel never moves the hotbar
+            if (t == 118) { wheelSlot = player().getInventory().selected; W.setDown(true); }
+            if (t == 121 || t == 122) scroll(-1);
+            if (t == 124) {
+                expect(player().getInventory().selected == wheelSlot, "scrolling on the wheel leaves the hotbar slot alone");
+                W.setDown(false);
+            }
+            // the compact wheel, and a big GUI scale
+            if (t == 128) { com.axther.heros.core.client.power.PowerClientConfig.COMPACT_WHEEL.set(true); W.setDown(true); }
+            if (t == 132) shot("p00-wheel-compact");
+            if (t == 133) { W.setDown(false); com.axther.heros.core.client.power.PowerClientConfig.COMPACT_WHEEL.set(false); }
+            if (t == 136) { mc().options.guiScale().set(2); mc().resizeDisplay(); W.setDown(true); }
+            if (t == 140) shot("p00-wheel-guiscale2");
+            if (t == 141) { W.setDown(false); mc().options.guiScale().set(0); mc().resizeDisplay(); }
+            // the server switches ultimates off: the page is locked and choosing from it is refused
+            if (t == 145) {
+                com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.EMBER);
+                com.axther.heros.core.client.power.PowerClient.onRules(new com.axther.heros.core.power.PowerPayloads.Rules(true, false, false, 2.5f));
+                W.setDown(true);
+            }
+            if (t == 147) key(com.axther.heros.core.client.power.PowerClient.WHEEL_TAB);
+            if (t == 150) shot("p00-wheel-ultimates-off");
+            if (t == 151) key(com.axther.heros.core.client.power.PowerClient.WHEEL_RIGHT);
+            if (t == 153) W.setDown(false);
+            if (t == 156) {
+                expect(sel() == com.axther.heros.core.power.Power.EMBER, "with ultimates off, choosing from the locked page is refused");
+                com.axther.heros.core.client.power.PowerClient.onRules(new com.axther.heros.core.power.PowerPayloads.Rules(true, true, true, 2.5f));
+            }
+            // at night, against the dark
+            if (t == 160) {
+                var srv = mc().getSingleplayerServer();
+                srv.execute(() -> srv.overworld().setDayTime(18000));
+            }
+            if (t == 170) W.setDown(true);
+            if (t == 176) shot("p00-wheel-night");
+            if (t == 177) W.setDown(false);
+            if (t == 180) {
+                var srv = mc().getSingleplayerServer();
+                srv.execute(() -> srv.overworld().setDayTime(6000));
+                com.axther.heros.core.power.PowerTestAccess.destructive(null);
+            }
+        }));
+    }
+
+    /** Focus lost mid-charge: the charge is dropped, nothing goes off, and the camera does not jump. */
+    private void focusLeg() {
+        legs.add(new Leg("focus-cancel", 60, t -> {
+            if (t == 0) {
+                release(); teleport(POWER_X, GROUND + 6, 60, 0, 10); third();
+                com.axther.heros.core.power.PowerTestAccess.destructive(false);
+                com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.STARFALL);
+                var srv = mc().getSingleplayerServer();
+                var uid = player().getUUID();
+                srv.execute(() -> com.axther.heros.core.power.PowerTestAccess.resetCooldowns(srv.getPlayerList().getPlayer(uid)));
+            }
+            if (t == 6) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
+            if (t == 20) mc().setWindowActive(false);
+            if (t == 22) mc().setWindowActive(true);
+            if (t == 26) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+            if (t == 40) {
+                expect(!com.axther.heros.core.client.power.PowerClient.casting() && com.axther.heros.core.client.power.PowerPostAccess.gathering() == 0,
+                        "losing focus mid-charge drops the charge");
+                expect(com.axther.heros.core.client.power.SpellFx.running() == 0, "and nothing is cast: no release on a cancel");
+            }
+            if (t == 59) com.axther.heros.core.power.PowerTestAccess.destructive(null);
+        }));
+    }
+
+    private void scroll(double amount) {
+        try {
+            var m = net.minecraft.client.MouseHandler.class.getDeclaredMethod("onScroll", long.class, double.class, double.class);
+            m.setAccessible(true);
+            m.invoke(mc().mouseHandler, mc().getWindow().getWindow(), 0.0, amount);
+        } catch (ReflectiveOperationException e) {
+            expect(false, "could not scroll the mouse: " + e);
+        }
+    }
+
+    // ------------------------------------------------------------------ tap against full, every chargeable
+
+    /**
+     * Each power that charges, cast with a tap and then at full charge from the same spot, photographed at the same
+     * moments after letting go. Destruction is off here, so this is also how they look on a protected server.
+     */
+    private void chargeLegs() {
+        Object[][] list = {
+                {com.axther.heros.core.power.Power.EMBER, new int[]{4, 9, 16}, 30, 14f, 2f},
+                {com.axther.heros.core.power.Power.CRIMSON_RIFT, new int[]{36, 41, 50}, 70, 14f, 6f},
+                {com.axther.heros.core.power.Power.BLACK_SUN, new int[]{90, 112, 122}, 150, 6f, -10f},
+                {com.axther.heros.core.power.Power.DETONATION, new int[]{30, 37, 90}, 130, 10f, -10f},
+                {com.axther.heros.core.power.Power.SINGULARITY, new int[]{80, 99, 106}, 125, 10f, 2f},
+                {com.axther.heros.core.power.Power.STARFALL, new int[]{115, 128, 150}, 180, 4f, -14f},
+                {com.axther.heros.core.power.Power.ZENITH, new int[]{150, 176, 210}, 240, 2f, -20f},
+        };
+        for (Object[] row : list) {
+            var power = (com.axther.heros.core.power.Power) row[0];
+            int[] ages = (int[]) row[1];
+            int life = (int) row[2];
+            float pitch = (float) row[3], look = (float) row[4];
+            for (boolean full : new boolean[]{false, true}) {
+                int hold = full ? com.axther.heros.core.power.Overcharge.FULL + 8 : 1;
+                int out = 10 + hold;
+                String name = (full ? "full-" : "tap-") + power.id;
+                legs.add(new Leg(name, out + life, t -> {
+                    if (t == 0) {
+                        release(); teleport(POWER_X - 400, GROUND + 6, 0, 0, pitch); third();
+                        com.axther.heros.core.power.PowerTestAccess.destructive(false);
+                        com.axther.heros.core.client.power.PowerClient.choose(power);
+                        var srv = mc().getSingleplayerServer();
+                        var uid = player().getUUID();
+                        srv.execute(() -> com.axther.heros.core.power.PowerTestAccess.resetCooldowns(srv.getPlayerList().getPlayer(uid)));
+                    }
+                    if (t == 10) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
+                    if (t == 10 + hold) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+                    if (t == out + 2) setLook(22, look);
+                    for (int a : ages) if (t == out + a) shot(String.format("c-%s-%s-%03d", power.id, full ? "full" : "tap", a));
+                    if (t == out + 4) {
+                        float sc = com.axther.heros.core.client.power.PowerPostAccess.lastScale();
+                        expect(full ? sc > 2.2f : sc < 1.01f, name + " went off x" + fmt(sc));
+                    }
+                    if (t == out + life - 1) com.axther.heros.core.power.PowerTestAccess.destructive(null);
+                }));
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ reduced effects, no post pipeline
+
+    /** Reduced effects on and the post pipeline off: every shape must still be there, drawn as plain world geometry. */
+    private void lowFxLegs() {
+        com.axther.heros.core.power.Power[] four = {com.axther.heros.core.power.Power.CRIMSON_RIFT, com.axther.heros.core.power.Power.HORIZON_CLEAVE,
+                com.axther.heros.core.power.Power.BLACK_SUN, com.axther.heros.core.power.Power.SINGULARITY};
+        int[][] ages = {{38, 42, 50}, {18, 24, 34}, {80, 112, 125}, {80, 99, 104}};
+        for (int i = 0; i < four.length; i++) {
+            var power = four[i];
+            int[] at = ages[i];
+            legs.add(new Leg("lowfx-" + power.id, at[2] + 20, t -> {
+                if (t == 0) {
+                    release(); teleport(POWER_X - 400, GROUND + 6, 60, 0, power == com.axther.heros.core.power.Power.HORIZON_CLEAVE ? 0 : 12); third();
+                    com.axther.heros.core.client.power.PowerClientConfig.REDUCED_EFFECTS.set(true);
+                    com.axther.heros.core.client.fx.VisualConfig.POST_EFFECTS.set(false);
+                    com.axther.heros.core.power.PowerTestAccess.destructive(false);
+                    com.axther.heros.core.client.power.PowerClient.choose(power);
+                    var srv = mc().getSingleplayerServer();
+                    var uid = player().getUUID();
+                    srv.execute(() -> com.axther.heros.core.power.PowerTestAccess.resetCooldowns(srv.getPlayerList().getPlayer(uid)));
+                    mostMarks = 0;
+                }
+                if (t == 8) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
+                if (t == 9) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+                if (t == 11) setLook(24, power == com.axther.heros.core.power.Power.HORIZON_CLEAVE ? 30 : -6);
+                for (int a : at) if (t == 9 + a) shot(String.format("l-%s-%03d", power.id, a));
+                if (t == at[2] + 19) {
+                    expect(!com.axther.heros.core.client.power.PowerPost.attached(), power.id + " with post effects off attaches no post pipeline");
+                    expect(mostMarks > 0, power.id + " still draws its shape as world geometry with post effects off (" + mostMarks + ")");
+                    com.axther.heros.core.client.power.PowerClientConfig.REDUCED_EFFECTS.set(false);
+                    com.axther.heros.core.client.fx.VisualConfig.POST_EFFECTS.set(true);
+                    com.axther.heros.core.power.PowerTestAccess.destructive(null);
+                }
+            }));
+        }
     }
 
     // ------------------------------------------------------------------ the witness wall
@@ -707,7 +960,7 @@ public final class FlightCourse {
                         BlockPos p = new BlockPos(sx + x, GROUND + y, WITNESS_Z + 14);
                         if (level.getBlockState(p).isAir()) mark = p;
                     }
-                    if (mark == null) mark = new BlockPos(sx + 8, GROUND, WITNESS_Z + 13);
+                    if (mark == null) mark = new BlockPos(sx + 7, GROUND, WITNESS_Z + 13);
                     level.setBlock(mark, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
                     witnessMark = mark;
                 });
@@ -715,6 +968,8 @@ public final class FlightCourse {
             }
             if (t == rewindAt) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
             if (t == rewindAt + 1) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+            if (t == rewindAt + 4) expect(com.axther.heros.core.client.power.SpellFx.running() > 0 && com.axther.heros.core.client.power.PowerClient.selected() == com.axther.heros.core.power.Power.REWIND,
+                    "Rewind is cast at the " + id + " station");
             if (t == rewindAt + 26) shot("w-" + id + "-3-rewinding");
             if (t == rewindAt + 40) shot("w-" + id + "-3-rewinding-b");
             if (t == rewindAt + 140) {
@@ -895,24 +1150,30 @@ public final class FlightCourse {
             }
             if (t == 8) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
             if (t == 14) setLook(0, -18);
+            if (t == 28) mc().options.setCameraType(CameraType.THIRD_PERSON_FRONT);
             if (t == 30) {
                 expect(com.axther.heros.core.client.power.PowerPostAccess.gripping(), "holding the cast key grips the pig in front and holds it up");
-                shot("p01-telekinesis-hold");
+                // from the side, so the brackets and the tension lines are not hidden behind the hero
+                mc().options.setCameraType(CameraType.THIRD_PERSON_BACK);
+                setLook(70, 10);
             }
+            if (t == 33) shot("p01-telekinesis-hold");
+            if (t == 34) setLook(0, -18);
             if (t == 40) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+            if (t == 41) setLook(60, 4);
             if (t == 43) shot("p02-telekinesis-throw");
         }));
         // after each cast the camera turns aside (yaw, pitch) so the hero does not hide the set piece
-        castLeg("power-ember", com.axther.heros.core.power.Power.EMBER, 90, 4, new int[]{5, 9, 14, 20, 30, 50, 80}, 2, 14, 2);
-        castLeg("power-frost", com.axther.heros.core.power.Power.FROST, 40, 4, new int[]{3}, 1, 24, 6);
+        castLeg("power-ember", com.axther.heros.core.power.Power.EMBER, 90, 4, new int[]{5, 9, 14, 20, 30, 50, 80}, 1, 14, 2);
+        castLeg("power-frost", com.axther.heros.core.power.Power.FROST, 40, 4, new int[]{3, 8, 20}, 0, 24, 6);
         castLeg("power-crimson-rift", com.axther.heros.core.power.Power.CRIMSON_RIFT, 90, 14, new int[]{20, 38, 40, 41, 42, 46, 54}, 2, 24, 8);
         castLeg("power-black-sun", com.axther.heros.core.power.Power.BLACK_SUN, 150, 6, new int[]{24, 60, 100, 112}, 2, 22, -10);
         castLeg("power-detonation", com.axther.heros.core.power.Power.DETONATION, 320, 10, new int[]{18, 31, 34, 35, 36, 37, 44, 60, 80, 110, 160, 230, 300}, 3, 26, -10);
         castLeg("power-singularity", com.axther.heros.core.power.Power.SINGULARITY, 130, 10, new int[]{30, 70, 101}, 2, 22, 2);
         castLeg("power-tempest", com.axther.heros.core.power.Power.TEMPEST, 190, 8, new int[]{14, 50, 110}, 2, 24, -8);
-        castLeg("power-rewind", com.axther.heros.core.power.Power.REWIND, 80, 30, new int[]{10, 34}, 2, 0, 38);
-        castLeg("power-stasis", com.axther.heros.core.power.Power.STASIS, 160, 26, new int[]{30, 128, 133}, 2, 0, 30);
-        castLeg("power-horizon-cleave", com.axther.heros.core.power.Power.HORIZON_CLEAVE, 60, 24, new int[]{10, 19, 24}, 2, 0, 34);
+        castLeg("power-rewind", com.axther.heros.core.power.Power.REWIND, 80, 30, new int[]{10, 34}, 1, 0, 38);
+        castLeg("power-stasis", com.axther.heros.core.power.Power.STASIS, 160, 26, new int[]{30, 128, 133}, 1, 0, 30);
+        castLeg("power-horizon-cleave", com.axther.heros.core.power.Power.HORIZON_CLEAVE, 60, 24, new int[]{10, 19, 24}, 1, 0, 34);
         castLeg("power-starfall", com.axther.heros.core.power.Power.STARFALL, 420, 4, new int[]{14, 40, 66, 92, 112, 125, 126, 127, 140, 160, 200, 260, 330, 400}, 2, 22, -18);
         castLeg("power-zenith", com.axther.heros.core.power.Power.ZENITH, 560, 2, new int[]{40, 100, 140, 165, 170, 171, 172, 173, 176, 185, 200, 210, 240, 300, 380, 460, 540}, 2, 18, -26);
         // view bobbing: walking on the ground beside a set piece, the effects must stay put on the world
@@ -1154,7 +1415,8 @@ public final class FlightCourse {
     }
 
     private void powerFrame() {
-        if (!legName().startsWith("power")) return;
+        String ln = legName();
+        if (!(ln.startsWith("power") || ln.startsWith("lowfx") || ln.startsWith("tap-") || ln.startsWith("full-") || ln.startsWith("witness") || ln.startsWith("wheel"))) return;
         pipelineSeen |= com.axther.heros.core.client.power.PowerPost.attached();
         int described = com.axther.heros.core.client.power.PowerPost.described();
         mostDescribed = Math.max(mostDescribed, described);
@@ -1275,7 +1537,7 @@ public final class FlightCourse {
 
     private void tick(ClientTickEvent.Post event) {
         Minecraft mc = mc();
-        if (++ticks > 9000) { finish("timeout in " + legName()); return; }
+        if (++ticks > 24000) { finish("timeout in " + legName()); return; }
         if (!worldMade) {
             if (mc.getOverlay() != null || !(mc.screen instanceof TitleScreen || mc.screen instanceof AccessibilityOnboardingScreen)) return;
             mc.options.onboardAccessibility = false;

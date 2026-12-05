@@ -64,7 +64,7 @@ public final class PowerClient {
 
     static final ResourceLocation WHEEL_LAYER = AxthersHeros.id("power_wheel"), HUD_LAYER = AxthersHeros.id("power_hud");
 
-    private static boolean castDown, castStale, wheelWas;
+    private static boolean castDown, castStale, wheelWas, focusWas = true;
     private static Power castPower = Power.TELEKINESIS;
     private static PowerPayloads.Rules rules = defaults();
 
@@ -161,7 +161,11 @@ public final class PowerClient {
     private static void tick(ClientTickEvent.Post e) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
-        boolean inGame = mc.screen == null && mc.isWindowActive();
+        // losing focus abandons what is held (the moment it goes); an unfocused window simply receives no presses
+        boolean focused = mc.isWindowActive();
+        boolean lostFocus = focusWas && !focused;
+        focusWas = focused;
+        boolean inGame = mc.screen == null && !lostFocus;
 
         // ---- the cast key: a real press, paired with its own release
         boolean castKey = CAST.isDown();

@@ -43,6 +43,7 @@ public final class PowerIdentityTests {
         HeroGameTests.register("powers/wheel_pages_ids_and_fallback", 2, PowerIdentityTests::wheel);
         HeroGameTests.register("powers/ember_meets_a_wall_and_spends_in_air", 80, PowerIdentityTests::ember, "hero_powers_ember");
         HeroGameTests.register("powers/frost_takes_only_the_cone", 20, PowerIdentityTests::frost, "hero_powers_frost");
+        HeroGameTests.register("powers/frost_ice_rewinds_to_water", 80, PowerIdentityTests::frostIce, "hero_powers_frost_ice");
         HeroGameTests.register("powers/black_sun_lifts_then_rings", 150, PowerIdentityTests::blackSun, "hero_powers_black_sun");
         HeroGameTests.register("powers/singularity_pulls_in_then_lets_go_locally", 120, PowerIdentityTests::singularity, "hero_powers_singularity2");
         HeroGameTests.register("powers/tempest_follows_the_aim", 90, PowerIdentityTests::tempest, "hero_powers_tempest");
@@ -159,6 +160,32 @@ public final class PowerIdentityTests {
         });
     }
 
+    /** Still water Frost froze is water again after Rewind. */
+    private static void frostIce(GameTestHelper h) {
+        PowerTestAccess.destructive(true);
+        pad(h, 24, 2);
+        for (int x = -1; x <= 1; x++) for (int z = 5; z <= 7; z++) h.setBlock(new BlockPos(x, 1, z), Blocks.WATER);
+        ServerPlayer p = caster(h, new Vec3(0.5, 2, 0.5), 0, 20);
+        if (PowerManager.INSTANCE.start(p, Power.FROST) == null) {
+            done(h, "Frost did not start");
+            return;
+        }
+        BlockPos w = h.absolutePos(new BlockPos(0, 1, 6));
+        h.runAfterDelay(10, () -> {
+            if (!h.getLevel().getBlockState(w).is(Blocks.ICE)) {
+                done(h, "Frost did not freeze the water (" + h.getLevel().getBlockState(w) + ")");
+                return;
+            }
+            // the caster's own Rewind, as a player casts it
+            PowerTestAccess.resetCooldowns(p);
+            if (PowerManager.INSTANCE.start(p, Power.REWIND) == null) done(h, "Rewind did not start");
+        });
+        h.runAfterDelay(10 + ServerSpell.REWIND_FROM + 25, () -> {
+            var now = h.getLevel().getBlockState(w);
+            done(h, now.is(Blocks.WATER) ? null : "after Rewind the frozen water is " + now);
+        });
+    }
+
     // ------------------------------------------------------------------ Black Sun
 
     /** It lifts what stands under it before it lets go; then its rim lands as a ring scar, the middle left alone, nothing molten. */
@@ -184,16 +211,21 @@ public final class PowerIdentityTests {
         h.runAfterDelay(ServerSpell.SUN_RING + 8, () -> {
             ServerLevel level = h.getLevel();
             ImpactShapes.Annulus ring = PowerTestAccess.annulus(spell);
-            int inRing = 0;
+            int inRing = 0, inMiddle = 0;
             String fail = null;
             for (long key : PowerTestAccess.loggedKeys(level, t, 40)) {
                 BlockPos b = BlockPos.of(key);
                 if (level.getBlockState(b).is(Blocks.MAGMA_BLOCK)) fail = "Black Sun left a molten floor";
-                if (b.getY() < t.y && ring.inside(Vec3.atCenterOf(b)) && level.getBlockState(b).isAir()) inRing++;
+                if (b.getY() >= t.y || !level.getBlockState(b).isAir()) continue;
+                double hd = Math.hypot(b.getX() + 0.5 - t.x, b.getZ() + 0.5 - t.z);
+                if (ring.inside(Vec3.atCenterOf(b))) inRing++;
+                else if (hd < ring.inner() * 0.6) inMiddle++;
             }
-            BlockPos middle = BlockPos.containing(t.x, t.y - 1, t.z);
+            // the pull tears a few loose surface blocks anywhere; the ring is carved through and through
+            double ringArea = Math.PI * (ring.outer() * ring.outer() - ring.inner() * ring.inner());
+            double middleArea = Math.PI * Math.pow(ring.inner() * 0.6, 2);
             if (fail == null && inRing < 10) fail = "the ring left no scar (" + inRing + " spots)";
-            if (fail == null && level.getBlockState(middle).isAir()) fail = "the quiet middle was carved";
+            if (fail == null && inRing / ringArea < 4 * inMiddle / middleArea) fail = "the middle was carved as much as the ring (" + inMiddle + " in the middle, " + inRing + " in the ring)";
             cancelAll(Power.BLACK_SUN);
             PowerTestAccess.restore(level, t, 90);
             done(h, fail);
@@ -216,7 +248,8 @@ public final class PowerIdentityTests {
         ItemEntity item = new ItemEntity(level, t.x + 7, t.y - 1, t.z, new ItemStack(Items.COBBLESTONE));
         level.addFreshEntity(item);
         Arrow arrow = new Arrow(EntityType.ARROW, level);
-        arrow.setPos(t.x - 7, t.y, t.z);
+        // inside the test's own area (entities outside it are not ticked)
+        arrow.setPos(t.x + 4, t.y, t.z + 4);
         arrow.setNoGravity(true);
         level.addFreshEntity(arrow);
         net.minecraft.world.entity.animal.Pig far = loose(h, t.add(30, -2, 0));
@@ -408,9 +441,10 @@ public final class PowerIdentityTests {
     private static void telekinesisWall(GameTestHelper h) {
         PowerTestAccess.destructive(true);
         pad(h, 20, 1);
-        for (int x = -4; x <= 4; x++) for (int y = 2; y <= 8; y++) h.setBlock(new BlockPos(x, y, 9), Blocks.STONE);
-        ServerPlayer p = caster(h, new Vec3(0.5, 2, 0.5), 0, 5);
-        net.minecraft.world.entity.animal.Pig husk = loose(h, h.absoluteVec(new Vec3(0.5, 2, 3.5)));
+        // the pig and the wall inside the test's own area (entities outside it are not ticked); the caster may stand outside
+        for (int x = -3; x <= 4; x++) for (int y = 2; y <= 8; y++) h.setBlock(new BlockPos(x, y, 5), Blocks.STONE);
+        ServerPlayer p = caster(h, new Vec3(0.5, 2, -4.5), 0, 5);
+        net.minecraft.world.entity.animal.Pig husk = loose(h, h.absoluteVec(new Vec3(0.5, 2, 0.5)));
         PowerTestAccess.clearStrike(Power.TELEKINESIS);
         PowerManager.INSTANCE.cast(p, Power.TELEKINESIS, true);
         h.runAfterDelay(8, () -> {
@@ -420,7 +454,8 @@ public final class PowerIdentityTests {
         h.runAfterDelay(40, () -> {
             PowerPayloads.Strike s = PowerTestAccess.lastStrike(Power.TELEKINESIS);
             String fail = null;
-            if (s == null || s.power() != Power.TELEKINESIS || s.kind() != PowerPayloads.Strike.WALL) fail = "the throw did not meet the wall as a wall (" + (s == null ? "none" : s.kind()) + ")";
+            if (s == null || s.power() != Power.TELEKINESIS || s.kind() != PowerPayloads.Strike.WALL) fail = "the throw did not meet the wall as a wall (" + (s == null ? "none" : s.kind())
+                    + "; pig at " + husk.position() + " moving " + husk.getDeltaMovement() + ", held " + (PowerManager.INSTANCE.held(p) == husk) + ")";
             else if (s.normal().dot(new Vec3(0, 0, -1)) < 0.9) fail = "the wall's face points " + s.normal();
             else if (PowerTestAccess.loggedKeys(h.getLevel(), s.at(), 6).length > 0) fail = "the throw dug into the terrain";
             done(h, fail);

@@ -84,6 +84,10 @@ public final class MultiplayerCheck {
     private double maxSpeed, minGap = 99;
     /** The server's verdicts on the guest, read every tick while they are connected (its violation count decays, so rises are summed). */
     private int waterPutBacks, violationsSeen, lastViolations;
+    /** What the host saw of the guest's powers: the Rift up close; the far Detonation only as a front. */
+    private int riftRunning, riftMarks, farSpells = -1, farArrivals0 = -1;
+    private long farLate = Long.MIN_VALUE;
+    private static final int FAR_X = 24, FAR_Z = 140, FAR_GAP = 225;
 
     public MultiplayerCheck() {
         NeoForge.EVENT_BUS.addListener(this::tick);
@@ -203,12 +207,21 @@ public final class MultiplayerCheck {
             });
             if (LAG > 0) lines.add("The guest's connection runs through a relay holding traffic " + LAG + " ms each way, +-" + JITTER + " ms jitter.");
         }
-        follow(me, guest);
+        if (!phase.equals("power-far")) follow(me, guest);
+        else hold(me);
         watchServer(srv);
+        watchPowers();
         String now = read("mp-phase");
         if (now != null && !now.equals(phase)) {
             phase = now;
             age = 0;
+            if (phase.equals("power-far")) {
+                // the host waits here; the guest is put far off down the line, past the range spells are drawn at
+                farArrivals0 = com.axther.heros.core.client.power.Distant.arrivals();
+                farSpells = 0;
+                ServerPlayer sg = srv.getPlayerList().getPlayerByName(GUEST);
+                if (sg != null) srv.execute(() -> sg.connection.teleport(FAR_X + FAR_GAP, GROUND + 12, FAR_Z, -90, 30));
+            }
             if (phase.equals("invisible")) {
                 ServerPlayer sg = srv.getPlayerList().getPlayerByName(GUEST);
                 if (sg != null) srv.execute(() -> sg.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 20 * 30, 0, false, false)));
@@ -216,6 +229,29 @@ public final class MultiplayerCheck {
         }
         age++;
         if (age == 20 || age == 45) shot("mp-" + phase + "-" + age);
+    }
+
+    /** The spectator holds still at the far watch point (looking down the line toward the guest). */
+    private void hold(LocalPlayer me) {
+        me.setPos(FAR_X, GROUND + 20, FAR_Z);
+        me.setDeltaMovement(Vec3.ZERO);
+        me.setYRot(-90);
+        me.setXRot(4);
+        me.yRotO = -90;
+        me.xRotO = 4;
+    }
+
+    private void watchPowers() {
+        int running = com.axther.heros.core.client.power.SpellFx.running();
+        if (phase.equals("power-rift")) {
+            riftRunning = Math.max(riftRunning, running);
+            riftMarks = Math.max(riftMarks, com.axther.heros.core.client.power.PowerPostAccess.marks());
+        }
+        if (phase.equals("power-far")) {
+            farSpells = Math.max(farSpells, running);
+            if (com.axther.heros.core.client.power.Distant.arrivals() > farArrivals0) farLate = com.axther.heros.core.client.power.Distant.lastLateness();
+            if (age == 150 || age == 175) shot("mp-power-far-" + age);
+        }
     }
 
     private void watchServer(net.minecraft.client.server.IntegratedServer srv) {
@@ -279,6 +315,10 @@ public final class MultiplayerCheck {
                 "the rig draws the guest solid, and faint once invisible (as the regular model shows a spectator an invisible player)");
         expect(!HEARD.values().stream().anyMatch(h -> h.contains("axthers_heros:core.flight.fade")),
                 "the guest's flight never faded out under them");
+        expect(riftRunning > 0 && riftMarks > 0, "the host draws the guest's Crimson Rift, its cut as world geometry (" + riftMarks + " shapes)");
+        expect(farSpells == 0, "a Detonation " + FAR_GAP + " blocks off, past the range spells are drawn at, sends the host no spell");
+        expect(farLate != Long.MIN_VALUE, "but its front reaches the host: a marker on the horizon and the boom");
+        expect(farLate != Long.MIN_VALUE && Math.abs(farLate) <= 2, "the boom arrives when the front really does (" + farLate + " ticks off)");
         lines.add("");
         SEEN.forEach((k, v) -> lines.add("seen in " + k + ": " + String.join(" ", v)));
         HEARD.forEach((k, v) -> lines.add("heard in " + k + ": " + String.join(" ", v)));
@@ -354,6 +394,23 @@ public final class MultiplayerCheck {
             if (t == 4) opts().keyJump.setDown(true);
             if (t == 30) opts().keyJump.setDown(false);
             if (t == 89) expect(!me().onGround(), "the guest lifts off again and hovers");
+        }));
+        // powers: a Rift the host watches from close by
+        legs.add(new Leg("power-rift", 110, t -> {
+            if (t == 0) { release(); look(0, 35); com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.CRIMSON_RIFT); }
+            if (t == 4) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
+            if (t == 5) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+            if (t == 30) expect(com.axther.heros.core.client.power.SpellFx.running() > 0, "the guest's own client draws its Rift");
+        }));
+        // a full-charge Detonation far from the host (the host has put the guest there)
+        legs.add(new Leg("power-far", 260, t -> {
+            int hold = com.axther.heros.core.power.Overcharge.FULL + 8;
+            if (t == 0) release();
+            // facing the host: the blast lands about 210 blocks from it, past 192 and inside the front's reach
+            if (t == 20) { look(90, 40); com.axther.heros.core.client.power.PowerClient.choose(com.axther.heros.core.power.Power.DETONATION); }
+            if (t == 24) com.axther.heros.core.client.power.PowerClient.CAST.setDown(true);
+            if (t == 24 + hold) com.axther.heros.core.client.power.PowerClient.CAST.setDown(false);
+            if (t == 24 + hold + 6) expect(com.axther.heros.core.client.power.PowerPostAccess.lastScale() > 2.2f, "the guest's held Detonation went off at full charge");
         }));
         // the host closes the world about two seconds after this; the guest reports first
         legs.add(new Leg("done", 30, t -> {

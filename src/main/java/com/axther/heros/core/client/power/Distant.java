@@ -35,6 +35,9 @@ public final class Distant {
     }
 
     private static final List<Seen> FRONTS = new ArrayList<>();
+    /** For the test harness: fronts heard arriving, and when the last arrived against when it was due (game ticks). */
+    private static int arrivals;
+    private static long lastArrivedAt = -1, lastDueAt = -1;
 
     public static void onFront(PowerPayloads.Front msg) {
         Minecraft mc = Minecraft.getInstance();
@@ -61,7 +64,12 @@ public final class Distant {
             if (!s.arrived && front >= dist && dist <= s.msg.reach() + 32) {
                 s.arrived = true;
                 // a front that passed before this player came into reach is not replayed
-                if (front - dist < Blast.WAVE_SPEED * 3) arrive(level, s, (float) dist);
+                if (front - dist < Blast.WAVE_SPEED * 3) {
+                    arrive(level, s, (float) dist);
+                    arrivals++;
+                    lastArrivedAt = now;
+                    lastDueAt = s.msg.start() + (long) Math.ceil(dist / Blast.WAVE_SPEED);
+                }
             }
             return age > Blast.arrival(s.msg.reach()) + 60;
         });
@@ -99,6 +107,15 @@ public final class Distant {
     /** Fronts this client knows of, and how many have arrived (for the test harness). */
     public static int known() {
         return FRONTS.size();
+    }
+
+    public static int arrivals() {
+        return arrivals;
+    }
+
+    /** How many ticks late (positive) or early the last arrival was against the front's real travel time. */
+    public static long lastLateness() {
+        return lastArrivedAt < 0 ? Long.MIN_VALUE : lastArrivedAt - lastDueAt;
     }
 
     static void clear() {
