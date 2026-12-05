@@ -92,7 +92,7 @@ Fully overcharged (the default 2.5×):
 
 The server never stalls for it: craters, waves, fissures and Rewind all work through a shared time budget each tick.
 
-Every change is logged, so **Rewind puts it all back** within 1,024 blocks, however much broke: it first stops anything still flying and any wave still running, then restores each block where nothing has been built since. Chunks out there that nobody has loaded are loaded for it while it works.
+Every change is logged, so **Rewind puts it all back** within 1,024 blocks, however much broke: it first stops anything still flying and any wave still running, then restores each block where nothing has been built since. Chunks out there that nobody has loaded are loaded for it while it works, at most 48 at a time per Rewind, so a long reach never floods the server with chunk loads.
 
 **You see it happen backward.** The last block broken goes home first, so a blast runs in reverse, its far edge first and its centre last, over about three seconds:
 - a block the blast tore out falls back in from beyond its spot and high above it, spinning, and settles exactly into place with its own placing sound;

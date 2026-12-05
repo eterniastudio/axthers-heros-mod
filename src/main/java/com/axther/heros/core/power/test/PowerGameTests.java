@@ -50,7 +50,7 @@ public final class PowerGameTests {
         HeroGameTests.register("powers/rewind_restores_destruction", 220, PowerGameTests::rewind, "hero_powers_destructive");
         HeroGameTests.register("powers/rewind_never_duplicates_a_landed_block", 20, PowerGameTests::noDupe, "hero_powers_destructive");
         HeroGameTests.register("powers/overcharge_grows_the_blast", 120, PowerGameTests::overcharge, "hero_powers_overcharge");
-        HeroGameTests.register("powers/rewind_reaches_far_and_flies_blocks_home", 140, PowerGameTests::farRewind, "hero_powers_far");
+        HeroGameTests.register("powers/rewind_reaches_far_and_flies_blocks_home", 180, PowerGameTests::farRewind, "hero_powers_far");
         HeroGameTests.register("powers/rewind_restores_what_power_fire_burnt", 20, PowerGameTests::fireDamage, "hero_powers_fire");
     }
 
@@ -326,6 +326,13 @@ public final class PowerGameTests {
         floor(h, 1, 5);
         BlockPos near = h.absolutePos(new BlockPos(3, 1, 3));
         BlockPos far = near.offset(700, 0, 0);
+        // one block in each of 60 chunks out there: more than one Rewind loads at once, so they take turns
+        BlockPos[] spread = new BlockPos[60];
+        for (int i = 0; i < spread.length; i++) {
+            spread[i] = far.offset(16 * (i % 10), 0, 16 * (1 + i / 10));
+            level.setBlock(spread[i], Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+            PowerTestAccess.breakBlock(level, spread[i], Vec3.atCenterOf(spread[i]));
+        }
         level.setBlock(far, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
         PowerTestAccess.breakBlock(level, near, h.absoluteVec(new Vec3(0.5, 2, 0.5)));
         PowerTestAccess.breakBlock(level, far, Vec3.atCenterOf(far).add(-6, 0, 0));
@@ -339,8 +346,14 @@ public final class PowerGameTests {
             if (!flew[0]) h.fail("no block was flying home three ticks into Rewind");
             if (!level.getBlockState(near).isAir()) h.fail("the block beside the caster was set before its flight landed");
         });
-        h.runAfterDelay(ServerSpell.REWIND_FROM + 90, () -> {
+        h.runAfterDelay(ServerSpell.REWIND_FROM + 130, () -> {
             h.assertBlockPresent(Blocks.STONE, new BlockPos(3, 1, 3));
+            int missing = 0;
+            for (BlockPos b : spread) {
+                if (!level.getBlockState(b).is(Blocks.GOLD_BLOCK)) missing++;
+                level.setBlock(b, Blocks.AIR.defaultBlockState(), 3);
+            }
+            if (missing > 0) h.fail(missing + " of " + spread.length + " blocks spread over 60 far chunks were not put back");
             if (!level.getBlockState(far).is(Blocks.GOLD_BLOCK)) h.fail("Rewind did not reach the block 700 blocks away: " + level.getBlockState(far));
             if (PowerTerrain.logged(level, Vec3.atCenterOf(far), 4) != 0) h.fail("the far block is still logged");
             if (PowerTerrain.flying() != 0) h.fail(PowerTerrain.flying() + " blocks still flying after Rewind ended");

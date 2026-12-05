@@ -787,6 +787,8 @@ public final class PowerTerrain {
      */
     static final class Restore extends Job {
         private static final int PASSES = 8, WAIT = 20 * 30, SPAN = 60, LEAST = 240;
+        /** The most chunks one Rewind has loading at once, so a reach of 1,024 blocks never floods the server with loads. */
+        private static final int LOADING = 48;
         final @Nullable ServerPlayer caster;
         final double radius;
         long[] keys;
@@ -796,6 +798,8 @@ public final class PowerTerrain {
         /** Spots waiting for their chunk to load, by chunk; and spots whose chunk has loaded. */
         final Long2ObjectOpenHashMap<LongArrayList> waiting = new Long2ObjectOpenHashMap<>();
         final LongArrayList ready = new LongArrayList();
+        /** Spots in unloaded chunks waiting their turn to be loaded (beyond {@link #LOADING}). */
+        final LongArrayList later = new LongArrayList();
 
         Restore(ServerLevel level, Vec3 center, double radius, long[] keys, @Nullable ServerPlayer caster) {
             super(level, center, false);
@@ -827,21 +831,33 @@ public final class PowerTerrain {
             perTick = Math.max(LEAST, keys.length / SPAN + 1);
         }
 
-        /** Whether the spot (and the spot its chunk landed on) is loaded; if not, Rewind loads it and the spot waits. */
+        /**
+         * Whether the spot (and the spot its chunk landed on) is loaded. If not, Rewind loads its chunk and the spot
+         * waits; with {@link #LOADING} chunks already loading, it waits its turn without a load.
+         */
         private boolean loaded(long key, @Nullable Long2ObjectOpenHashMap<Landing> landed) {
-            boolean ok = load(key);
+            long own = ChunkPos.asLong(BlockPos.of(key));
             Landing landing = landed == null ? null : landed.get(key);
-            if (landing != null) ok &= load(landing.at());
-            if (!ok) waiting.computeIfAbsent(ChunkPos.asLong(BlockPos.of(key)), k -> new LongArrayList()).add(key);
-            return ok;
+            long other = landing == null ? own : ChunkPos.asLong(BlockPos.of(landing.at()));
+            boolean ownIn = isLoaded(own), otherIn = other == own ? ownIn : isLoaded(other);
+            if (ownIn && otherIn) return true;
+            if (!waiting.containsKey(own) && waiting.size() >= LOADING) {
+                later.add(key);
+                return false;
+            }
+            if (!ownIn) ticket(own);
+            if (!otherIn) ticket(other);
+            waiting.computeIfAbsent(own, k -> new LongArrayList()).add(key);
+            return false;
         }
 
-        private boolean load(long key) {
-            int cx = BlockPos.getX(key) >> 4, cz = BlockPos.getZ(key) >> 4;
-            if (level.hasChunk(cx, cz)) return true;
-            ChunkPos cp = new ChunkPos(cx, cz);
+        private boolean isLoaded(long chunk) {
+            return level.hasChunk(ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
+        }
+
+        private void ticket(long chunk) {
+            ChunkPos cp = new ChunkPos(chunk);
             level.getChunkSource().addRegionTicket(REWIND_TICKET, cp, 0, cp);
-            return false;
         }
 
         @Override
@@ -881,17 +897,26 @@ public final class PowerTerrain {
                 }
             }
             if (sent >= perTick) return false;
-            if (!waiting.isEmpty()) {
+            if (!waiting.isEmpty() || !later.isEmpty()) {
                 for (var it = waiting.long2ObjectEntrySet().fastIterator(); it.hasNext(); ) {
                     var e = it.next();
-                    if (!level.hasChunk(ChunkPos.getX(e.getLongKey()), ChunkPos.getZ(e.getLongKey()))) continue;
+                    if (!isLoaded(e.getLongKey())) continue;
                     ready.addAll(e.getValue());
                     it.remove();
                 }
-                if (!ready.isEmpty()) return false;
+                // the next chunks get their turn as the last ones finish
+                if (waiting.size() < LOADING && !later.isEmpty()) {
+                    ready.addAll(later);
+                    later.clear();
+                }
+                if (!ready.isEmpty()) {
+                    waited = 0;
+                    return false;
+                }
                 // chunks that never load (the world is closing, or they are gone) keep their spots logged for later
                 if (++waited < WAIT) return false;
                 waiting.clear();
+                later.clear();
             }
             // every spot it read has left the log, so whatever is logged in reach now is new
             if (passes++ < PASSES) {
@@ -910,7 +935,7 @@ public final class PowerTerrain {
         }
 
         boolean finished() {
-            return next >= keys.length && ready.isEmpty() && waiting.isEmpty();
+            return next >= keys.length && ready.isEmpty() && waiting.isEmpty() && later.isEmpty();
         }
     }
 
